@@ -867,8 +867,17 @@ test('лавка: «Пыльная витрина» — тряпкой по ст
   await expect(res).toHaveAttribute('data-paid', '2');
   await expect(res.getByTestId('dust-coins')).toContainText('+2 монеты');
   await expect(res).toContainText('ещё 4 из 5');
-  // ещё витрина — снова пыль, проценты с нуля
+  // дождь монет — сразу на всё окно, а не в плашке «Блестит!» (пункт владельца 28.11, п. 6): слой прямо в <body>
+  const shower = page.locator('body > [data-testid="coins"]');
+  await expect(shower).toHaveCount(1);
+  const vp = page.viewportSize();
+  const sb = await shower.boundingBox();
+  expect(Math.round(sb.width)).toBe(vp.width);
+  expect(Math.round(sb.height)).toBe(vp.height);
+  // ещё витрина — снова пыль, проценты с нуля; монеты не обрываются, а гаснут
   await res.getByTestId('dust-again').click();
+  await expect(page.locator('body > .ds-coins.ds-coins-out')).toHaveCount(1);
+  await expect(page.locator('body > .ds-coins')).toHaveCount(0);
   await expect(game).toHaveAttribute('data-phase', 'play');
   await expect(game.getByTestId('dust-percent')).toHaveAttribute('data-value', '0');
   await game.getByTestId('dust-close').click();

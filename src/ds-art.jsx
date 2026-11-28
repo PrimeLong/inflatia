@@ -7,7 +7,7 @@ import React, { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Mascot, OutfitContext, mascotHeight } from './mascot.jsx';
 
 // базовое — хуки, стили, гильош и розетка — в ds-art-core.jsx: его берёт приветствие, не загружая остальное
-import { useMedia, useReducedMotion, WIDE_QUERY, useWide, ART_CSS, ArtStyle, Guilloche, Rosette } from './ds-art-core.jsx';
+import { useMedia, useReducedMotion, WIDE_QUERY, useWide, ART_CSS, COIN_CSS, ArtStyle, Guilloche, Rosette } from './ds-art-core.jsx';
 export { useMedia, useReducedMotion, WIDE_QUERY, useWide, ART_CSS, ArtStyle, Guilloche, Rosette };
 
 /* Оттиск печати: двойной круг, надпись по кругу, в середине — значок или короткий текст.
@@ -548,7 +548,15 @@ export function Chest({ size = 64, open = false, spent = false, label = 'Сун�
   );
 }
 
-// монеты в конце урока — вместо конфетти; при «уменьшить движение» их нет
+/* монеты в конце урока — вместо конфетти; при «уменьшить движение» их нет.
+   Слой монет — прямо в <body>, а не внутри экрана, который их запустил (пункт владельца 28.11, п. 6: в пыльной витрине
+   дождь начинался в нижней плашке и, обрываясь, начинался заново на весь экран — плашка «Блестит!» въезжала с transform,
+   и position: fixed считался от неё, а не от окна). Экран закрылся или «Дальше» — монеты не исчезают разом, а гаснут
+   за 0,45 с. Правила — свой <style> в <head> (COIN_CSS): ART_CSS уходит вместе с экраном. */
+const coinStyle = () => {
+  if (typeof document === 'undefined' || document.getElementById('ds-coins-css')) return;
+  const st = document.createElement('style'); st.id = 'ds-coins-css'; st.textContent = COIN_CSS; document.head.appendChild(st);
+};
 export function CoinShower({ n = 26, seed = 1 }) {
   const reduced = useReducedMotion();
   const [bits] = useState(() => {
@@ -559,8 +567,23 @@ export function CoinShower({ n = 26, seed = 1 }) {
       t: `${(1.5 + rnd() * 1.2).toFixed(2)}s`, d: `${(rnd() * 0.5).toFixed(2)}s`,
     }));
   });
-  if (reduced) return null;
-  return <div className="ds-coins" aria-hidden="true" data-testid="coins">{bits.map((b, i) => <i key={i} style={{ left: b.left, '--dx': b.dx, '--spin': b.spin, '--t': b.t, '--d': b.d }} />)}</div>;
+  useEffect(() => {
+    if (reduced || typeof document === 'undefined' || !document.body) return undefined;
+    coinStyle();
+    const box = document.createElement('div');
+    box.className = 'ds-coins'; box.setAttribute('aria-hidden', 'true'); box.setAttribute('data-testid', 'coins');
+    bits.forEach((b) => {
+      const i = document.createElement('i');
+      i.style.left = b.left; i.style.setProperty('--dx', b.dx); i.style.setProperty('--spin', b.spin); i.style.setProperty('--t', b.t); i.style.setProperty('--d', b.d);
+      box.appendChild(i);
+    });
+    document.body.appendChild(box);
+    return () => {
+      box.removeAttribute('data-testid'); box.classList.add('ds-coins-out');
+      setTimeout(() => box.remove(), 500);
+    };
+  }, [reduced, bits]);
+  return null;
 }
 
 // счёт с прокруткой до value; при «уменьшить движение» — сразу итог
