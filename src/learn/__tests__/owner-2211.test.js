@@ -71,10 +71,12 @@ describe('22.11: пункты владельца', () => {
     expect(src('learn-shop.jsx')).not.toMatch(/id: 'mine'|MineGame/);
     expect(src('textbook/learn-state.js')).not.toMatch(/mine:/);
   });
-  it('п. 11: тема урока примеряется до покупки — урок во весь экран, ответ слышит тема', () => {
-    expect(src('learn-skins.jsx')).toMatch(/export function SkinTryOn/);
-    expect(src('learn-skins.jsx')).toContain('tellAnswer(TRY_Q.opts[i].ok)');
+  it('п. 11: тема урока примеряется до покупки — с 28.11 это настоящий урок в этой теме (src/learn-lesson.jsx, TRY_IDS)', () => {
     expect(src('learn-shop.jsx')).toContain('data-testid="theme-try"');
+    expect(src('learn-shop.jsx')).toContain("'inflatia:try-theme'");
+    expect(src('learn-lesson.jsx')).toMatch(/run\.mode === 'try'/);
+    // старого макета с одним вопросом больше нет
+    expect(src('learn-skins.jsx')).not.toMatch(/SkinTryOn|TRY_Q/);
   });
   it('п. 1: Инфля внутри кнопок и плиток на касание не отвечает; реакции без оборота на 360°', () => {
     const m = src('mascot.jsx');

@@ -4,7 +4,7 @@ import { test, expect } from '@playwright/test';
 import fs from 'node:fs';
 import { RECORDS } from '../src/audio/records.js';
 import {
-  openApp, gotoApp, shopTab, openTab, openBook, expectNoSidewaysScroll, accountApi, playLesson, withTestFlag, pathNode, startLesson, installHooks, ACCOUNT,
+  openApp, gotoApp, shopTab, openTab, openBook, expectNoSidewaysScroll, accountApi, playLesson, answerExercise, withTestFlag, pathNode, startLesson, installHooks, ACCOUNT,
 } from './helpers.js';
 
 installHooks();
@@ -1280,24 +1280,42 @@ test('лавка: «Шахты» больше нет — вкладки нет, 
   expect(await page.evaluate(() => [localStorage.getItem('ems-mine-v2'), localStorage.getItem('ems-mine-v1')])).toEqual([null, null]);
 });
 
-// пункт владельца 22.11, п. 11: «нужен предпросмотр для стилей в лавке» — тема урока примеряется до покупки
-test('лавка: тему урока можно примерить до покупки — урок во весь экран в этой теме, ответ с откликом темы, ничего не покупается', async ({ page }) => {
+// пункт владельца 22.11, п. 11: «нужен предпросмотр для стилей в лавке» — тема урока примеряется до покупки;
+// 28.11, п. 11: «примерка выглядит ужасно и применяет не настоящую тему» — теперь это настоящий урок в этой теме
+test('лавка: «Примерить» тему — настоящий урок в этой теме из заданий разного вида; ничего не покупается и не засчитывается', async ({ page }) => {
+  await withTestFlag(page);
   const { errors } = await openApp(page, '/', '{}', { tab: 'shop' });
   await shopTab(page, 'lesson');
   const item = page.getByTestId('shop-themes').getByTestId('shop-item').first();
   const id = await item.getAttribute('data-item');
   await expect(item).toHaveAttribute('data-owned', 'false');
+  const before = await page.evaluate(() => { const l = JSON.parse(localStorage.getItem('ems-textbook-v1') || '{}').learn || {}; return JSON.stringify({ lessons: l.lessons || {}, coins: l.coins || {}, seen: l.seen || {}, owned: l.owned || {}, wear: l.wear || {}, mistakes: l.mistakes || {} }); });
   await item.getByTestId('theme-try').click();
-  const tryon = page.getByTestId('skin-tryon');
-  await expect(tryon).toBeVisible();
-  await expect(tryon).toHaveAttribute('data-skin', /\w+/);
-  await tryon.locator('[data-testid=skin-tryon-opt][data-ok]').click();
-  await expect(tryon.getByTestId('skin-tryon-fb')).toContainText('Верно');
-  await tryon.getByTestId('skin-tryon-again').click();
-  await tryon.locator('[data-testid=skin-tryon-opt]:not([data-ok])').first().click();
-  await expect(tryon.getByTestId('skin-tryon-fb')).toContainText('Не совсем');
-  await page.keyboard.press('Escape');
-  await expect(tryon).toHaveCount(0);
+  const lesson = page.getByTestId('lesson');
+  await expect(lesson).toBeVisible();
+  await expect(lesson).toHaveAttribute('data-mode', 'try');
+  // тема — та же, что в настоящем уроке: корень урока с её ключом и классом
+  await expect(lesson).toHaveAttribute('data-skin', /\w+/);
+  await expect(lesson).toHaveClass(/sk-on/);
+  const kinds = new Set();
+  for (let i = 0; i < 6 && !(await page.getByTestId('try-result').isVisible()); i += 1) {
+    kinds.add(await answerExercise(page, { wrong: i === 0 }));
+    await page.getByRole('button', { name: 'Дальше', exact: true }).click();
+  }
+  expect([...kinds].sort()).toEqual(['calc', 'choice', 'point', 'sort']);
+  await expect(page.getByTestId('try-title')).toContainText('Так выглядит урок в теме');
+  await expect(page.getByTestId('lesson-result')).toHaveCount(0);
+  await page.getByTestId('try-close').click();
+  await expect(lesson).toHaveCount(0);
   await expect(page.locator(`[data-testid=shop-item][data-item="${id}"]`).first()).toHaveAttribute('data-owned', 'false');
+  // примерка ничего не записала: ни прогресса, ни монет, ни ошибок, ни темы
+  expect(await page.evaluate(() => { const l = JSON.parse(localStorage.getItem('ems-textbook-v1') || '{}').learn || {}; return JSON.stringify({ lessons: l.lessons || {}, coins: l.coins || {}, seen: l.seen || {}, owned: l.owned || {}, wear: l.wear || {}, mistakes: l.mistakes || {} }); })).toBe(before);
+  // крестик посреди примерки закрывает её сразу, без «Выйти из урока?»
+  await item.getByTestId('theme-try').click();
+  await expect(lesson).toBeVisible();
+  await answerExercise(page);
+  await lesson.getByRole('button', { name: 'Выйти из урока' }).click();
+  await expect(page.getByText('Выйти из урока?')).toHaveCount(0);
+  await expect(lesson).toHaveCount(0);
   expect(errors).toEqual([]);
 });

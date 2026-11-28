@@ -678,9 +678,17 @@ const RACE_OFFER_KEY = 'ems-race-offer';
    после первого ответа — с подтверждением; урок сохраняется и продолжается с того же места
    в течение суток (resume). */
 // урок собирается под ученика: уровень сложности, ошибки, подсказки и слабые темы (src/learn/program.js)
+/* ПРИМЕРКА ТЕМЫ (пункт владельца 28.11, п. 11: «примерка темы урока выглядит ужасно и применяет не настоящую тему»):
+   «Примерить» в лавке открывает настоящий урок в выбранной теме — тот же экран, те же кнопки, звуки и отклик на ответ, —
+   из четырёх заданий разного вида: выбор ответа, расчёт с цифровой клавиатурой, точка на графике и сортировка. Раньше
+   примерка была отдельным макетом с одним вопросом и показывала тему не так, как урок. Примерка ничего не записывает:
+   ни прогресса, ни ошибок, ни монет (src/learn.jsx отдаёт ей пустой update), а в конце — короткий итог без наград. */
+export const TRY_IDS = ['sc-e1-best', 'sc-e1-uni', 'lm-e2-point', 'sc-e1-sort'];
 function newPlan(run, learn) {
   // только в тестах (window.__INFLATIA_TEST__, событие inflatia:test-run в src/learn.jsx): урок из названных заданий
   if (run.only && typeof window !== 'undefined' && window.__INFLATIA_TEST__) return { items: run.only.filter((id) => EXERCISES[id]).map((id) => instantiate(EXERCISES[id], Math.random)), cards: {} };
+  // примерка темы из лавки: короткий настоящий урок из заданий разного вида (TRY_IDS)
+  if (run.mode === 'try') return { items: TRY_IDS.filter((id) => EXERCISES[id]).map((id) => instantiate(EXERCISES[id], Math.random)), cards: {} };
   // урок уже пройден — расчёты в нём с новыми числами
   if (run.mode === 'lesson') { const p = buildLesson(run.lessonId, Math.random, { ...lessonOpts(learn), diamond: !!run.diamond, replay: !!((learn.lessons || {})[run.lessonId] || {}).runs }); return { items: p.items, cards: p.cards, seconds: p.seconds, diamond: !!run.diamond }; }
   // проверка юнита или тест уровня (levelId): сдан — юнит или все юниты уровня сданы
@@ -898,6 +906,13 @@ function Runner({ run, learn, update, onClose, onOpenBook, hidden, guest = false
   };
   const finish = () => {
     const a = acc.current;
+    if (run.mode === 'try') {
+      const firstOk = Object.values(a.first).filter(Boolean).length;
+      Audio.play('register'); vibrate([20, 30, 20]);
+      setResult({ tryOn: true, xp: 0, accuracy: total ? (firstOk / total) * 100 : 0, mistakes: total - firstOk, firstOk });
+      setStage('done');
+      return;
+    }
     // подсказка ничем не наказывается: верно с первой попытки — полный опыт
     const firstOk = Object.values(a.first).filter(Boolean).length;
     const mistakes = Object.values(a.first).filter((x) => !x).length;
@@ -1035,17 +1050,17 @@ function Runner({ run, learn, update, onClose, onOpenBook, hidden, guest = false
   useEffect(() => { if (stage === 'work' && !cur && !result) finish(); // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stage, cur, result]);
   // до первого ответа выход ничего не стоит и не спрашивает
-  const exit = () => { if (stage === 'done' || !started) { quitMark(); onClose(); } else setAsking(true); };
+  const exit = () => { if (stage === 'done' || !started || run.mode === 'try') { quitMark(); onClose(); } else setAsking(true); };
   /* урок — запись истории (src/lib/route.js): «Назад» браузера — как крестик: посреди урока спрашивает «Выйти из урока?»
      (урок остаётся открытым, поэтому false — запись возвращается в историю), на итогах — закрывает. Саму запись держит
      вкладка (src/learn.jsx): она ставит её в тот же миг, когда закрывается карточка урока, — файл урока ещё грузится */
-  backRef.current = () => { if (stage === 'done' || !started) { quitMark(); onClose(); return undefined; } setAsking(true); return false; };
+  backRef.current = () => { if (stage === 'done' || !started || run.mode === 'try') { quitMark(); onClose(); return undefined; } setAsking(true); return false; };
   useEffect(() => () => { backRef.current = null; }, [backRef]);
   // термины условия — с подсказками; варианты ответа не размечаем: нажатие по ним — это выбор
   const marked = useMemo(() => (cur ? { ...cur, prompt: markTerms(cur.prompt) } : null), [cur]);
   respRef.current = resp;
   const inst = marked ? { ...marked, _sel: sel, _setSel: setSel, _resp: respRef, _calc: calcOpen, _setCalc: setCalcOpen, _best: (learn.best || {})[marked.id] || 0 } : null;
-  const title = run.mode === 'lesson' ? `${diamond ? 'Алмазный уровень: ' : ''}${lesson.title}` : run.mode === 'level' ? `Большое повторение: ${LEVEL_BY_ID[run.levelId].title.toLowerCase()} уровень` : run.mode === 'check' ? (run.levelId ? `Тест уровня «${LEVEL_BY_ID[run.levelId].title}»` : 'Проверка юнита') : run.mode === 'placement' ? 'Вступительный тест' : run.mode === 'fix' ? 'Работа над ошибками' : 'Практика';
+  const title = run.mode === 'lesson' ? `${diamond ? 'Алмазный уровень: ' : ''}${lesson.title}` : run.mode === 'level' ? `Большое повторение: ${LEVEL_BY_ID[run.levelId].title.toLowerCase()} уровень` : run.mode === 'check' ? (run.levelId ? `Тест уровня «${LEVEL_BY_ID[run.levelId].title}»` : 'Проверка юнита') : run.mode === 'placement' ? 'Вступительный тест' : run.mode === 'fix' ? 'Работа над ошибками' : run.mode === 'try' ? `Примерка темы «${skin ? skin.title : ''}»` : 'Практика';
 
   const kindName = cur ? KIND_LABEL[cur.kind] : '';
   // плашка ответа в нижней панели — одна на все виды уроков: её видно без прокрутки
@@ -1354,7 +1369,23 @@ function Runner({ run, learn, update, onClose, onOpenBook, hidden, guest = false
         </div>
       )}
 
-      {stage === 'done' && result && (
+      {stage === 'done' && result && result.tryOn && (
+        <div className="ln-body"><div className="ln-inner" data-testid="try-result">
+          <Card style={{ padding: 0, overflow: 'hidden', textAlign: 'center', position: 'relative' }}>
+            <Guilloche height={22} />
+            <div style={{ padding: '14px 16px 18px' }}>
+              <div className="ds-eyebrow">Примерка · ничего не покупает и не засчитывается</div>
+              <div style={{ display: 'flex', justifyContent: 'center', margin: '8px 0 4px' }}>
+                <Rosette size={120} opacity={0.5}><Mascot mood="party" size={64} /></Rosette>
+              </div>
+              <h2 className="ds-h1" data-testid="try-title">Так выглядит урок в теме «{skin ? skin.title : ''}»</h2>
+              <p className="ds-sub" style={{ margin: '6px 0 14px' }}>Верно с первого раза: {result.firstOk} из {total}. В уроках с этой темой — тот же фон, кнопки и отклик на ответ.</p>
+              <Button wide onClick={() => { Audio.play('paper'); onClose(); }} data-testid="try-close">Вернуться в лавку</Button>
+            </div>
+          </Card>
+        </div></div>
+      )}
+      {stage === 'done' && result && !result.tryOn && (
         <div className="ln-body"><div className="ln-inner" data-testid="lesson-result">
           {(run.mode !== 'check' || result.pass) && coinsLive && <CoinShower seed={result.xp + 1} />}
           {/* итоги — как сертификат: гильош по краям, розетка-печать с Инфлей */}

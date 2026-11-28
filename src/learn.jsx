@@ -1763,6 +1763,9 @@ const Lazy = ({ children }) => <React.Suspense fallback={<BrandLoader compact te
 const Celebration = React.lazy(() => import('./learn-celebrate.jsx'));
 // урок во весь экран — отдельным файлом: грузится, когда урок начинается (src/learn-lesson.jsx)
 const Runner = React.lazy(() => import('./learn-lesson.jsx'));
+// примерка темы: копия состояния, где тема куплена и надета, и update, который ничего не меняет
+const tryLearn = (learn, id) => ({ ...learn, owned: { ...learn.owned, [id]: (learn.owned || {})[id] || 1 }, wear: { ...learn.wear, theme: id } });
+const noUpdate = () => {};
 // учебник (вкладка и справочник поверх урока) и живая модель юнита — тоже по требованию: с ними приходят формулы и графики
 const TextbookScreen = React.lazy(() => import('./textbook.jsx').then((m) => ({ default: m.TextbookScreen })));
 const MarketModel = React.lazy(() => import('./learn-model.jsx').then((m) => ({ default: m.MarketModel })));
@@ -2027,6 +2030,13 @@ export function LearnTab({ tab, bookHandlers = {}, reopenBook = false, onBookReo
     // вышли посреди «Работы над ошибками» — она продолжается с того же места (сутки, как обычный урок)
     else if (x.type === 'fix') start({ mode: 'fix', unitId: x.unitId, resume: getResume(`fix:${x.unitId}`) });
   };
+  /* «Примерить» тему в лавке (src/learn-shop.jsx) — настоящий урок в этой теме (src/learn-lesson.jsx, TRY_IDS);
+     прогресс не трогает: урок получает копию состояния с надетой темой и пустой update */
+  useEffect(() => {
+    const onTry = (e) => { const id = e.detail && e.detail.id; if (id) start({ mode: 'try', skin: id }); };
+    window.addEventListener('inflatia:try-theme', onTry);
+    return () => window.removeEventListener('inflatia:try-theme', onTry);
+  });
   // только в тестах (window.__INFLATIA_TEST__): открыть особый урок сразу, без дороги юнита — для снимков экранов
   useEffect(() => {
     if (typeof window === 'undefined' || !window.__INFLATIA_TEST__) return undefined;
@@ -2147,7 +2157,7 @@ export function LearnTab({ tab, bookHandlers = {}, reopenBook = false, onBookReo
           </div>
         </Sheet>
       )}
-      {run && <React.Suspense fallback={<LessonLoading />}><Runner key={JSON.stringify({ ...run, resume: !!run.resume })} run={run} learn={learn} update={update} hidden={!!book} guest={guest} backRef={runBack}
+      {run && <React.Suspense fallback={<LessonLoading />}><Runner key={JSON.stringify({ ...run, resume: !!run.resume })} run={run} learn={run.mode === 'try' ? tryLearn(learn, run.skin) : learn} update={run.mode === 'try' ? noUpdate : update} hidden={!!book} guest={guest} backRef={runBack}
         onClose={() => setRun(null)} onOpenBook={(page) => openBook(page)} /></React.Suspense>}
       {graph && <LazyLayer text="Открываем «Разбор графика»"><GraphLesson key={`${graph.id}:${!!graph.gem}`} id={graph.id} learn={learn} update={update} peek={graph.peek} gem={!!graph.gem} onClose={() => setGraph(null)} /></LazyLayer>}
       {draw && <LazyLayer text="Открываем «Нарисуй сам»"><DrawLesson key={`${draw.id}:${draw.gem}`} id={draw.id} gem={draw.gem} learn={learn} update={update} onClose={() => setDraw(null)} /></LazyLayer>}
