@@ -27,6 +27,8 @@ async function setup(page, { theme, account = true, learn = null }) {
     try {
       window.__INFLATIA_TEST__ = true;
       localStorage.setItem('ems-storage-notice', '1');
+      // ключ закрытого сайта уже введён (src/gate.jsx): снимки — сами экраны, а не экран ключа
+      localStorage.setItem('ems-gate-ok', '1');
       // знакомство с живой моделью уже показано: на снимках — свёрнутая модель
       localStorage.setItem('ems-model-intro', JSON.stringify(['supply-demand']));
       if (acc) localStorage.setItem('ems-account', JSON.stringify(a));

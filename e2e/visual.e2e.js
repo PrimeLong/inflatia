@@ -34,6 +34,8 @@ async function prepare(page, { account = true, notice = true } = {}) {
       if (acc) localStorage.setItem('ems-account', JSON.stringify(a));
       // утренний экран серии уже показан сегодня
       localStorage.setItem('ems-learn-morning', '2026-10-05');
+      // ключ закрытого сайта уже введён (src/gate.jsx)
+      localStorage.setItem('ems-gate-ok', '1');
     } catch { /* нет хранилища */ }
   }, { acc: account, a: ACCOUNT, seen: notice });
   return errors;
