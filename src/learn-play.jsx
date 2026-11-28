@@ -283,6 +283,8 @@ const EFFECT_LABEL = {
 const BUDGET_LABEL = { out: 'Доход вырос', in: 'Доход упал', ox: 'Товар X дешевле', ix: 'Товар X дороже', oy: 'Товар Y дешевле', iy: 'Товар Y дороже' };
 const ELASTIC_LABEL = { in: 'Неэластичный: выручка растёт', el: 'Эластичный: выручка падает' };
 const COSTS_LABEL = { fc: 'Постоянные: поднялись только средние', vc: 'Переменные: поднялись все три кривые' };
+// «Своё дело»: что сдвинулось на графике выручки и расходов
+const BE_LABEL = { 'F+': 'Постоянные выше: линия расходов поднялась', 'F-': 'Постоянные ниже: линия расходов опустилась', 'c+': 'Каждая починка дороже: расходы растут круче', 'c-': 'Запчасти дешевле: расходы растут положе', 'P+': 'Цена выше: выручка растёт круче', 'P-': 'Цена ниже: выручка растёт положе' };
 const POWER_LABEL = { pt: 'Ценополучатель: цена с рынка, P = MC', mp: 'Власть над ценой: цена выше MC' };
 const PRODUCT_LABEL = { 'A+': 'Технологии лучше: вся кривая TP выше', 'A-': 'Станки хуже: вся кривая TP ниже', 'L+': 'Работников больше: точка идёт вверх по TP', 'L-': 'Работников меньше: точка идёт вниз по TP' };
 // «Сберкасса» и «Банк»: рынок кредитов — словами ставки, а не «спрос вправо»
@@ -295,7 +297,7 @@ const trialEffect = (answer, label) => {
   const rest = t.toLowerCase().startsWith(`${String(answer).toLowerCase()}:`) ? t.slice(answer.length + 1).trim() : t;
   return rest.charAt(0).toLowerCase() + rest.slice(1);
 };
-const effectLabel = (chart, eff, unit = '') => (chart === 'market' && (unit === 'hh' || unit === 'mb') ? CREDIT_LABEL[eff] : chart === 'product' ? PRODUCT_LABEL[eff] : chart === 'budget' ? BUDGET_LABEL[eff] : chart === 'elastic' ? ELASTIC_LABEL[eff] : chart === 'costs' ? COSTS_LABEL[eff] : chart === 'power' ? POWER_LABEL[eff] : chart === 'markup' ? MARKUP_LABEL[eff] : EFFECT_LABEL[eff]);
+const effectLabel = (chart, eff, unit = '') => (chart === 'market' && (unit === 'hh' || unit === 'mb') ? CREDIT_LABEL[eff] : chart === 'product' ? PRODUCT_LABEL[eff] : chart === 'budget' ? BUDGET_LABEL[eff] : chart === 'elastic' ? ELASTIC_LABEL[eff] : chart === 'costs' ? COSTS_LABEL[eff] : chart === 'breakeven' ? BE_LABEL[eff] : chart === 'power' ? POWER_LABEL[eff] : chart === 'markup' ? MARKUP_LABEL[eff] : EFFECT_LABEL[eff]);
 const BUDGET0 = { I: 100, px: 1.25, py: 1.25 };
 const MARKET_STEP = 16;
 // состояние графика после карточки: сдвиги понемногу забываются, чтобы график не уезжал за край
@@ -313,6 +315,12 @@ function applyEffect(chart, st, eff) {
   if (chart === 'elastic') return { e: eff === 'in' ? 0.4 : eff === 'el' ? 2.5 : st.e };
   // издержки: постоянная трата поднимает только средние общие, переменная — все три кривые
   if (chart === 'costs') return { fc: eff === 'fc' ? 1 : eff ? 0 : st.fc, vc: eff === 'vc' ? 1 : eff ? 0 : st.vc };
+  // своё дело: постоянные, переменные расходы и цена — сдвиги понемногу забываются, чтобы линии не уезжали за край
+  if (chart === 'breakeven') {
+    const d = { F: st.F * 0.6, c: st.c * 0.6, P: st.P * 0.6 };
+    if (eff) d[eff[0]] = clampN(d[eff[0]] + (eff[1] === '+' ? 1 : -1), -1.6, 1.6);
+    return d;
+  }
   // рыночная власть: спрос на товар фирмы — горизонтальный у ценополучателя, падающий у монополиста
   if (chart === 'power') return { m: eff === 'mp' ? 1 : eff === 'pt' ? 0 : st.m };
   /* наценка при монополистической конкуренции: событие делает спрос на товар фирмы чуть круче или положе — на треть
@@ -344,7 +352,7 @@ function applyEffect(chart, st, eff) {
   if (eff === 'y') t = clampN(t + 0.16, 0.08, 0.92);
   return { rx, ry, t };
 }
-const startState = (chart) => (chart === 'product' ? { L: 3, A: 1.1 } : chart === 'market' ? { D: 0, S: 0 } : chart === 'budget' ? { ...BUDGET0 } : chart === 'elastic' ? { e: 1 } : chart === 'costs' ? { fc: 0, vc: 0 } : chart === 'power' || chart === 'markup' ? { m: 0.5 } : { rx: 100, ry: 100, t: 0.5 });
+const startState = (chart) => (chart === 'product' ? { L: 3, A: 1.1 } : chart === 'market' ? { D: 0, S: 0 } : chart === 'budget' ? { ...BUDGET0 } : chart === 'elastic' ? { e: 1 } : chart === 'costs' ? { fc: 0, vc: 0 } : chart === 'breakeven' ? { F: 0, c: 0, P: 0 } : chart === 'power' || chart === 'markup' ? { m: 0.5 } : { rx: 100, ry: 100, t: 0.5 });
 // плавный переход к новому состоянию графика (при «уменьшить движение» — сразу)
 function useTween(target, ms = 420) {
   const reduced = useReducedMotion();

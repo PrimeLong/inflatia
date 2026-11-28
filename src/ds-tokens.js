@@ -44,7 +44,7 @@ export const DS_SIZE = { xs: 12.5, s: 14, m: 16, l: 18, xl: 22, xxl: 28, hero: 3
    где юнитов уровня меньше пяти, остальные места ждут будущих юнитов (SOON_PLACES). */
 export const PLACES = {
   scarcity: { place: 'Мастерская', building: 'workshop', color: '#4D7C0F', region: 'industry', at: [306, 576], note: 'хлеб или станки' },
-  'supply-demand': { place: 'Рынок', building: 'market', color: '#C2490B', region: 'capital', at: [320, 220], note: 'кофе, мука и цены' },
+  'supply-demand': { place: 'Рынок', building: 'market', color: '#C2490B', region: 'capital', at: [340, 232], note: 'кофе, мука и цены' },
   consumer: { place: 'Универмаг', building: 'store', color: '#B0198F', region: 'capital', at: [785, 300], note: 'выбор покупателя' },
   elasticity: { place: 'Кофейня', building: 'cafe', color: '#C21E56', region: 'agri', at: [440, 180], note: 'реакция на цену' },
   production: { place: 'Завод', building: 'factory', color: '#B25E00', region: 'industry', at: [660, 345], note: 'труд и капитал' },
@@ -57,6 +57,7 @@ export const PLACES = {
   labor: { place: 'Биржа труда', building: 'ministry', color: '#A9561A', region: 'industry', at: [212, 462], note: 'зарплаты и занятость' },
   household: { place: 'Сберкасса', building: 'savings', color: '#9E3D74', region: 'periphery', at: [190, 345], note: 'доход, расход и копилка' },
   prices: { place: 'Базар', building: 'arcade', color: '#B8562E', region: 'periphery', at: [200, 225], note: 'цены, скидки и покупки' },
+  business: { place: 'Ларёк', building: 'kiosk', color: '#6B7A0A', region: 'periphery', at: [262, 118], note: 'выручка, расходы и прибыль' },
   'market-failures': { place: 'Порт', building: 'port', color: '#D13B1F', region: 'port', at: [585, 180], note: 'внешние эффекты и налоги' },
   gdp: { place: 'Статуправление', building: 'tower', color: '#A65A00', region: 'capital', at: [330, 445], note: 'как считают ВВП' },
   'money-banks': { place: 'Банк', building: 'bank', color: '#8F6A00', region: 'finance', at: [690, 215], note: 'деньги и кредит' },
@@ -71,7 +72,7 @@ export const PLACES = {
   inequality: { place: 'Рабочий квартал', building: 'store', color: '#B0453A', region: 'periphery', at: [535, 370], note: 'доходы и бедность' },
 };
 // места под будущие юниты уровня — точки на дороге без названия, по порядку после юнитов уровня
-export const SOON_PLACES = { start: [[262, 152]] };
+export const SOON_PLACES = {};
 export const placeOf = (unitId) => PLACES[unitId] || { place: 'Город', building: 'store', color: '#6B4357', region: 'capital', at: [496, 372], note: '' };
 export const unitColor = (unitId) => placeOf(unitId).color;
 /* Тёплая палитра (docs/world.md, «Цвета»): места юнитов, их кнопки и алмазный уровень — яркие

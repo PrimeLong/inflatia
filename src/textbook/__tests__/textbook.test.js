@@ -172,10 +172,10 @@ describe('разметка методики: цели, итоги, вопрос�
 describe('оглавление', () => {
   it('микро и макро — все главы из программы; блок микро готов, кроме заготовок «в работе»', () => {
     expect(CHAPTERS.filter((c) => c.part === 'micro').map((c) => c.id))
-      .toEqual(['scarcity', 'supply-demand', 'consumer', 'elasticity', 'production', 'costs', 'competition-monopoly', 'monopolistic', 'oligopoly', 'labor', 'household', 'prices', 'market-failures']);
+      .toEqual(['scarcity', 'supply-demand', 'consumer', 'elasticity', 'production', 'costs', 'competition-monopoly', 'monopolistic', 'oligopoly', 'labor', 'household', 'prices', 'business', 'market-failures']);
     expect(CHAPTERS.filter((c) => c.part === 'macro').map((c) => c.id))
       .toEqual(['gdp', 'money-banks', 'inflation', 'is-lm', 'ad-as', 'phillips', 'policy', 'growth', 'open-economy', 'public-debt', 'inequality']);
-    expect(READY.map((c) => c.id)).toEqual(['scarcity', 'supply-demand', 'consumer', 'elasticity', 'production', 'costs', 'competition-monopoly', 'monopolistic', 'oligopoly', 'labor', 'household', 'prices', 'market-failures', 'gdp', 'money-banks', 'inflation', 'is-lm', 'ad-as', 'phillips', 'policy', 'growth']);
+    expect(READY.map((c) => c.id)).toEqual(['scarcity', 'supply-demand', 'consumer', 'elasticity', 'production', 'costs', 'competition-monopoly', 'monopolistic', 'oligopoly', 'labor', 'household', 'prices', 'business', 'market-failures', 'gdp', 'money-banks', 'inflation', 'is-lm', 'ad-as', 'phillips', 'policy', 'growth']);
     // блок микро готов целиком: «Производство» (юнит «Завод») написано 5 ноября 2026
     expect(CHAPTERS.filter((c) => c.part === 'micro' && c.status !== 'ready').map((c) => c.id)).toEqual([]);
   });
@@ -387,6 +387,13 @@ const INDEPENDENT = {
   'prices-double': () => { const p = 2000 * 0.8 * 0.9; return [p, Math.round((1 - p / 2000) * 100)]; },
   'prices-share': () => [6400 * 100 / 8000, 6400 * 100 / 40000],
   'prices-break': () => { let q = 0; while (60 * q < 400 + 40 * q) q += 1; return [q, 60 * 45 - (400 + 40 * 45)]; },
+  // своё дело (юнит «Ларёк») — выручка, прибыль, точка безубыточности перебором, окупаемость, две платы за угол
+  'business-profit': () => { const tr = 60 * 80; return [tr, tr - 1200 - 20 * 80]; },
+  'business-even': () => [1200, 1600].map((f) => { let q = 0; while (60 * q < f + 20 * q) q += 1; return q; }),
+  'business-pay': () => { let m = 0; let got = 0; while (got < 2400) { got += 800; m += 1; } return m; },
+  'business-goal': () => [20, 28].map((c) => { let q = 0; while (60 * q - 1200 - c * q < 2000) q += 1; return q; }),
+  'business-loss': () => { const profit = 60 * 20 - 1200 - 20 * 20; let q = 20; while (60 * q < 1200 + 20 * q) q += 1; return [profit, q - 20]; },
+  'business-rent': () => { const fixed = (n) => 60 * n - 20 * n - 1200; const share = (n) => 60 * n - 20 * n - 0.2 * 60 * n; let q = 1; while (fixed(q) < share(q)) q += 1; return [q, Math.abs(fixed(60) - share(60))]; },
   // производство (юнит «Завод») — по таблице цеха, функции Кобба — Дугласа и правилу K/L = w/r
   'production-mp': () => { const Q = [0, 10, 24, 36, 44]; return [Q[4] - Q[3], Q[4] / 4]; },
   'production-returns': () => [10 * Math.sqrt(4 * 9), 10 * Math.sqrt(8 * 18)],
