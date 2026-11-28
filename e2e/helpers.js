@@ -254,7 +254,7 @@ export async function playLesson(page, { wrongAt = [], skipOpen = false, mistake
   let retries = 0;
   let cards = 0;
   let owe = 0;
-  for (let i = 0; i < 70; i += 1) {
+  for (let i = 0; i < 120; i += 1) {
     if (await page.getByTestId('lesson-result').isVisible()) break;
     // карточки перед упражнением: шаг, слово (перевернуть), пункт итогов — прочитать и дальше
     cards += await passCards(page);
