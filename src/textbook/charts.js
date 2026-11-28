@@ -1334,7 +1334,7 @@ const breakevenChart = {
         ...(v.F !== p.F || v.c !== p.c ? [{ id: 'C0', points: line(p.F, p.c), ghost: true, color: 'rust' }] : []),
         ...(v.P !== p.P ? [{ id: 'R0', points: line(0, p.P), ghost: true, color: 'teal' }] : []),
         { id: 'R', label: 'выручка', labelPos: 0.85, points: line(0, v.P), color: 'teal' },
-        { id: 'C', label: 'расходы', labelPos: 0.3, points: line(v.F, v.c), color: 'rust' },
+        { id: 'C', label: 'расходы', labelPos: 0.75, points: line(v.F, v.c), color: 'rust' },
       ],
       polys,
       points: [
