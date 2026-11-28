@@ -992,7 +992,7 @@ test('повторение: трудную задачу можно убрать 
   const { errors } = await openApp(page, '/', '{}', { tab: 'path' });
   await openTasks(page);
   // многошаговая задача решается только в учебнике — в «Повторить ошибки» её не считаем
-  await expect(page.getByTestId('practice-mistakes')).toContainText('1 упражнение');
+  await expect(page.getByTestId('practice-mistakes')).toContainText('1 ошибка из прошлых уроков');
   await page.getByTestId('practice-review').click();
   const review = page.getByTestId('review');
   const item = review.locator('[data-testid=review-item][data-item="mb-rounds"]');
@@ -1004,7 +1004,7 @@ test('повторение: трудную задачу можно убрать 
   await expect(review.getByTestId('review-empty')).toBeVisible();
   // одно повторение: ушла и ошибка той же задачи на Пути
   await bookBack(page);
-  await expect(page.getByTestId('practice-mistakes')).toContainText('1 упражнение');
+  await expect(page.getByTestId('practice-mistakes')).toContainText('1 ошибка из прошлых уроков');
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('ems-textbook-v1')));
   expect(saved.problems['mb-rounds']).toMatchObject({ ok: false, due: null });
   expect(saved.learn.mistakes.map((m) => m.id)).toEqual(['auto:sc-oc']);
@@ -1027,7 +1027,7 @@ test('повторение: ошибку не снять тут же, карто
   const { errors } = await openApp(page, '/', '{}', { tab: 'path' });
   await openTasks(page);
   // pc-basic — многошаговая: решается в учебнике, в «Повторить ошибки» её нет
-  await expect(page.getByTestId('practice-mistakes')).toContainText('1 упражнение');
+  await expect(page.getByTestId('practice-mistakes')).toContainText('1 ошибка из прошлых уроков');
   await page.getByTestId('practice-review').click();
   const review = page.getByTestId('review');
   await expect(review.getByTestId('review-item')).toHaveCount(2);
