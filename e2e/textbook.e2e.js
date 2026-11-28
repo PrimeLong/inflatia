@@ -443,7 +443,14 @@ test('учебник: оглавление, формулы KaTeX, график �
   await expect(tbCalc.getByRole('textbox', { name: 'Выражение для калькулятора' })).toHaveValue('20');
   for (const k of ['×', '2', '⌫', '1']) await tbCalc.locator(`[data-calc="${k}"]`).click();
   await expect(multi.getByTestId('tb-calc-value')).toHaveText('= 20');
-  await multi.getByTestId('tb-calc-use').click();
+  // тот же калькулятор, что в уроке: Esc очищает выражение, Enter — «В ответ»
+  await expect(tbCalc.locator('.cp-key')).toHaveCount(22);
+  const exprBox = tbCalc.getByRole('textbox', { name: 'Выражение для калькулятора' });
+  await exprBox.press('Escape');
+  await expect(exprBox).toHaveValue('');
+  await expect(multi.getByTestId('tb-calc-value')).toHaveText('0');
+  await exprBox.fill('20');
+  await exprBox.press('Enter');
   await expect(multi.getByRole('textbox', { name: 'Задача 1, шаг б)' })).toHaveValue('20');
   // ловушка: типичный неверный ответ получает объяснение ошибки
   const floor = ch.locator('[data-problem="sd-floor"]');

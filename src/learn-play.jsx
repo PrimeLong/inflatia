@@ -4,10 +4,9 @@
    (слово с оборотом, герой «Истории», «Слушай» с голосом браузера и подсветкой текста).
    Всё своё: SVG и Web Speech API, без библиотек и внешних запросов. При «уменьшить движение»
    карточки не летают, подсветка текста не бежит. */
-import { useHoldRepeat } from './lib/hold.js';
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  ArrowLeft, ArrowRight, ArrowUp, ArrowDown, Coffee, Croissant, Landmark, ScrollText, RotateCcw, Play, Timer, Delete, Trophy, GraduationCap, Radio, Feather, Check,
+  ArrowLeft, ArrowRight, ArrowUp, ArrowDown, Coffee, Croissant, Landmark, ScrollText, RotateCcw, Play, Timer, Trophy, GraduationCap, Radio, Feather, Check,
   Banknote, ShoppingBasket, Thermometer, X,
 } from 'lucide-react';
 import { Audio } from './MacroSimulator.jsx';
@@ -18,7 +17,7 @@ import { plural } from './lib/plural.js';
 import { CAST } from './learn/cast.js';
 import { useReducedMotion } from './ds-art.jsx';
 import { Button } from './ds.jsx';
-import { evalExpr, fmtResult, pressRoot } from './learn/calc.js';
+import { fmtResult } from './learn/calc.js';
 import { gameGraph } from './learn/game-graph.js';
 import { GraphStage, STAGE_CSS } from './graph-stage.jsx';
 import { DataView } from './learn-data.jsx';
@@ -1007,40 +1006,3 @@ export function WordDeck({ cards, onDone, body, foot }) {
   );
 }
 
-/* Калькулятор расчётного упражнения: выражение, результат по ходу набора и «В ответ» —
-   результат уходит в поле ответа. Подсказкой не считается: считать в уме никто не просит. */
-export function Calculator({ onUse = null, disabled = false, useLabel = 'В ответ' }) {
-  const [expr, setExpr] = useState('');
-  const v = evalExpr(expr);
-  const press = (k) => {
-    if (disabled) return;
-    Audio.play('tick');
-    if (k === 'C') setExpr('');
-    else if (k === 'del') setExpr((e) => e.slice(0, -1));
-    else if (k === '=') { if (v != null) setExpr(fmtResult(v).replace('−', '-')); }
-    else if (k === '√') setExpr((e) => pressRoot(e));
-    else setExpr((e) => (e.length < 40 ? e + k : e));
-  };
-  /* Компактно, чтобы на телефоне задача и калькулятор помещались на один экран: экран в одну
-     строку (выражение слева, результат справа), пять колонок клавиш, «стереть» и «очистить» —
-     в той же сетке, «В ответ» — в последнем ряду. */
-  const KEYS = [['7', '8', '9', '÷', 'del'], ['4', '5', '6', '×', 'C'], ['1', '2', '3', '−', '('], ['0', ',', '^', '+', ')'], ['√', '=']];
-  // «стереть» держат — стирает подряд, как на клавиатуре (src/lib/hold.js)
-  const hold = useHoldRepeat(() => press('del'));
-  const LABEL = { '÷': 'Разделить', '×': 'Умножить', '−': 'Вычесть', '+': 'Прибавить', '^': 'Степень', '√': 'Квадратный корень', '=': 'Равно', del: 'Стереть символ', C: 'Очистить' };
-  return (
-    <div className="lp-calc" data-testid="calculator">
-      <div className="lp-calc-screen" aria-live="polite">
-        <span className="ds-num lp-calc-expr" data-testid="calc-expr">{expr.replace(/-/g, '−') || ' '}</span>
-        <span className="ds-num lp-calc-val" data-testid="calc-value">{v != null ? `= ${fmtResult(v)}` : expr ? '…' : '0'}</span>
-      </div>
-      <div className="lp-calc-keys" role="group" aria-label="Калькулятор">
-        {KEYS.flat().map((k) => (
-          <button key={k} type="button" className={`ds-key ${'÷×−+^√='.includes(k) ? 'lp-op' : ''}`} disabled={disabled} data-calc={k} aria-label={LABEL[k] || k}
-            {...(k === 'del' ? hold : { onClick: () => press(k === '÷' ? '/' : k === '×' ? '*' : k === '−' ? '-' : k) })}>{k === 'del' ? <Delete size={18} aria-hidden="true" /> : k}</button>
-        ))}
-        {onUse && <button type="button" className="ds-btn lp-calc-use" disabled={disabled || v == null} data-testid="calc-use" onClick={() => { Audio.play('click'); onUse(fmtResult(v).replace('−', '-')); }}>{useLabel}</button>}
-      </div>
-    </div>
-  );
-}

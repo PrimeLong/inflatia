@@ -800,7 +800,10 @@ test('юнит 1 «Ограниченность и выбор»: все виды
     const body = el.closest('.ln-body'); const p = el.querySelector('.ln-prompt').getBoundingClientRect(); const u = el.querySelector('[data-testid=calc-use]').getBoundingClientRect();
     return u.bottom - p.top <= body.getBoundingClientRect().height;
   })).toBe(true);
+  // калькулятор урока — тот же, что в учебнике (пункт владельца 28.11, п. 9): экран в две строки, 22 клавиши
+  await expect(ex.locator('.cp .cp-key')).toHaveCount(22);
   for (const k of ['1', '0', '0', '÷', '5', '0']) await ex.locator(`[data-calc="${k}"]`).click();
+  await expect(ex.getByRole('textbox', { name: 'Выражение для калькулятора' })).toHaveValue('100÷50');
   await expect(ex.getByTestId('calc-value')).toHaveText('= 2');
   await ex.getByTestId('calc-use').click();
   await expect(ex.getByRole('textbox', { name: 'Ответ числом' })).toHaveValue('2');

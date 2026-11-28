@@ -224,7 +224,7 @@ export const SKIN_CSS = `
   .sk-on[data-skin] .ds-field.ds-num, .sk-on[data-skin] .lp-calc-screen { font-family: var(--sk-key-font); }
   .sk-on[data-skin] .ds-field:focus { border-color: var(--sk-ok); box-shadow: 0 0 0 1px var(--sk-ok); background: var(--sk-key-bg); }
   .sk-on[data-skin] .ds-field::placeholder { color: color-mix(in srgb, var(--sk-key-ink) 50%, transparent); }
-  .sk-on[data-skin] .lp-calc-expr { color: color-mix(in srgb, var(--sk-key-ink) 70%, transparent); }
+  .sk-on[data-skin] .lp-calc-expr, .sk-on[data-skin] .cp-expr { color: color-mix(in srgb, var(--sk-key-ink) 70%, transparent); }
   .sk-on[data-skin] .lp-calc-val { color: var(--sk-ok); }
   .sk-on[data-skin="exchange"] .lp-calc-screen { box-shadow: inset 0 0 18px rgba(25,195,125,.12); }
   .sk-on[data-skin="mint"] .ds-key { box-shadow: inset 0 0 0 3px #FFFDF5, inset 0 0 0 4px rgba(154,116,19,.3), 0 3px 0 #B38A2E; }
