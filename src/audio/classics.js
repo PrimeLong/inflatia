@@ -20,7 +20,7 @@ export const CLASSICS = [
   { track: 'cl-dvorak-new-world', ready: true, composer: 'Антонин Дворжак', name: 'Симфония «Из Нового Света» — финал', year: 1893, base: 'anthem' },
   { track: 'cl-satie-gymnopedie', ready: true, composer: 'Эрик Сати', name: 'Гимнопедия № 1', year: 1888, base: 'northlight' },
   { track: 'cl-beethoven7', ready: false, composer: 'Людвиг ван Бетховен', name: 'Симфония № 7 — II. Allegretto', year: 1812, base: 'cabinet' },
-  { track: 'cl-vivaldi-spring', ready: false, composer: 'Антонио Вивальди', name: '«Времена года»: «Весна»', year: 1725, base: 'promenade' },
+  { track: 'cl-vivaldi-spring', ready: true, composer: 'Антонио Вивальди', name: '«Времена года»: «Весна»', year: 1725, base: 'promenade' },
   { track: 'cl-brahms-hungarian', ready: false, composer: 'Иоганнес Брамс', name: 'Венгерский танец № 5', year: 1869, base: 'anthem' },
   { track: 'cl-debussy-clair', ready: false, composer: 'Клод Дебюсси', name: '«Лунный свет»', year: 1905, base: 'northlight' },
 ];
