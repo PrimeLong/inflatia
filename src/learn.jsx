@@ -321,8 +321,8 @@ export const CSS = `
   .ln-stop-title.locked { color: var(--ds-ink3); }
   .ln-skip-tag { font: 700 12px var(--ds-sans); color: var(--ds-ink2); }
   .ln-overlay { position: fixed; inset: 0; z-index: 300; display: flex; flex-direction: column; }
-  /* «Спросить Инфлю» на ПК: панель справа, урок сдвигается в оставшееся место, а не уходит под неё */
-  @media (min-width: 1024px) { .ln-overlay { transition: padding-right .3s cubic-bezier(.2, .9, .25, 1); } .ln-overlay.asking { padding-right: 414px; } }
+  /* «Спросить Инфлю» на ПК: панель плавает справа поверх урока, урок не сдвигается (жалоба владельца 29.11, вечер: «не нравится,
+     как сдвигается весь экран налево — выглядит ужасно»); мешает — её можно унести за шапку */
   /* «предыдущая карточка» — слой под шапкой урока: своё тело с прокруткой и «Вернуться» внизу */
   /* прошлая карточка — на фоне самого урока (тема из лавки, украшения, черновик): слой прозрачный, а текущая карточка
      с нижней панелью на это время прячется — ответ, ход и прокрутка целы (раньше слой цвета бумаги в теме урока был чёрным прямоугольником) */
@@ -516,6 +516,11 @@ export const CSS = `
   .ln-infla-ask:active { transform: scale(.92); }
   .ln-infla-ask:focus-visible { outline: 2px solid var(--ds-sel-rule, var(--u)); outline-offset: 3px; }
   .ln-infla-ask.gone { visibility: hidden; }
+  /* помощник недоступен — касание Инфли не молчит: короткая подсказка под ней (жалоба владельца 29.11: «нажимаю — ничего нет») */
+  .ln-infla-say { position: absolute; top: calc(100% + 8px); right: -6px; z-index: 30; width: max-content; max-width: 230px; padding: 8px 11px; border-radius: 12px;
+    background: var(--ds-ink); color: var(--ds-paper); font: 600 13px/1.35 var(--ds-sans); text-align: left; box-shadow: 0 6px 18px rgba(0,0,0,.18); animation: ln-say-in .18s ease-out; }
+  .ln-infla-say::before { content: ''; position: absolute; top: -5px; right: 18px; width: 10px; height: 10px; background: inherit; transform: rotate(45deg); }
+  @keyframes ln-say-in { from { opacity: 0; transform: translateY(-4px); } }
   .ln-infla-ask.nudge { animation: ln-infla-hop .9s cubic-bezier(.3, 1.5, .5, 1) .5s 2; }
   @keyframes ln-infla-hop { 0%, 100% { transform: none; } 30% { transform: translateY(-7px) rotate(-6deg); } 55% { transform: translateY(0) rotate(3deg); } 75% { transform: translateY(-2px); } }
   @media (prefers-reduced-motion: reduce) { .ln-infla-ask.nudge { animation: none; } }

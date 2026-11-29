@@ -1120,7 +1120,7 @@ function TrueFalseProblem({ block, no, ctx, from }) {
           </ul>
           {right && (
             <GradeBox testid="tb-grade" work={why}
-              task={{ prompt: `Верно ли утверждение? Объясните. Утверждение: «${blocksText(block.statement)}». Верный ответ: утверждение ${block.answer ? 'верно' : 'неверно'}.`,
+              task={{ id: `tb:${block.id}`, prompt: `Верно ли утверждение? Объясните. Утверждение: «${blocksText(block.statement)}». Верный ответ: утверждение ${block.answer ? 'верно' : 'неверно'}.`,
                 criteria: block.points.map((pt) => ({ name: plainNodes(pt).slice(0, 200), max: 1 })), sample: blocksText(block.solution).slice(0, 900) }}
               onGrade={(g) => { if (g.max > 0 && g.points === g.max && stageRef.current === 'check') finish(true, 'Засчитано: Инфля сверила объяснение — все ключевые пункты на месте'); }} />
           )}

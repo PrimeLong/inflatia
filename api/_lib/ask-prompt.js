@@ -34,7 +34,7 @@ export function cleanContext(c) {
     author: clean(x.author, L.title), years: clean(x.years, 40), book: clean(x.book, L.title * 2), year: clean(x.year, 12),
     quote: clean(x.quote, L.text), context: clean(x.context, L.explain),
     // письменное задание: формулировка, критерии с баллами и образец
-    test: clean(x.test, 20), no: clean(x.no, 10),
+    test: clean(x.test, 20), no: clean(x.no, 10), id: clean(x.id, 80),
     criteria: (Array.isArray(x.criteria) ? x.criteria : []).slice(0, L.criteria)
       .map((k) => ({ name: clean(k && k.name, L.criterion), max: Math.max(0, Math.min(5, Math.round(Number(k && k.max) || 0))) })).filter((k) => k.name && k.max),
     sample: clean(x.sample, L.explain),

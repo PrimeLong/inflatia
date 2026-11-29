@@ -58,6 +58,7 @@ test('«ЕГЭ и ОГЭ»: письменное задание 21 — граф�
   await page.route('**/api/ask', async (route) => {
     if (route.request().method() !== 'POST') return route.fulfill({ status: 200, contentType: 'application/json', body: '{"on":true,"perDay":15}' });
     const b = route.request().postDataJSON();
+    if (b.action === 'status') return route.fulfill({ status: 200, contentType: 'application/json', body: '{"on":true,"free":15,"perDay":15,"left":15,"credits":0}' });
     sent.push(b);
     await new Promise((r) => setTimeout(r, 300));
     const crit = b.context.criteria.map((c, i) => ({ name: c.name, max: c.max, got: i < 2 ? c.max : 0, why: i === 2 ? 'Не сказано, что субсидия увеличит предложение.' : '' }));

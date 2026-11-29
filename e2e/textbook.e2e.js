@@ -1481,6 +1481,7 @@ test('учебник: «верно или неверно» — объяснен�
   await page.route('**/api/ask', async (route) => {
     if (route.request().method() !== 'POST') return route.fulfill({ status: 200, contentType: 'application/json', body: '{"on":true,"perDay":15}' });
     const b = route.request().postDataJSON();
+    if (b.action === 'status') return route.fulfill({ status: 200, contentType: 'application/json', body: '{"on":true,"free":15,"perDay":15,"left":15,"credits":0}' });
     sent.push(b);
     const crit = b.context.criteria.map((c) => ({ name: c.name, max: c.max, got: c.max, why: '' }));
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ grade: { points: crit.length, max: crit.length, criteria: crit, comment: 'Всё по делу: вы назвали сдвиг кривой.' }, left: 14, credits: 0 }) });

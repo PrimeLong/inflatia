@@ -335,7 +335,7 @@ function Page({ p, i, n, answered, onAnswer, gem = false, onFull, onTalk }) {
                 {ask.explain}
               </div>
             </AnswerBar>
-            {kind === 'open' && <GradeBox key={`${p.author}-${i}`} task={{ prompt: ask.prompt, criteria: ask.criteria, sample: ask.sample, text: p.quote }} work={answered.text} testid="reading-grade" />}
+            {kind === 'open' && <GradeBox key={`${p.author}-${i}`} task={{ id: `read:${p.author}:${i}`, prompt: ask.prompt, criteria: ask.criteria, sample: ask.sample, text: p.quote }} work={answered.text} testid="reading-grade" />}
             {/* после ответа — можно спросить самого автора (Инфля говорит его голосом) */}
             {onTalk && <button type="button" className="rd-talk" onClick={onTalk} data-testid="reading-talk"><MessageCircle size={16} aria-hidden="true" />Поговорить с автором</button>}
           </div>

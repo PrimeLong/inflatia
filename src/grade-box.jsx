@@ -1,13 +1,31 @@
 /* ПРОВЕРКА ПИСЬМЕННОГО ОТВЕТА НЕЙРОСЕТЬЮ (пункт владельца 29.11, п. 9: «у нас появилась нейросеть — можно начать проверку
    письменных заданий»; п. 8: письменные задания ЕГЭ и ОГЭ). Ответ ученика уходит на сервер (api/ask.js, action: 'grade')
    вместе с заданием и критериями; Инфля ставит баллы по каждому критерию и пишет, что получилось и что добавить.
-   Помощник не подключён, нет аккаунта — блока нет: остаётся образец ответа, как раньше. Проверка — один вопрос Инфле
-   из дневного предела. */
+   Помощник не подключён, нет аккаунта — блока нет: остаётся образец ответа, как раньше.
+   Проверка вопросов не тратит, но одно задание (task.id) Инфля проверяет не чаще раза в сутки (пункт владельца 29.11, вечер):
+   уже проверено сегодня — блок говорит об этом, ученик сверяется с образцом сам; на Пути урок даёт другое задание
+   (src/learn/open-alts.js), в «ЕГЭ и ОГЭ» — «Другое задание». Что проверено сегодня — помнит устройство (ems-graded),
+   сервер держит то же правило сам (api/ask.js). */
 import React, { useEffect, useRef, useState } from 'react';
 import { RotateCcw } from 'lucide-react';
 import { Mascot } from './mascot.jsx';
 import { loadAccount } from './account.jsx';
 import { askOn } from './ask-on.js';
+
+// что Инфля проверила сегодня — на этом устройстве: { id задания: день }
+const GRADED_KEY = 'ems-graded';
+const today = () => new Date().toISOString().slice(0, 10);
+function readGraded() { try { const v = JSON.parse(localStorage.getItem(GRADED_KEY) || '{}'); return v && typeof v === 'object' ? v : {}; } catch { return {}; } }
+export const gradedToday = (id) => !!id && readGraded()[id] === today();
+export function markGraded(id) {
+  if (!id) return;
+  const d = today();
+  // старые дни — долой: хранится только сегодняшнее
+  const next = Object.fromEntries(Object.entries(readGraded()).filter(([, v]) => v === d));
+  next[id] = d;
+  try { localStorage.setItem(GRADED_KEY, JSON.stringify(next)); } catch { /* нет хранилища — сервер всё равно не проверит дважды */ }
+}
+export const USED_TEXT = 'Эту работу Инфля сегодня уже проверила. Сверьтесь с образцом и критериями сами — завтра можно снова.';
 
 // критерии для открытых вопросов урока («Как бы вы поступили?»), у которых своих нет
 export const OPEN_CRITERIA = [
@@ -40,26 +58,35 @@ export const GRADE_CSS = `
   @media (prefers-reduced-motion: reduce) { .gb-coin { animation: none; } }
 `;
 
-/* task — { prompt, criteria, sample, test, no, text }; work — ответ ученика. Проверка запускается сама, когда блок появился
-   (ответ отправлен); onGrade(grade) — результат (урок может его записать) */
-export function GradeBox({ task, work, onGrade = null, testid = 'grade-box' }) {
+/* task — { id, prompt, criteria, sample, test, no, text }; work — ответ ученика. Проверка запускается сама, когда блок
+   появился (ответ отправлен); onGrade(grade) — результат (урок может его записать); onUsed() — задание сегодня уже проверено */
+export function GradeBox({ task, work, onGrade = null, onUsed = null, testid = 'grade-box' }) {
   const [on, setOn] = useState(false);
-  const [st, setSt] = useState({ phase: 'wait' });
+  const [st, setSt] = useState(() => (gradedToday(task.id) ? { phase: 'used', text: USED_TEXT } : { phase: 'wait' }));
   const started = useRef(false);
   const run = async () => {
     const account = loadAccount(); if (!account) return;
+    if (gradedToday(task.id)) { setSt({ phase: 'used', text: USED_TEXT }); if (onUsed) onUsed(); return; }
     setSt({ phase: 'wait' });
     try {
       const r = await fetch('/api/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin',
-        body: JSON.stringify({ token: account.token, action: 'grade', context: { prompt: task.prompt, criteria: task.criteria, sample: task.sample, test: task.test, no: task.no, text: task.text }, work }) });
+        body: JSON.stringify({ token: account.token, action: 'grade', context: { id: task.id, prompt: task.prompt, criteria: task.criteria, sample: task.sample, test: task.test, no: task.no, text: task.text }, work }) });
       const d = await r.json().catch(() => ({}));
-      if (r.ok && d.grade) { setSt({ phase: 'done', grade: d.grade }); if (onGrade) onGrade(d.grade); } else setSt({ phase: 'error', text: d.error || 'Не получилось проверить', retry: r.status >= 500 || r.status === 429 });
+      if (r.ok && d.grade) { markGraded(task.id); setSt({ phase: 'done', grade: d.grade }); if (onGrade) onGrade(d.grade); return; }
+      // сервер: эту работу сегодня уже проверяли (другое устройство) или проверок на сегодня хватит
+      if (r.status === 429 && d.again) { markGraded(task.id); setSt({ phase: 'used', text: d.error || USED_TEXT }); if (onUsed) onUsed(); return; }
+      setSt({ phase: 'error', text: d.error || 'Не получилось проверить', retry: r.status >= 500 || (r.status === 429 && !d.again) });
     } catch { setSt({ phase: 'error', text: 'Нет связи — проверка не прошла', retry: true }); }
   };
   useEffect(() => {
     if (!loadAccount() || !String(work || '').trim()) return undefined;
     let live = true;
-    askOn().then((v) => { if (!live || !v) return; setOn(true); if (!started.current) { started.current = true; run(); } });
+    askOn().then((v) => {
+      if (!live || !v) return;
+      setOn(true);
+      if (gradedToday(task.id)) { if (onUsed) onUsed(); return; }
+      if (!started.current) { started.current = true; run(); }
+    });
     return () => { live = false; };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   if (!on) return null;
@@ -68,6 +95,7 @@ export function GradeBox({ task, work, onGrade = null, testid = 'grade-box' }) {
     <div className="gb" data-testid={testid} data-phase={st.phase} data-points={g ? g.points : undefined}>
       <style>{GRADE_CSS}</style>
       {st.phase === 'wait' && <div className="gb-wait" role="status"><i className="gb-coin" aria-hidden="true" />Инфля проверяет ответ…</div>}
+      {st.phase === 'used' && <div className="gb-err" role="status" data-testid="grade-used"><Mascot mood="hello" size={26} still react={false} />{st.text}</div>}
       {st.phase === 'error' && (
         <div className="gb-err" role="alert">{st.text}{st.retry && <button type="button" onClick={run} data-testid="grade-retry"><RotateCcw size={14} aria-hidden="true" />Ещё раз</button>}</div>
       )}
