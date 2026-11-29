@@ -1,18 +1,22 @@
-/* «СПРОСИТЬ ИНФЛЮ» — разговор с помощником в уроке (пункт владельца 29.11: «в уроке в любой момент спросить у нейросети;
-   если спросил до ответа — меньше наград, если после — нормально; и чтобы это очень хорошо было интегрировано»).
+/* «СПРОСИТЬ ИНФЛЮ» — разговор с помощником в уроке (пункты владельца 29.11: «в уроке в любой момент спросить у нейросети;
+   если спросил до ответа — меньше наград, если после — нормально»; «не надо отдельную кнопку — там уже есть Инфля: нажимаешь
+   на неё, и открывается; не нужно писать текст»; «сделай реально современный классный дизайн»).
 
-   Отвечает Инфля — та же монетка, что в шапке урока. На телефоне разговор — шторка снизу, на ПК — панель справа: урок остаётся
-   виден и с ним можно работать. Пока модель думает, Инфля покачивается с задумчивым лицом, а под репликами подпрыгивают три
-   монетки; ответ появляется по словам. Под полем — готовые вопросы: до ответа — про условие и первый шаг, после — про ошибку
-   и «а если бы…».
+   Вход — касание Инфли в шапке урока (src/learn-lesson.jsx). Разговор — тёмная карточка «ночной купюры» (эспрессо, золото,
+   тонкий гильош водяным знаком): она вырастает из самой Инфли, как приложение из значка на телефоне, а монетка
+   перелетает в её угол; закрыли — карточка сворачивается обратно в Инфлю.
+   Пустой разговор — четыре готовых вопроса строками, как в палитре команд (01–04). Дальше — без «пузырей»: вопрос —
+   тусклой строкой с «›», ответ — чистым текстом, слова приходят потоком, каждое проявляется из размытия, в конце
+   мигает золотая каретка. Пока Инфля думает, по краю карточки бежит золотой отблеск, по краям экрана дышит тёплое
+   свечение, над гильошем проходит блик, а в строке ожидания крутится монетка и сменяются её занятия.
 
-   До ответа помощник ответ не называет (сервер, api/_lib/ask-prompt.js), а урок засчитывает задание «с подсказкой» — о
-   этом строка над разговором; урок помечает подсказку на первом отправленном вопросе (onAsked). После ответа — свободно.
+   До ответа помощник ответ не называет (сервер, api/_lib/ask-prompt.js), а урок засчитывает задание «с подсказкой» —
+   об этом метка «подсказка» в шапке; урок помечает подсказку на первом отправленном вопросе (onAsked). После ответа — свободно.
 
    Разговор о задании хранится, пока открыто приложение (ключ — карточка урока): закрыли и открыли — реплики на месте.
-   Сервер: api/ask.js. Отдельный ленивый файл: до первого «Спросить» не грузится. */
-import React, { useEffect, useRef, useState } from 'react';
-import { X, SendHorizontal, Lightbulb, RotateCcw } from 'lucide-react';
+   Сервер: api/ask.js. Отдельный ленивый файл: до первого касания Инфли не грузится. */
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { X, ArrowUp, ArrowUpRight, Lightbulb, RotateCcw, Check, CornerDownRight } from 'lucide-react';
 import { Mascot } from './mascot.jsx';
 import { loadAccount } from './account.jsx';
 import { Audio } from './MacroSimulator.jsx';
@@ -25,100 +29,193 @@ export const ASK_CHIPS = {
   after: ['Почему так?', 'Объясни проще', 'Пример из жизни', 'А если бы условие было другим?'],
 };
 const wrong = (ok) => (ok === false ? 'Почему мой ответ не подошёл?' : 'Почему так?');
+// чем занята Инфля, пока думает: сменяются раз в 2 с
+const BUSY = ['Думает', 'Листает учебник', 'Считает на полях', 'Взвешивает варианты', 'Ищет пример из жизни', 'Подбирает слова'];
 
 const CSS = `
-  .ak { position: fixed; inset: 0; z-index: 340; pointer-events: none; }
-  .ak-back { position: absolute; inset: 0; background: rgba(20, 14, 6, .32); pointer-events: auto; animation: ak-fade .25s ease; }
-  .ak-card { position: absolute; left: 0; right: 0; bottom: 0; max-height: min(78vh, 640px); display: flex; flex-direction: column; pointer-events: auto;
-    background: var(--ds-card); color: var(--ds-ink); border: 1px solid var(--ds-rule2); border-bottom: 0; border-radius: 24px 24px 0 0;
-    box-shadow: 0 -18px 50px -24px var(--ds-shade, rgba(0,0,0,.45)); animation: ak-up .34s cubic-bezier(.2, .9, .25, 1); padding-bottom: env(safe-area-inset-bottom); }
-  .ak-grab { width: 42px; height: 5px; border-radius: 3px; background: var(--ds-rule2); margin: 8px auto 0; flex: none; }
-  @keyframes ak-up { from { transform: translateY(100%); } }
-  @keyframes ak-side { from { transform: translateX(24px); opacity: 0; } }
-  @keyframes ak-fade { from { opacity: 0; } }
+  .ak { position: fixed; inset: 0; z-index: 340; pointer-events: none;
+    --ak-bg: #1C1814; --ak-rim: #3A3128; --ak-ink: #F5ECDD; --ak-ink2: rgba(245, 236, 221, .66); --ak-ink3: rgba(245, 236, 221, .42);
+    --ak-line: rgba(245, 236, 221, .09); --ak-hover: rgba(245, 236, 221, .05); --ak-gold: #E8BC55; --ak-gold2: #B8862A; }
+  .ak-back { position: absolute; inset: 0; pointer-events: auto; background: rgba(30, 20, 8, .30); }
+  /* тёплое свечение по краям экрана, пока Инфля думает (только прозрачность — дёшево) */
+  .ak-aura { position: absolute; inset: 0; opacity: 0; transition: opacity .7s ease;
+    box-shadow: inset 0 0 0 1.5px rgba(232, 188, 85, .5), inset 0 0 34px 2px rgba(232, 188, 85, .42), inset 0 0 120px 6px rgba(255, 140, 96, .22); }
+  .ak.thinking .ak-aura { opacity: 1; animation: ak-breathe 2.6s ease-in-out infinite; }
+  @keyframes ak-breathe { 50% { opacity: .5; } }
+
+  .ak-card { position: absolute; left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom)); max-height: min(80vh, 680px); display: flex; flex-direction: column;
+    pointer-events: auto; isolation: isolate; overflow: hidden; overflow: clip; border-radius: 28px; color: var(--ak-ink); background: var(--ak-rim);
+    box-shadow: 0 30px 80px -24px rgba(18, 10, 2, .6), 0 2px 8px rgba(18, 10, 2, .25); font-family: var(--ds-sans); }
+  .ak-card.enter { animation: ak-up .4s cubic-bezier(.2, .9, .25, 1); }
+  @keyframes ak-up { from { transform: translateY(30px) scale(.98); opacity: 0; } }
   @media (min-width: 1024px) {
     .ak-back { display: none; }
-    .ak-card { left: auto; right: 18px; top: 18px; bottom: 18px; width: 384px; max-height: none; border-radius: 22px; border-bottom: 1px solid var(--ds-rule2);
-      box-shadow: 0 24px 60px -28px var(--ds-shade, rgba(0,0,0,.45)); animation: ak-side .3s cubic-bezier(.2, .9, .25, 1); }
-    .ak-grab { display: none; }
+    /* на ПК — по размеру разговора, справа сверху; растёт вниз, пока не займёт экран */
+    .ak-card { left: auto; right: 18px; top: 18px; bottom: auto; width: 400px; max-height: calc(100dvh - 36px); }
   }
-  .ak-head { display: flex; align-items: center; gap: 12px; padding: 12px 14px 10px 16px; flex: none; }
-  .ak-head b { display: block; font: 800 17px/1.2 var(--ds-head, var(--ds-sans)); }
-  .ak-head span { display: block; font: 13.5px/1.35 var(--ds-sans); color: var(--ds-ink2); }
-  .ak-head > div { flex: 1; min-width: 0; }
-  .ak-x { width: 40px; height: 40px; border-radius: 50%; border: 0; background: var(--ds-card2); color: var(--ds-ink2); display: grid; place-items: center; cursor: pointer; flex: none; }
-  .ak-x:focus-visible { outline: 3px solid var(--ds-sel-rule, var(--u)); outline-offset: 2px; }
-  .ak-ava { position: relative; width: 48px; height: 52px; display: grid; place-items: center; flex: none; }
-  .ak-ava::after { content: ''; position: absolute; inset: 4px 2px 6px; border-radius: 50%; box-shadow: 0 0 0 0 color-mix(in srgb, var(--u) 35%, transparent); }
-  .ak-ava.thinking > :first-child { animation: ak-wobble 1.1s ease-in-out infinite; }
-  .ak-ava.thinking::after { animation: ak-ring 1.4s ease-out infinite; }
-  @keyframes ak-wobble { 0%, 100% { transform: rotate(-7deg) translateY(0); } 50% { transform: rotate(7deg) translateY(-3px); } }
-  @keyframes ak-ring { from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--u) 38%, transparent); } to { box-shadow: 0 0 0 14px transparent; } }
-  .ak-note { display: flex; gap: 8px; align-items: flex-start; margin: 0 14px 6px; padding: 9px 12px; border-radius: 14px; flex: none;
-    background: color-mix(in srgb, var(--ds-gold, #C9A227) 14%, var(--ds-card)); color: var(--ds-ink); font: 13.5px/1.4 var(--ds-sans); }
-  .ak-note svg { flex: none; margin-top: 1px; color: var(--ds-gold, #9C7218); }
-  .ak-log { flex: 1; min-height: 120px; overflow-y: auto; overscroll-behavior: contain; padding: 8px 14px 6px; display: flex; flex-direction: column; gap: 10px; }
-  .ak-empty { margin: auto 0; text-align: center; color: var(--ds-ink2); font: 14.5px/1.45 var(--ds-sans); padding: 10px 18px; }
-  .ak-empty small { display: block; margin-top: 8px; font: 12.5px/1.4 var(--ds-sans); color: var(--ds-ink3, var(--ds-ink2)); }
-  .ak-row { display: flex; gap: 8px; align-items: flex-end; animation: ak-pop .28s cubic-bezier(.3, 1.4, .5, 1); }
-  @keyframes ak-pop { from { transform: translateY(6px) scale(.97); opacity: 0; } }
-  .ak-row.me { justify-content: flex-end; }
-  .ak-bub { max-width: 84%; padding: 9px 13px 10px; border-radius: 18px; font: 15.5px/1.48 var(--ds-sans); white-space: pre-wrap; overflow-wrap: anywhere; }
-  .ak-row.me .ak-bub { background: color-mix(in srgb, var(--u) 16%, var(--ds-card)); border-bottom-right-radius: 6px; }
-  .ak-row.infla .ak-bub { background: var(--ds-card2); border: 1px solid color-mix(in srgb, var(--ds-gold, #C9A227) 30%, var(--ds-rule2)); border-bottom-left-radius: 6px; }
-  .ak-mini { width: 26px; height: 28px; flex: none; display: grid; place-items: center; }
-  .ak-turn { align-self: center; font: 700 11.5px/1.3 var(--ds-sans); letter-spacing: .1em; text-transform: uppercase; color: var(--ds-ink3, var(--ds-ink2)); padding: 4px 10px; }
-  .ak-dots { display: inline-flex; gap: 5px; padding: 12px 14px; border-radius: 18px; border-bottom-left-radius: 6px; background: var(--ds-card2); }
-  .ak-dots i { width: 11px; height: 11px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #FFF0B8, #D9A93A 60%, #9A7413); box-shadow: inset 0 0 0 1px #9A7413;
-    animation: ak-coin 1s ease-in-out infinite; }
-  .ak-dots i:nth-child(2) { animation-delay: .15s; } .ak-dots i:nth-child(3) { animation-delay: .3s; }
-  @keyframes ak-coin { 0%, 60%, 100% { transform: translateY(0) scaleX(1); } 30% { transform: translateY(-6px) scaleX(.55); } }
-  .ak-err { align-self: stretch; display: flex; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 14px; background: var(--ds-bad-bg, rgba(200,60,40,.1)); color: var(--ds-ink); font: 14px/1.4 var(--ds-sans); }
-  .ak-err button { margin-left: auto; flex: none; border: 0; background: none; color: var(--u-ink, var(--ds-ink)); font: 700 14px var(--ds-sans); cursor: pointer; display: inline-flex; gap: 4px; align-items: center; }
-  .ak-chips { display: flex; gap: 6px; overflow-x: auto; padding: 4px 14px 6px; flex: none; scrollbar-width: none; }
+  /* оболочка, которая растёт из Инфли (полёт — WAAPI в morph) */
+  .ak-shell { position: fixed; z-index: 1; pointer-events: none; opacity: 0; background: var(--ak-bg); box-shadow: inset 0 0 0 1px var(--ak-rim), 0 20px 60px -20px rgba(18, 10, 2, .6); }
+  .ak-coin-fly { position: fixed; z-index: 3; pointer-events: none; display: grid; place-items: center; opacity: 0; }
+
+  /* украшения — в своём слое с обрезкой: огромный конус кромки не должен делать карточку прокручиваемой */
+  .ak-deco { position: absolute; inset: 0; z-index: -1; overflow: hidden; border-radius: inherit; pointer-events: none; }
+  /* кромка: под лицом карточки — вращающийся конус; видна 1,5 px по краю, золотом — пока Инфля думает */
+  .ak-edge { position: absolute; left: 50%; top: 50%; width: 1500px; height: 1500px; margin: -750px 0 0 -750px; z-index: -3; pointer-events: none; opacity: 0; transition: opacity .5s;
+    background: conic-gradient(from 0deg, transparent 0 55%, var(--ak-gold2) 64%, #FFE7A6 72%, var(--ak-gold) 78%, transparent 88%); will-change: transform; }
+  .ak-card.thinking .ak-edge { opacity: 1; animation: ak-turn 2s linear infinite; }
+  .ak-face { position: absolute; inset: 1px; z-index: -2; border-radius: 27px; background: var(--ak-bg); overflow: hidden; }
+  .ak-card.thinking .ak-face { inset: 1.5px; border-radius: 26.5px; }
+  .ak-guil { position: absolute; right: -230px; top: -260px; width: 560px; height: 560px; color: var(--ak-gold); opacity: .055; animation: ak-turn 180s linear infinite; will-change: transform; }
+  .ak-guil.low { right: auto; top: auto; left: -300px; bottom: -330px; opacity: .05; animation-direction: reverse; animation-duration: 240s; }
+  .ak-holo { position: absolute; top: -20%; bottom: -20%; left: 0; width: 60%; opacity: 0; transition: opacity .5s; will-change: transform;
+    background: linear-gradient(105deg, transparent 0 25%, rgba(232, 188, 85, .10) 42%, rgba(255, 170, 140, .08) 52%, rgba(255, 225, 150, .10) 60%, transparent 78% 100%); }
+  .ak-card.thinking .ak-holo { opacity: 1; animation: ak-holo 2.4s cubic-bezier(.45, 0, .35, 1) infinite; }
+  @keyframes ak-holo { from { transform: translateX(-120%) skewX(-8deg); } to { transform: translateX(270%) skewX(-8deg); } }
+  @keyframes ak-turn { to { transform: rotate(360deg); } }
+  /* содержимое проявляется, когда оболочка долетела */
+  .ak-card.in .ak-head, .ak-card.in .ak-log, .ak-card.in .ak-foot { animation: ak-fadein .32s ease-out both; }
+  .ak-card.in .ak-log { animation-delay: .05s; } .ak-card.in .ak-foot { animation-delay: .1s; }
+  @keyframes ak-fadein { from { opacity: 0; transform: translateY(6px); } }
+
+  .ak-head { display: flex; align-items: center; gap: 10px; padding: 14px 14px 8px 16px; flex: none; }
+  .ak-ava { width: 36px; height: 40px; display: grid; place-items: center; flex: none; }
+  .ak-card.thinking .ak-ava > span { animation: ak-wobble 1.2s ease-in-out infinite; }
+  @keyframes ak-wobble { 0%, 100% { transform: rotate(-6deg); } 50% { transform: rotate(6deg) translateY(-2px); } }
+  .ak-name { font: 700 16px/1.2 var(--ds-sans); letter-spacing: .01em; }
+  .ak-tag { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 10px 0 8px; border-radius: 999px; font: 700 12px/1 var(--ds-sans); letter-spacing: .02em;
+    color: var(--ak-gold); background: rgba(232, 188, 85, .13); box-shadow: inset 0 0 0 1px rgba(232, 188, 85, .22); }
+  .ak-tag.after { color: var(--ak-ink2); background: rgba(245, 236, 221, .07); box-shadow: inset 0 0 0 1px var(--ak-line); }
+  .ak-sp { flex: 1; }
+  .ak-left { font: 500 12px/1 var(--ds-mono); color: var(--ak-ink3); font-variant-numeric: tabular-nums; }
+  .ak-x { width: 34px; height: 34px; border-radius: 50%; border: 0; display: grid; place-items: center; cursor: pointer; flex: none; color: var(--ak-ink2); background: rgba(245, 236, 221, .07); transition: background-color .15s, color .15s; }
+  @media (hover: hover) { .ak-x:hover { background: rgba(245, 236, 221, .13); color: var(--ak-ink); } }
+  .ak :focus-visible { outline: 2px solid var(--ak-gold); outline-offset: 2px; }
+
+  .ak-log { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px 16px 10px; display: flex; flex-direction: column; scrollbar-width: thin; scrollbar-color: var(--ak-line) transparent; }
+  .ak-ctx { display: flex; align-items: center; gap: 6px; min-width: 0; margin: 2px 0 12px; font: 12px/1.4 var(--ds-mono); color: var(--ak-ink3); }
+  .ak-ctx span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  .ak-ctx svg { flex: none; color: var(--ak-gold2); }
+  /* готовые вопросы — строками, как в палитре команд */
+  .ak-sugs { display: flex; flex-direction: column; margin: 0 -8px; }
+  .ak-sug { display: flex; align-items: center; gap: 14px; min-height: 54px; padding: 0 10px; border: 0; border-radius: 14px; background: none; color: var(--ak-ink); cursor: pointer; text-align: left;
+    font: 600 16px/1.3 var(--ds-sans); transition: background-color .15s; position: relative; animation: ak-row .42s cubic-bezier(.2, .9, .25, 1) both; }
+  .ak-sug + .ak-sug::before { content: ''; position: absolute; left: 10px; right: 10px; top: 0; height: 1px; background: var(--ak-line); }
+  .ak-sug:focus-visible { background: var(--ak-hover); }
+  @media (hover: hover) { .ak-sug:hover:not(:disabled) { background: var(--ak-hover); } .ak-sug:hover + .ak-sug::before, .ak-sug:hover::before { opacity: 0; } }
+  .ak-sug b { font: 500 12px/1 var(--ds-mono); color: var(--ak-gold); opacity: .8; width: 18px; flex: none; }
+  .ak-sug span { flex: 1; }
+  .ak-sug svg { flex: none; color: var(--ak-ink3); transition: transform .2s, color .2s; }
+  @media (hover: hover) { .ak-sug:hover:not(:disabled) svg { transform: translate(2px, -2px); color: var(--ak-gold); } }
+  .ak-sug:active:not(:disabled) { background: rgba(232, 188, 85, .12); }
+  .ak-sug:disabled { opacity: .45; cursor: default; }
+  @keyframes ak-row { from { opacity: 0; transform: translateY(10px); } }
+  /* разговор без пузырей */
+  .ak-q { display: flex; gap: 8px; margin: 10px 0 8px; font: 600 14.5px/1.45 var(--ds-sans); color: var(--ak-ink2); animation: ak-row .3s ease-out both; }
+  .ak-q::before { content: '›'; color: var(--ak-gold); font-weight: 700; }
+  .ak-a { margin: 0 0 6px; font: 16px/1.62 var(--ds-sans); color: var(--ak-ink); white-space: pre-wrap; overflow-wrap: anywhere; }
+  .ak-w { display: inline-block; white-space: pre; animation: ak-word .36s ease-out both; }
+  @keyframes ak-word { from { opacity: 0; filter: blur(5px); transform: translateY(2px); } to { opacity: 1; filter: none; transform: none; } }
+  .ak-caret { display: inline-block; width: 8px; height: 1.05em; margin-left: 2px; vertical-align: -2px; border-radius: 2px; background: var(--ak-gold); animation: ak-blink .9s steps(2) 3 both; }
+  @keyframes ak-blink { 0% { opacity: 1; } 100% { opacity: 0; } }
+  .ak-turn { display: flex; align-items: center; gap: 10px; margin: 14px 0 4px; color: var(--ak-gold); }
+  .ak-turn::before, .ak-turn::after { content: ''; flex: 1; height: 1px; background: var(--ak-line); }
+  /* ожидание: монетка крутится, занятие с бликом, строки-заготовки */
+  .ak-think { display: flex; flex-direction: column; gap: 9px; margin: 4px 0 8px; }
+  .ak-busy { display: flex; align-items: center; gap: 10px; font: 600 14px/1.2 var(--ds-sans); }
+  .ak-busy b { font-weight: 600; background: linear-gradient(90deg, var(--ak-ink3) 0 30%, #FFE7A6 48%, var(--ak-ink3) 66% 100%); background-size: 280% 100%;
+    -webkit-background-clip: text; background-clip: text; color: transparent; animation: ak-shine 1.7s linear infinite; }
+  @keyframes ak-shine { from { background-position: 100% 0; } to { background-position: -180% 0; } }
+  .ak-coin { width: 16px; height: 16px; border-radius: 50%; flex: none; background: radial-gradient(circle at 35% 30%, #FFF1BC, #DDAF3E 58%, #946E10); box-shadow: inset 0 0 0 1.2px #8E690F;
+    animation: ak-flip 1s linear infinite; }
+  @keyframes ak-flip { 0% { transform: scaleX(1); } 25% { transform: scaleX(.1); } 50% { transform: scaleX(-1); filter: brightness(.75); } 75% { transform: scaleX(-.1); } 100% { transform: scaleX(1); } }
+  .ak-line { display: block; height: 8px; border-radius: 4px; background: linear-gradient(90deg, rgba(245, 236, 221, .06) 0 30%, rgba(232, 188, 85, .22) 50%, rgba(245, 236, 221, .06) 70% 100%);
+    background-size: 280% 100%; animation: ak-shine 1.5s linear infinite; }
+  .ak-line:nth-of-type(1) { width: 92%; } .ak-line:nth-of-type(2) { width: 78%; animation-delay: .12s; } .ak-line:nth-of-type(3) { width: 46%; animation-delay: .24s; }
+  .ak-err { display: flex; gap: 10px; align-items: center; margin: 8px 0; padding: 11px 12px; border-radius: 14px; font: 14px/1.4 var(--ds-sans); color: var(--ak-ink);
+    background: rgba(255, 120, 90, .1); box-shadow: inset 0 0 0 1px rgba(255, 120, 90, .2); }
+  .ak-err button { margin-left: auto; flex: none; border: 0; background: none; color: var(--ak-gold); font: 700 14px var(--ds-sans); cursor: pointer; display: inline-flex; gap: 5px; align-items: center; }
+
+  .ak-foot { flex: none; padding: 0 12px 12px; }
+  .ak-chips { display: flex; gap: 6px; overflow-x: auto; padding: 2px 2px 10px; scrollbar-width: none; margin-right: -12px; padding-right: 24px;
+    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 36px), transparent); }
   .ak-chips::-webkit-scrollbar { display: none; }
-  .ak-chip { flex: none; border: 1px solid var(--ds-rule2); background: var(--ds-card); color: var(--ds-ink); border-radius: 999px; padding: 7px 12px; font: 600 13.5px var(--ds-sans); cursor: pointer;
-    transition: background-color .15s, border-color .15s, transform .1s; }
-  .ak-chip:hover:not(:disabled) { border-color: var(--u); background: color-mix(in srgb, var(--u) 8%, var(--ds-card)); }
-  .ak-chip:active:not(:disabled) { transform: scale(.97); }
-  .ak-chip:disabled { opacity: .5; cursor: default; }
-  .ak-form { display: flex; gap: 8px; align-items: flex-end; padding: 6px 14px 12px; flex: none; }
-  .ak-form textarea { flex: 1; min-width: 0; resize: none; max-height: 110px; min-height: 44px; box-sizing: border-box; padding: 11px 14px; border-radius: 22px; border: 1px solid var(--ds-rule2);
-    background: var(--ds-card2); color: var(--ds-ink); font: 15.5px/1.4 var(--ds-sans); outline: none; }
-  .ak-form textarea:focus { border-color: var(--u); box-shadow: 0 0 0 3px color-mix(in srgb, var(--u) 18%, transparent); }
-  .ak-send { width: 44px; height: 44px; border-radius: 50%; border: 0; flex: none; display: grid; place-items: center; cursor: pointer; color: #fff; background: var(--u);
-    box-shadow: 0 2px 0 color-mix(in srgb, var(--u) 60%, #000); transition: transform .08s, opacity .15s; }
-  .ak-send:active:not(:disabled) { transform: translateY(2px); box-shadow: none; }
-  .ak-send:disabled { opacity: .4; cursor: default; }
-  .ak-left { text-align: center; font: 12.5px var(--ds-sans); color: var(--ds-ink3, var(--ds-ink2)); padding: 0 14px 10px; flex: none; }
-  @media (prefers-reduced-motion: reduce) { .ak-back, .ak-card, .ak-row, .ak-dots i, .ak-ava.thinking > :first-child, .ak-ava.thinking::after { animation: none !important; } }
+  .ak-chip { flex: none; height: 32px; padding: 0 12px; border-radius: 999px; border: 0; cursor: pointer; font: 600 13px var(--ds-sans); color: var(--ak-ink2);
+    background: rgba(245, 236, 221, .06); box-shadow: inset 0 0 0 1px var(--ak-line); transition: background-color .15s, color .15s, box-shadow .15s; animation: ak-row .35s ease-out both; }
+  .ak-chip:active:not(:disabled) { color: var(--ak-ink); background: rgba(232, 188, 85, .16); }
+  @media (hover: hover) { .ak-chip:hover:not(:disabled) { color: var(--ak-ink); background: rgba(232, 188, 85, .12); box-shadow: inset 0 0 0 1px rgba(232, 188, 85, .3); } }
+  .ak-chip:disabled { opacity: .4; cursor: default; }
+  .ak-form { display: flex; align-items: flex-end; gap: 6px; padding: 5px 5px 5px 6px; border-radius: 20px; background: rgba(245, 236, 221, .06); box-shadow: inset 0 0 0 1px var(--ak-line);
+    transition: box-shadow .2s, background-color .2s; }
+  .ak-form:focus-within { background: rgba(245, 236, 221, .08); box-shadow: inset 0 0 0 1px rgba(232, 188, 85, .55), 0 0 0 4px rgba(232, 188, 85, .12); }
+  .ak-form textarea { flex: 1; min-width: 0; resize: none; max-height: 110px; min-height: 38px; box-sizing: border-box; padding: 9px 8px; border: 0; background: none; outline: none;
+    color: var(--ak-ink); font: 15.5px/1.35 var(--ds-sans); }
+  .ak-form textarea::placeholder { color: var(--ak-ink3); }
+  .ak-send { width: 38px; height: 38px; border-radius: 50%; border: 0; flex: none; display: grid; place-items: center; cursor: pointer; color: #3A2806;
+    background: radial-gradient(circle at 35% 30%, #FFF1BC, #E3B544 58%, #A67C14); box-shadow: inset 0 0 0 1.5px #8E690F; transition: transform .12s, opacity .2s, filter .2s; }
+  .ak-send:disabled { opacity: .28; filter: grayscale(.7); cursor: default; }
+  .ak-send.flip { animation: ak-flip .5s linear; }
+  .ak-send:active:not(:disabled) { transform: scale(.92); }
+
+  @media (prefers-reduced-motion: reduce) {
+    .ak *, .ak-card, .ak-aura { animation: none !important; transition: none !important; }
+    .ak-w { filter: none; opacity: 1; }
+  }
 `;
 
-// ответ Инфли — по словам: так видно, что она «говорит», а не вываливает абзац разом
-function useReveal(text, on) {
+/* гильош — тонкие волнистые кольца, как на купюре: радиус кольца колеблется синусом, у соседних колец — сдвиг фазы */
+const GUIL = (() => {
+  const out = [];
+  for (let k = 0; k < 18; k += 1) {
+    const r0 = 64 + k * 11; const amp = 6 + (k % 3) * 2; const ph = k * 0.5; let d = '';
+    for (let i = 0; i <= 360; i += 2) {
+      const t = (i * Math.PI) / 180; const r = r0 + amp * Math.sin(20 * t + ph);
+      d += `${i ? 'L' : 'M'}${(280 + r * Math.cos(t)).toFixed(1)},${(280 + r * Math.sin(t)).toFixed(1)}`;
+    }
+    out.push(d);
+  }
+  return out;
+})();
+function GuillocheRings({ className }) {
+  return <svg className={className} viewBox="0 0 560 560" aria-hidden="true">{GUIL.map((d, i) => <path key={i} d={d} fill="none" stroke="currentColor" strokeWidth="0.8" />)}</svg>;
+}
+
+// ответ — потоком: слова добавляются по одному (абзац растёт строка за строкой), каждое проявляется из размытия;
+// весь ответ — не дольше 1,6 с, в конце мигает золотая каретка
+function Words({ text }) {
   const reduced = useReducedMotion();
-  const words = text ? text.split(/(\s+)/) : [];
-  const [n, setN] = useState(on && !reduced ? 0 : words.length);
+  const words = String(text).trim().match(/\S+\s*/g) || [];
+  const [n, setN] = useState(reduced ? words.length : 0);
   useEffect(() => {
-    if (!on || reduced) { setN(words.length); return undefined; }
-    setN(0);
-    const t0 = performance.now(); let id;
-    // слово за ~45 мс, но весь ответ — не дольше 1,8 с (в words слова идут через пробелы: шаг — на пару)
-    const per = Math.min(22, 1800 / Math.max(1, words.length));
-    const step = (t) => { const k = Math.min(words.length, Math.floor((t - t0) / per)); setN(k); if (k < words.length) id = requestAnimationFrame(step); };
+    if (reduced) { setN(words.length); return undefined; }
+    const per = Math.min(40, 1600 / Math.max(1, words.length)); const t0 = performance.now(); let id;
+    const step = (t) => { const k = Math.min(words.length, 1 + Math.floor((t - t0) / per)); setN(k); if (k < words.length) id = requestAnimationFrame(step); };
     id = requestAnimationFrame(step);
     return () => cancelAnimationFrame(id);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [text, on, reduced]);
-  return words.slice(0, n).join('');
-}
-function Bubble({ m, fresh }) {
-  const shown = useReveal(m.text, fresh);
-  if (m.role === 'turn') return <div className="ak-turn" data-testid="ask-turn">{m.text}</div>;
+  }, [text, reduced]);
+  // перенос строки (абзац) — обычным текстом после слова, чтобы pre-wrap его показал
   return (
-    <div className={`ak-row ${m.role === 'user' ? 'me' : 'infla'}`} data-testid="ask-msg" data-role={m.role}>
-      {m.role !== 'user' && <span className="ak-mini" aria-hidden="true"><Mascot mood="hello" size={24} still react={false} /></span>}
-      <div className="ak-bub">{m.role === 'user' ? m.text : shown}</div>
+    <>
+      {words.slice(0, n).map((w, i) => (/\n/.test(w)
+        ? <React.Fragment key={i}><span className="ak-w">{w.replace(/\s+$/, '')}</span>{w.match(/\s+$/)[0]}</React.Fragment>
+        : <span key={i} className="ak-w">{w}</span>))}
+      {!reduced && <i className="ak-caret" aria-hidden="true" />}
+    </>
+  );
+}
+// между репликами до ответа и после — черта с галочкой: дальше разбор без штрафа
+const Turn = () => <div className="ak-turn" data-testid="ask-turn" role="separator" aria-label="Ответ дан — дальше разбор без штрафа"><Check size={14} aria-hidden="true" /></div>;
+function Reply({ m, fresh }) {
+  if (m.role === 'user') return <div className="ak-q" data-testid="ask-msg" data-role="user">{m.text}</div>;
+  return <div className="ak-a" data-testid="ask-msg" data-role="assistant">{fresh ? <Words text={m.text} /> : m.text}</div>;
+}
+function Thinking() {
+  const [k, setK] = useState(0);
+  useEffect(() => { const t = setInterval(() => setK((x) => x + 1), 2000); return () => clearInterval(t); }, []);
+  return (
+    <div className="ak-think" data-testid="ask-typing" role="status" aria-label="Инфля думает">
+      <span className="ak-busy" aria-hidden="true"><i className="ak-coin" /><b key={k}>{BUSY[k % BUSY.length]}…</b></span>
+      <i className="ak-line" /><i className="ak-line" /><i className="ak-line" />
     </div>
   );
 }
@@ -129,48 +226,100 @@ async function postAsk(body) {
   return { status: r.status, data };
 }
 
+/* Карточка вырастает из Инфли: оболочка (тот же тёмный фон) летит от монетки в шапке к месту карточки и растёт, монетка
+   по дуге перелетает в угол карточки, содержимое проявляется, когда оболочка на месте. dir −1 — то же назад.
+   Обещание конца анимации — или null, если анимировать нечем (нет Инфли в шапке, нет Web Animations). */
+function morph(dir, { card, ava, coin, shell, back, origin }) {
+  if (!card || !ava || !coin || !shell || !origin || typeof card.animate !== 'function') return null;
+  const or = origin.getBoundingClientRect(); const cr = card.getBoundingClientRect(); const ar = ava.getBoundingClientRect();
+  if (!or.width || !ar.width || !cr.width) return null;
+  const open = dir > 0;
+  const sz = Math.max(or.width, or.height);
+  const from = { left: `${or.left + or.width / 2 - sz / 2}px`, top: `${or.top + or.height / 2 - sz / 2}px`, width: `${sz}px`, height: `${sz}px`, borderRadius: `${sz / 2}px` };
+  const to = { left: `${cr.left}px`, top: `${cr.top}px`, width: `${cr.width}px`, height: `${cr.height}px`, borderRadius: '28px' };
+  const dur = open ? 560 : 400;
+  const ease = open ? 'cubic-bezier(.22, 1, .3, 1)' : 'cubic-bezier(.5, 0, .75, .2)';
+  shell.style.opacity = '1';
+  const dx = or.left + or.width / 2 - (ar.left + ar.width / 2); const dy = or.top + or.height / 2 - (ar.top + ar.height / 2);
+  const sc = Math.max(0.6, Math.min(1.8, or.height / ar.height));
+  Object.assign(coin.style, { left: `${ar.left}px`, top: `${ar.top}px`, width: `${ar.width}px`, height: `${ar.height}px`, opacity: '1' });
+  ava.style.opacity = '0';
+  const anims = [
+    shell.animate(open ? [from, to] : [to, from], { duration: dur, easing: ease, fill: 'both' }),
+    coin.animate([
+      { transform: `translate(${dx}px, ${dy}px) scale(${sc})` },
+      { offset: 0.45, transform: `translate(${dx * 0.5}px, ${dy * 0.5 - 30}px) scale(${(sc + 1.2) / 2}) rotate(-16deg)` },
+      { transform: 'none' },
+    ], { duration: dur, easing: open ? 'cubic-bezier(.3, 1.2, .5, 1)' : 'cubic-bezier(.5, 0, .75, 0)', fill: 'both', direction: open ? 'normal' : 'reverse' }),
+    card.animate(open ? [{ opacity: 0 }, { opacity: 0, offset: 0.62 }, { opacity: 1 }] : [{ opacity: 1 }, { opacity: 0, offset: 0.3 }, { opacity: 0 }], { duration: dur, fill: 'both' }),
+  ];
+  if (back) anims.push(back.animate([{ opacity: 0 }, { opacity: 1 }], { duration: dur, fill: 'both', direction: open ? 'normal' : 'reverse' }));
+  return Promise.all(anims.map((a) => a.finished)).then(() => {
+    if (!open) return;
+    shell.style.opacity = '0'; coin.style.opacity = '0'; ava.style.opacity = '';
+    anims.forEach((a) => a.cancel());
+  });
+}
+
 /* context — задание (вид, условие, варианты, верный ответ, разбор, ответ ученика), mode — before|after,
-   threadKey — карточка урока, onAsked(mode) — вопрос отправлен (до ответа урок отмечает подсказку) */
-export default function AskPanel({ context, mode, threadKey, onAsked, onClose }) {
+   threadKey — карточка урока, onAsked(mode) — вопрос отправлен (до ответа урок отмечает подсказку),
+   origin — ref на Инфлю в шапке урока: из неё карточка вырастает и в неё сворачивается */
+export default function AskPanel({ context, mode, threadKey, onAsked, onClose, origin }) {
+  const reduced = useReducedMotion();
   const [msgs, setMsgs] = useState(() => THREADS.get(threadKey) || []);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const [left, setLeft] = useState(null);
   const [fresh, setFresh] = useState(-1);
+  const [flip, setFlip] = useState(0);
+  const [phase, setPhase] = useState('');
   const log = useRef(null);
   const input = useRef(null);
-  const lastMode = useRef(mode);
+  const card = useRef(null); const ava = useRef(null); const coin = useRef(null); const shell = useRef(null); const back = useRef(null);
   const pending = useRef(null);
+  const closing = useRef(false);
+  const parts = () => ({ card: card.current, ava: ava.current, coin: coin.current, shell: shell.current, back: back.current, origin: origin && origin.current });
   const save = (next) => { THREADS.set(threadKey, next); setMsgs(next); };
-  // ответили, пока разговор открыт, — строка-разделитель: дальше разбор без штрафа
-  useEffect(() => {
-    if (lastMode.current !== mode && mode === 'after' && msgs.length) save([...msgs, { role: 'turn', text: 'Ответ дан — теперь разберём' }]);
-    lastMode.current = mode;
+
+  useLayoutEffect(() => {
+    const done = reduced ? null : morph(1, parts());
+    if (!done) { setPhase('enter'); return; }
+    done.then(() => setPhase('in'), () => {});
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode]);
-  useEffect(() => { const el = log.current; if (el) el.scrollTop = el.scrollHeight; }, [msgs, busy, error]);
+  }, []);
+  const close = () => {
+    if (closing.current) return;
+    closing.current = true;
+    Audio.play('paper');
+    const done = reduced ? null : morph(-1, parts());
+    if (!done) { onClose(); return; }
+    done.then(onClose, onClose);
+  };
+  const closeRef = useRef(close); closeRef.current = close;
+  useEffect(() => { const el = log.current; if (el) el.scrollTo({ top: el.scrollHeight, behavior: reduced ? 'auto' : 'smooth' }); }, [msgs, busy, error, reduced]);
   useEffect(() => {
-    const esc = (e) => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } };
+    const esc = (e) => { if (e.key === 'Escape') { e.stopPropagation(); closeRef.current(); } };
     window.addEventListener('keydown', esc, true);
     return () => window.removeEventListener('keydown', esc, true);
-  }, [onClose]);
+  }, []);
 
   const send = async (q, base = msgs) => {
     const question = String(q || '').trim().slice(0, MAX_Q);
     if (!question || busy) return;
     const account = loadAccount();
     if (!account || !account.token) { setError({ text: 'Спросить Инфлю можно из аккаунта — войдите в профиль.' }); return; }
-    Audio.play('tick');
-    const history = base.filter((m) => m.role === 'user' || m.role === 'assistant').map((m) => ({ role: m.role, text: m.text }));
-    const next = [...base, { role: 'user', text: question }];
+    Audio.play('tick'); setFlip((f) => f + 1);
+    const history = base.map((m) => ({ role: m.role, text: m.text }));
+    const next = [...base, { role: 'user', text: question, mode }];
     save(next); setText(''); setBusy(true); setError(null);
+    if (input.current) input.current.style.height = '';
     if (onAsked) onAsked(mode);
     pending.current = question;
     try {
       const r = await postAsk({ token: account.token, mode, question, context, history });
       if (r.status === 200 && r.data && r.data.answer) {
-        const done = [...next, { role: 'assistant', text: r.data.answer }];
+        const done = [...next, { role: 'assistant', text: r.data.answer, mode }];
         save(done); setFresh(done.length - 1); setLeft(r.data.left ?? null);
         Audio.play('paper');
       } else {
@@ -187,48 +336,74 @@ export default function AskPanel({ context, mode, threadKey, onAsked, onClose })
     send(q, cut);
   };
   const chips = mode === 'after' ? [wrong(context && context.ok), ...ASK_CHIPS.after.slice(1)] : ASK_CHIPS.before;
+  const empty = !msgs.length && !busy && !error;
+  const out = left === 0;
   return (
-    <div className="ak" data-testid="ask-panel" data-mode={mode}>
+    <div className={`ak${busy ? ' thinking' : ''}`} data-testid="ask-panel" data-mode={mode}>
       <style>{CSS}</style>
-      <div className="ak-back" onClick={onClose} aria-hidden="true" />
-      <section className="ak-card" role="dialog" aria-label="Спросить Инфлю">
-        <div className="ak-grab" aria-hidden="true" />
-        <header className="ak-head">
-          <span className={`ak-ava${busy ? ' thinking' : ''}`} aria-hidden="true"><Mascot mood={busy ? 'think' : error ? 'cheer' : 'hello'} size={44} still={!busy} react={false} /></span>
-          <div>
-            <b>Инфля</b>
-            <span>{busy ? 'Думает…' : mode === 'before' ? 'Подскажу, но ответ не назову' : 'Разберём ваш ответ'}</span>
+      <div className="ak-back" ref={back} onClick={close} aria-hidden="true" />
+      <div className="ak-aura" aria-hidden="true" />
+      <section className={`ak-card${busy ? ' thinking' : ''}${phase ? ` ${phase}` : ''}`} ref={card} role="dialog" aria-label="Спросить Инфлю">
+        <div className="ak-deco" aria-hidden="true">
+          <i className="ak-edge" />
+          <div className="ak-face">
+            <GuillocheRings className="ak-guil" /><GuillocheRings className="ak-guil low" />
+            <i className="ak-holo" />
           </div>
-          <button type="button" className="ak-x" aria-label="Закрыть разговор" data-testid="ask-close" onClick={onClose}><X size={20} /></button>
+        </div>
+        <header className="ak-head">
+          <span className="ak-ava" ref={ava} aria-hidden="true"><Mascot mood={busy ? 'think' : error ? 'cheer' : mode === 'after' && context && context.ok ? 'joy' : 'hello'} size={34} still={!busy} react={false} /></span>
+          <span className="ak-name">Инфля</span>
+          {mode === 'before'
+            ? <span className="ak-tag" data-testid="ask-hint-note" title="Вопрос до ответа — как подсказка: задание засчитается «с подсказкой» и вернётся в повторение. После ответа — без штрафа."><Lightbulb size={12} aria-hidden="true" />подсказка</span>
+            : <span className="ak-tag after" data-testid="ask-after-note" title="Ответ дан — спрашивайте без штрафа"><Check size={12} aria-hidden="true" />разбор</span>}
+          <span className="ak-sp" />
+          {left != null && <span className="ak-left" data-testid="ask-left" title="Осталось вопросов сегодня" aria-label={`Осталось вопросов сегодня: ${left}`}>{left}</span>}
+          <button type="button" className="ak-x" aria-label="Закрыть разговор" data-testid="ask-close" onClick={close}><X size={17} /></button>
         </header>
-        {mode === 'before' && (
-          <div className="ak-note" data-testid="ask-hint-note"><Lightbulb size={16} aria-hidden="true" />До ответа это подсказка: задание засчитается «с подсказкой» и вернётся в повторение. После ответа спрашивайте сколько угодно.</div>
-        )}
         <div className="ak-log" ref={log} aria-live="polite">
-          {!msgs.length && !busy && !error && (
-            <div className="ak-empty">{mode === 'before' ? 'Что непонятно в задании? Выберите вопрос ниже или напишите свой.' : 'Хотите понять, почему ответ такой? Спросите — разберём.'}
-              <small data-testid="ask-privacy">Отвечает нейросеть. Не пишите имён и сведений о себе.</small></div>
+          {context && context.prompt && <div className="ak-ctx" data-testid="ask-context" title={context.prompt}><CornerDownRight size={13} aria-hidden="true" /><span>{context.prompt}</span></div>}
+          {empty && (
+            <div className="ak-sugs" role="group" aria-label="Готовые вопросы">
+              {chips.map((c, i) => (
+                <button key={c} type="button" className="ak-sug" data-testid="ask-chip" style={{ animationDelay: `${200 + i * 55}ms` }} disabled={out} onClick={() => send(c)}>
+                  <b aria-hidden="true">{String(i + 1).padStart(2, '0')}</b><span>{c}</span><ArrowUpRight size={17} aria-hidden="true" />
+                </button>
+              ))}
+            </div>
           )}
-          {msgs.map((m, k) => <Bubble key={k} m={m} fresh={k === fresh} />)}
-          {busy && <div className="ak-row infla" data-testid="ask-typing"><span className="ak-mini" aria-hidden="true"><Mascot mood="think" size={24} still react={false} /></span><span className="ak-dots" aria-label="Инфля думает"><i /><i /><i /></span></div>}
+          {msgs.map((m, k) => (
+            <React.Fragment key={k}>
+              {k > 0 && msgs[k - 1].mode === 'before' && m.mode === 'after' && <Turn />}
+              <Reply m={m} fresh={k === fresh} />
+            </React.Fragment>
+          ))}
+          {mode === 'after' && msgs.length > 0 && msgs[msgs.length - 1].mode === 'before' && <Turn />}
+          {busy && <Thinking />}
           {error && (
             <div className="ak-err" role="alert" data-testid={error.off ? 'ask-off' : 'ask-error'}>
               <span>{error.off ? 'Инфля скоро научится отвечать: помощник ещё не подключён.' : error.text}</span>
               {error.retry && <button type="button" onClick={retry} data-testid="ask-retry"><RotateCcw size={15} aria-hidden="true" />Ещё раз</button>}
             </div>
           )}
+          {out && !error && <div className="ak-err" role="status">На сегодня вопросы закончились — завтра снова.</div>}
         </div>
-        <div className="ak-chips" role="group" aria-label="Готовые вопросы">
-          {chips.map((c) => <button key={c} type="button" className="ak-chip" disabled={busy || left === 0} data-testid="ask-chip" onClick={() => send(c)}>{c}</button>)}
+        <div className="ak-foot">
+          {!empty && (
+            <div className="ak-chips" role="group" aria-label="Готовые вопросы">
+              {chips.map((c, i) => <button key={c} type="button" className="ak-chip" style={{ animationDelay: `${i * 45}ms` }} disabled={busy || out} data-testid="ask-chip" onClick={() => send(c)}>{c}</button>)}
+            </div>
+          )}
+          <form className="ak-form" onSubmit={(e) => { e.preventDefault(); send(text); }}>
+            <textarea ref={input} rows={1} value={text} maxLength={MAX_Q} placeholder="Свой вопрос, без личных данных" aria-label="Вопрос Инфле" data-testid="ask-input" disabled={out}
+              onChange={(e) => { setText(e.target.value); const el = e.target; el.style.height = 'auto'; el.style.height = `${Math.min(110, el.scrollHeight)}px`; }}
+              onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(text); } }} />
+            <button type="submit" key={flip} className={`ak-send${flip ? ' flip' : ''}`} aria-label="Спросить" disabled={busy || !text.trim() || out} data-testid="ask-send"><ArrowUp size={18} strokeWidth={2.6} /></button>
+          </form>
         </div>
-        <form className="ak-form" onSubmit={(e) => { e.preventDefault(); send(text); }}>
-          <textarea ref={input} rows={1} value={text} maxLength={MAX_Q} placeholder="Свой вопрос…" aria-label="Вопрос Инфле" data-testid="ask-input" disabled={left === 0}
-            onChange={(e) => { setText(e.target.value); const el = e.target; el.style.height = 'auto'; el.style.height = `${Math.min(110, el.scrollHeight)}px`; }}
-            onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(text); } }} />
-          <button type="submit" className="ak-send" aria-label="Спросить" disabled={busy || !text.trim() || left === 0} data-testid="ask-send"><SendHorizontal size={20} /></button>
-        </form>
-        {left != null && <div className="ak-left" data-testid="ask-left">{left === 0 ? 'На сегодня вопросы закончились — завтра снова' : `Осталось вопросов сегодня: ${left}`}</div>}
       </section>
+      <span className="ak-shell" ref={shell} aria-hidden="true" />
+      <span className="ak-coin-fly" ref={coin} aria-hidden="true"><Mascot mood="hello" size={34} still react={false} /></span>
     </div>
   );
 }

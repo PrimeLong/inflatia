@@ -839,7 +839,14 @@ function Runner({ run, learn, update, onClose, onOpenBook, hidden, guest = false
   const askable = askOk && !guest && ['lesson', 'practice', 'fix'].includes(run.mode) && !!cur && !GAME_KINDS.includes(cur.kind) && cur.kind !== 'open';
   useEffect(() => { setAsk(false); }, [cur && cur.uid]);
   const asked = (m) => { if (m === 'before' && orig) acc.current.hinted[orig] = true; };
-  const openAsk = () => { Audio.play('tick'); setAsk(true); };
+  const inflaRef = useRef(null);
+  // ни разу не спрашивали — Инфля один раз «зовёт» кольцом в начале урока (ems-ask-seen)
+  const [askSeen, setAskSeen] = useState(() => { try { return !!localStorage.getItem('ems-ask-seen'); } catch { return true; } });
+  const openAsk = () => {
+    Audio.play('tick'); setAsk(true);
+    if (!askSeen) { setAskSeen(true); try { localStorage.setItem('ems-ask-seen', String(Date.now())); } catch { /* приватный режим */ } }
+  };
+  // после ошибки Инфля в шапке дважды «зовёт» кольцом: её можно спросить, почему так
   // вступительный тест — в цвете юнита, который сейчас проверяется; алмазный уровень — в своём
   const color = diamond ? DIAMOND_COLOR : unitColor(lesson ? lesson.unitId : run.unitId || (cur && cur.placeUnit) || 'scarcity');
 
@@ -1110,12 +1117,6 @@ function Runner({ run, learn, update, onClose, onOpenBook, hidden, guest = false
           how ? <div className="tb-body" style={{ fontSize: 15, marginTop: 6, color: 'inherit' }} data-testid="ex-how"><Blocks blocks={inst.explain} ctx={noopCtx} /></div>
             : <button type="button" className="ln-how" data-testid="ex-how-open" onClick={() => { Audio.play('paper'); setHow(true); }}>Как решать</button>
         )}
-        {/* после ответа спросить можно без штрафа — прямо под разбором */}
-        {askable && (
-          <button type="button" className="ln-how ln-ask-after" data-testid="ask-open-after" onClick={openAsk}>
-            <span className="ln-ask-coin" aria-hidden="true"><Mascot mood={fb.ok ? 'joy' : 'cheer'} size={18} still react={false} /></span>{fb.ok ? 'Спросить Инфлю, почему так' : 'Спросить Инфлю, где ошибка'}
-          </button>
-        )}
         {/* пожаловаться именно на разбор: верный ответ, «почему» и ход решения — прямо здесь, под ними */}
         {!GAME_KINDS.includes(inst.kind) && (!fb.ok || inst.explain || fb.why) && (
           <div className="ln-explain-flag">
@@ -1171,7 +1172,14 @@ function Runner({ run, learn, update, onClose, onOpenBook, hidden, guest = false
           onForward={peek && prevShot && stage !== 'done' ? () => { Audio.play('paper'); setPeek(false); } : null} />
         {/* Инфля надувается с каждым верным ответом подряд и мягко сдувается после ошибки */}
         <StreakFlame n={run3} plus={!(run.mode === 'lesson' && replay && !diamond)} />
-        <InflaMeter streak={run3} mood={fb && !fb.empty ? (fb.ok ? 'joy' : 'cheer') : 'hello'} size={34} />
+        {/* «Спросить Инфлю» — касанием самой Инфли (пункт владельца 29.11: «не надо отдельную кнопку — там уже есть Инфля»);
+            пока разговор открыт, она в нём, а в шапке её нет */}
+        {askable ? (
+          <button type="button" ref={inflaRef} className={`ln-infla-ask${ask ? ' gone' : ''}${(fb && !fb.empty && !fb.ok) || !askSeen ? ' nudge' : ''}`} data-testid="ask-open"
+            data-mode={fb && !fb.empty ? 'after' : 'before'} aria-label="Спросить Инфлю" aria-haspopup="dialog" aria-expanded={ask} onClick={openAsk}>
+            <InflaMeter streak={run3} mood={fb && !fb.empty ? (fb.ok ? 'joy' : 'cheer') : 'hello'} size={34} />
+          </button>
+        ) : <InflaMeter streak={run3} mood={fb && !fb.empty ? (fb.ok ? 'joy' : 'cheer') : 'hello'} size={34} />}
         {/* музыка прямо в уроке (пункт владельца 16.11: «в уроке нигде нет переключения музыки»): тот же проигрыватель */}
         <AudioControls wave learn icon={Music} label="Музыка" testid="lesson-music" className="ln-music" />
       </div>
@@ -1328,11 +1336,6 @@ function Runner({ run, learn, update, onClose, onOpenBook, hidden, guest = false
               {inst.pad && <span className="ds-badge" data-testid="ex-pad-badge">похожее задание</span>}
               {inst.placeUnit && <span className="ds-badge">{placeOf(inst.placeUnit).place}</span>}
               <span style={{ flex: 1 }} />
-              {askable && (
-                <button type="button" className="ln-ask" data-testid="ask-open" data-mode={fb && !fb.empty ? 'after' : 'before'} aria-label="Спросить Инфлю" onClick={openAsk}>
-                  <span className="ln-ask-coin" aria-hidden="true"><Mascot mood="hello" size={18} still react={false} /></span>Спросить
-                </button>
-              )}
               <ReportFlag context={() => exerciseContext(inst, { lesson, resp: respRef.current, correct: answerText(inst), mode: run.mode })} />
             </div>
             {inst.retry && !fb && (
@@ -1354,7 +1357,7 @@ function Runner({ run, learn, update, onClose, onOpenBook, hidden, guest = false
           </div>
           {ask && askable && (
             <React.Suspense fallback={null}>
-              <AskPanel context={askContext(inst)} mode={fb && !fb.empty ? 'after' : 'before'} threadKey={inst.uid} onAsked={asked} onClose={() => setAsk(false)} />
+              <AskPanel context={askContext(inst)} mode={fb && !fb.empty ? 'after' : 'before'} threadKey={inst.uid} onAsked={asked} onClose={() => setAsk(false)} origin={inflaRef} />
             </React.Suspense>
           )}
         </>

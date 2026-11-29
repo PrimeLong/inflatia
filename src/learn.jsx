@@ -505,15 +505,20 @@ export const CSS = `
   .ln-key-tex .katex { display: inline-block; padding: 3px 0; }
   .ln-legend { margin-top: 12px; padding: 8px 12px; border-left: 4px solid var(--u); background: color-mix(in srgb, var(--u) 6%, var(--ds-card)); font-size: 14.5px; line-height: 1.55; border-radius: 4px 12px 12px 4px; }
   .ln-how { background: none; border: none; padding: 4px 0; margin-top: 6px; font: 700 14px var(--ds-sans); color: inherit; text-decoration: underline dotted; text-underline-offset: 3px; cursor: pointer; }
-  /* «Спросить Инфлю» (src/learn-ask.jsx): монетка и слово — в строке вида задания; после ответа — под разбором */
-  .ln-ask { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px 0 6px; border-radius: 999px; border: 1px solid var(--ds-rule2);
-    background: var(--ds-card); color: var(--ds-ink); font: 700 13.5px var(--ds-sans); letter-spacing: 0; text-transform: none; cursor: pointer;
-    transition: border-color .15s, background-color .15s, transform .1s; }
-  .ln-ask:hover { border-color: var(--u); background: color-mix(in srgb, var(--u) 8%, var(--ds-card)); }
-  .ln-ask:active { transform: scale(.97); }
-  .ln-ask:focus-visible { outline: 3px solid var(--ds-sel-rule, var(--u)); outline-offset: 2px; }
-  .ln-ask-coin { width: 22px; height: 24px; display: inline-grid; place-items: center; margin-top: -2px; }
-  .ln-ask-after { display: inline-flex; align-items: center; gap: 6px; margin-right: 14px; }
+  /* «Спросить Инфлю» (src/learn-ask.jsx): вход — сама Инфля в шапке урока. Наведение — золотой ореол, касание — пружинит;
+     пока разговор открыт, её место пустое (она в разговоре). Кольцо «зовёт» после ошибки и, пока ученик ни разу её не спрашивал, — в начале урока */
+  .ln-infla-ask { position: relative; display: inline-grid; place-items: center; padding: 0; margin: 0; border: 0; background: none; color: inherit; cursor: pointer; border-radius: 50%;
+    -webkit-tap-highlight-color: transparent; transition: transform .18s cubic-bezier(.3, 1.4, .5, 1); }
+  .ln-infla-ask::before { content: ''; position: absolute; inset: -6px; border-radius: 50%; pointer-events: none; opacity: 0; transform: scale(.7);
+    background: radial-gradient(circle, color-mix(in srgb, var(--ds-gold, #C9A227) 38%, transparent) 0 45%, transparent 70%); transition: opacity .2s, transform .25s; }
+  .ln-infla-ask:hover::before, .ln-infla-ask:focus-visible::before { opacity: 1; transform: scale(1); }
+  .ln-infla-ask:active { transform: scale(.9); }
+  .ln-infla-ask:focus-visible { outline: 3px solid var(--ds-sel-rule, var(--u)); outline-offset: 2px; }
+  .ln-infla-ask.gone { visibility: hidden; }
+  .ln-infla-ask.nudge::after { content: ''; position: absolute; inset: 2px; border-radius: 50%; pointer-events: none; border: 2px solid var(--ds-gold, #C9A227);
+    animation: ln-infla-call 1.3s ease-out .5s 2 both; }
+  @keyframes ln-infla-call { from { transform: scale(.85); opacity: .9; } to { transform: scale(1.7); opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .ln-infla-ask.nudge::after { animation: none; opacity: 0; } }
   /* «Ошибка в разборе?» — тихая ссылка под разбором в плашке ответа */
   .ln-explain-flag { margin-top: 8px; display: flex; }
   .ln-explain-flag .ln-flag { color: inherit; opacity: .72; padding: 4px 8px 4px 0; margin: 0; }
