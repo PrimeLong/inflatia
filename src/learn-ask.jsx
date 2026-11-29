@@ -20,7 +20,7 @@ import { X, ArrowUp, ArrowUpRight, Lightbulb, RotateCcw, Check, CornerDownRight 
 import { Mascot } from './mascot.jsx';
 import { loadAccount } from './account.jsx';
 import { Audio } from './MacroSimulator.jsx';
-import { useReducedMotion } from './ds-art.jsx';
+import { useReducedMotion, useMedia } from './ds-art.jsx';
 
 const THREADS = new Map();
 const MAX_Q = 500;
@@ -29,6 +29,34 @@ export const ASK_CHIPS = {
   after: ['Почему так?', 'Объясни проще', 'Пример из жизни', 'А если бы условие было другим?'],
 };
 const wrong = (ok) => (ok === false ? 'Почему мой ответ не подошёл?' : 'Почему так?');
+/* где карточка (пункт владельца 29.11: «чтобы менюшку можно было двигать, растягивать»). ПК — место и размер, которые
+   ученик выбрал, помнятся на устройстве (ems-ask-geo); двойное касание шапки — обратно на место справа. Телефон — высота
+   шторки до закрытия приложения */
+const GEO_KEY = 'ems-ask-geo';
+const MIN_W = 320; const MIN_H = 300;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+export const fitGeo = (g, vw = window.innerWidth, vh = window.innerHeight) => {
+  const w = clamp(g.w, MIN_W, vw - 16); const h = clamp(g.h, MIN_H, vh - 16);
+  return { w: Math.round(w), h: Math.round(h), x: Math.round(clamp(g.x, 8, vw - w - 8)), y: Math.round(clamp(g.y, 8, vh - h - 8)) };
+};
+const loadGeo = () => {
+  try { const g = JSON.parse(localStorage.getItem(GEO_KEY) || 'null'); return g && ['x', 'y', 'w', 'h'].every((k) => Number.isFinite(g[k])) ? fitGeo(g) : null; } catch { return null; }
+};
+const saveGeo = (g) => { try { if (g) localStorage.setItem(GEO_KEY, JSON.stringify(g)); else localStorage.removeItem(GEO_KEY); } catch { /* приватный режим */ } };
+// растянуть за край или угол dir (n, s, e, w и их сочетания) на dx, dy от прямоугольника r
+export const sizeGeo = (r, dir, dx, dy, vw, vh) => {
+  let x = r.left; let y = r.top; let w = r.width; let h = r.height;
+  if (dir.includes('e')) w += dx;
+  if (dir.includes('s')) h += dy;
+  if (dir.includes('w')) { w -= dx; x += dx; }
+  if (dir.includes('n')) { h -= dy; y += dy; }
+  if (w < MIN_W) { if (dir.includes('w')) x -= MIN_W - w; w = MIN_W; }
+  if (h < MIN_H) { if (dir.includes('n')) y -= MIN_H - h; h = MIN_H; }
+  return fitGeo({ x, y, w, h }, vw, vh);
+};
+let SHEET_H = null;
+const RZ = ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw'];
+
 // чем занята Инфля, пока думает: сменяются раз в 2 с
 const BUSY = ['Думает', 'Листает учебник', 'Считает на полях', 'Взвешивает варианты', 'Ищет пример из жизни', 'Подбирает слова'];
 
@@ -72,10 +100,29 @@ const CSS = `
   .ak-card.thinking .ak-holo { opacity: 1; animation: ak-holo 2.4s cubic-bezier(.45, 0, .35, 1) infinite; }
   @keyframes ak-holo { from { transform: translateX(-120%) skewX(-8deg); } to { transform: translateX(270%) skewX(-8deg); } }
   @keyframes ak-turn { to { transform: rotate(360deg); } }
-  /* содержимое проявляется, когда оболочка долетела */
-  .ak-card.in .ak-head, .ak-card.in .ak-log, .ak-card.in .ak-foot { animation: ak-fadein .32s ease-out both; }
-  .ak-card.in .ak-log { animation-delay: .05s; } .ak-card.in .ak-foot { animation-delay: .1s; }
-  @keyframes ak-fadein { from { opacity: 0; transform: translateY(6px); } }
+  /* двигать и растягивать: шапка — ручка (на телефоне тянет высоту, вниз до конца — закрыть), на ПК по краям и углам — размер */
+  .ak-head { cursor: grab; touch-action: none; -webkit-user-select: none; user-select: none; }
+  .ak-head button { cursor: pointer; }
+  .ak-card.dragging .ak-head { cursor: grabbing; }
+  .ak-card.dragging, .ak-card.sizing { -webkit-user-select: none; user-select: none; }
+  .ak-card.dragging { box-shadow: 0 40px 100px -24px rgba(18, 10, 2, .7), 0 2px 8px rgba(18, 10, 2, .25); }
+  .ak-grab { display: block; width: 40px; height: 4px; margin: 8px auto -6px; border-radius: 2px; background: rgba(245, 236, 221, .22); flex: none; touch-action: none; cursor: grab; }
+  .ak-rz { display: none; position: absolute; z-index: 6; touch-action: none; }
+  @media (min-width: 1024px) {
+    .ak-grab { display: none; }
+    .ak-rz { display: block; }
+    .ak-rz[data-dir="n"], .ak-rz[data-dir="s"] { left: 16px; right: 16px; height: 8px; cursor: ns-resize; }
+    .ak-rz[data-dir="n"] { top: 0; } .ak-rz[data-dir="s"] { bottom: 0; }
+    .ak-rz[data-dir="e"], .ak-rz[data-dir="w"] { top: 16px; bottom: 16px; width: 8px; cursor: ew-resize; }
+    .ak-rz[data-dir="e"] { right: 0; } .ak-rz[data-dir="w"] { left: 0; }
+    .ak-rz[data-dir="ne"], .ak-rz[data-dir="nw"], .ak-rz[data-dir="se"], .ak-rz[data-dir="sw"] { width: 18px; height: 18px; }
+    .ak-rz[data-dir="nw"] { left: 0; top: 0; cursor: nwse-resize; } .ak-rz[data-dir="se"] { right: 0; bottom: 0; cursor: nwse-resize; }
+    .ak-rz[data-dir="ne"] { right: 0; top: 0; cursor: nesw-resize; } .ak-rz[data-dir="sw"] { left: 0; bottom: 0; cursor: nesw-resize; }
+    /* уголок-подсказка: здесь тянется */
+    .ak-rz[data-dir="se"]::after { content: ''; position: absolute; right: 7px; bottom: 7px; width: 8px; height: 8px; opacity: .35; transition: opacity .2s;
+      background: linear-gradient(135deg, transparent 0 45%, var(--ak-ink2) 45% 52%, transparent 52% 70%, var(--ak-ink2) 70% 77%, transparent 77%); }
+    .ak-card:hover .ak-rz[data-dir="se"]::after { opacity: .7; }
+  }
 
   .ak-head { display: flex; align-items: center; gap: 10px; padding: 14px 14px 8px 16px; flex: none; }
   .ak-ava { width: 36px; height: 40px; display: grid; place-items: center; flex: none; }
@@ -264,8 +311,13 @@ function morph(dir, { card, ava, coin, shell, back, origin }) {
 /* context — задание (вид, условие, варианты, верный ответ, разбор, ответ ученика), mode — before|after,
    threadKey — карточка урока, onAsked(mode) — вопрос отправлен (до ответа урок отмечает подсказку),
    origin — ref на Инфлю в шапке урока: из неё карточка вырастает и в неё сворачивается */
-export default function AskPanel({ context, mode, threadKey, onAsked, onClose, origin }) {
+export default function AskPanel({ context, mode, threadKey, onAsked, onClose, origin, onDock }) {
   const reduced = useReducedMotion();
+  const wide = useMedia('(min-width: 1024px)');
+  const [geo, setGeo] = useState(() => (typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(min-width: 1024px)').matches ? loadGeo() : null));
+  const [sheetH, setSheetH] = useState(SHEET_H);
+  const [grip, setGrip] = useState('');
+  const drag = useRef(null);
   const [msgs, setMsgs] = useState(() => THREADS.get(threadKey) || []);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
@@ -274,6 +326,7 @@ export default function AskPanel({ context, mode, threadKey, onAsked, onClose, o
   const [fresh, setFresh] = useState(-1);
   const [flip, setFlip] = useState(0);
   const [phase, setPhase] = useState('');
+  const placed = wide && geo;
   const log = useRef(null);
   const input = useRef(null);
   const card = useRef(null); const ava = useRef(null); const coin = useRef(null); const shell = useRef(null); const back = useRef(null);
@@ -284,8 +337,7 @@ export default function AskPanel({ context, mode, threadKey, onAsked, onClose, o
 
   useLayoutEffect(() => {
     const done = reduced ? null : morph(1, parts());
-    if (!done) { setPhase('enter'); return; }
-    done.then(() => setPhase('in'), () => {});
+    if (!done) setPhase('enter');
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const close = () => {
@@ -297,6 +349,54 @@ export default function AskPanel({ context, mode, threadKey, onAsked, onClose, o
     done.then(onClose, onClose);
   };
   const closeRef = useRef(close); closeRef.current = close;
+  // уроку — стоит ли карточка на своём месте справа (тогда урок сдвинут влево) или её унесли
+  useEffect(() => { if (onDock) onDock(!placed); }, [placed, onDock]);
+  useEffect(() => {
+    if (!wide || !geo) return undefined;
+    const fit = () => setGeo((g) => (g ? fitGeo(g) : g));
+    window.addEventListener('resize', fit);
+    return () => window.removeEventListener('resize', fit);
+  }, [wide, !!geo]); // eslint-disable-line react-hooks/exhaustive-deps
+  /* тянем: пока ведём — меняем стиль карточки напрямую (без перерисовки разговора), отпустили — запоминаем.
+     kind: move — шапка на ПК, sheet — шапка или полоска на телефоне, n/s/e/w/… — край или угол на ПК */
+  const startDrag = (kind) => (e) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    if (kind === 'move' && e.target.closest('button, a, input, textarea')) return;
+    const el = card.current; if (!el) return;
+    const isWide = window.matchMedia('(min-width: 1024px)').matches;
+    const k = kind === 'move' && !isWide ? 'sheet' : kind;
+    drag.current = { kind: k, sx: e.clientX, sy: e.clientY, r: el.getBoundingClientRect(), moved: false, last: null };
+    try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* не поддерживается */ }
+  };
+  const moveDrag = (e) => {
+    const d = drag.current; const el = card.current; if (!d || !el) return;
+    const dx = e.clientX - d.sx; const dy = e.clientY - d.sy;
+    if (!d.moved && Math.hypot(dx, dy) < 4) return;
+    if (!d.moved) { d.moved = true; setGrip(d.kind === 'move' || d.kind === 'sheet' ? 'dragging' : 'sizing'); }
+    const vw = window.innerWidth; const vh = window.innerHeight;
+    if (d.kind === 'sheet') {
+      const h = Math.round(clamp(d.r.height - dy, 120, vh - 24));
+      d.last = h; Object.assign(el.style, { height: `${h}px`, maxHeight: 'none' });
+      return;
+    }
+    const g = d.kind === 'move' ? fitGeo({ x: d.r.left + dx, y: d.r.top + dy, w: d.r.width, h: d.r.height }, vw, vh) : sizeGeo(d.r, d.kind, dx, dy, vw, vh);
+    d.last = g;
+    Object.assign(el.style, { left: `${g.x}px`, top: `${g.y}px`, width: `${g.w}px`, height: `${g.h}px`, right: 'auto', bottom: 'auto', maxHeight: 'none' });
+  };
+  const endDrag = () => {
+    const d = drag.current; drag.current = null; setGrip('');
+    if (!d || !d.moved || d.last == null) return;
+    if (d.kind === 'sheet') {
+      // утянули почти до низа — закрыть, иначе оставить новую высоту
+      if (d.last < Math.min(260, d.r.height * 0.55)) { card.current.style.height = `${d.r.height}px`; SHEET_H = null; close(); return; }
+      SHEET_H = d.last; setSheetH(d.last); return;
+    }
+    setGeo(d.last); saveGeo(d.last);
+  };
+  const dragProps = (kind) => ({ onPointerDown: startDrag(kind), onPointerMove: moveDrag, onPointerUp: endDrag, onPointerCancel: endDrag });
+  const redock = () => { if (!geo) return; setGeo(null); saveGeo(null); const el = card.current; if (el) el.removeAttribute('style'); };
+  const cardStyle = placed ? { left: geo.x, top: geo.y, width: geo.w, height: geo.h, right: 'auto', bottom: 'auto', maxHeight: 'none' }
+    : !wide && sheetH ? { height: sheetH, maxHeight: 'none' } : undefined;
   useEffect(() => { const el = log.current; if (el) el.scrollTo({ top: el.scrollHeight, behavior: reduced ? 'auto' : 'smooth' }); }, [msgs, busy, error, reduced]);
   useEffect(() => {
     const esc = (e) => { if (e.key === 'Escape') { e.stopPropagation(); closeRef.current(); } };
@@ -323,7 +423,7 @@ export default function AskPanel({ context, mode, threadKey, onAsked, onClose, o
         save(done); setFresh(done.length - 1); setLeft(r.data.left ?? null);
         Audio.play('paper');
       } else {
-        setError({ text: (r.data && r.data.error) || 'Не получилось — попробуйте ещё раз', off: !!(r.data && r.data.off), retry: r.status >= 500 && !(r.data && r.data.off) });
+        setError({ text: (r.data && r.data.error) || 'Не получилось — попробуйте ещё раз', off: !!(r.data && r.data.off), retry: r.status >= 500 && !(r.data && r.data.off) && !['auth', 'balance', 'model'].includes(r.data && r.data.kind) });
         if (r.data && r.data.left === 0) setLeft(0);
       }
     } catch { setError({ text: 'Нет связи — попробуйте ещё раз', retry: true }); }
@@ -343,7 +443,8 @@ export default function AskPanel({ context, mode, threadKey, onAsked, onClose, o
       <style>{CSS}</style>
       <div className="ak-back" ref={back} onClick={close} aria-hidden="true" />
       <div className="ak-aura" aria-hidden="true" />
-      <section className={`ak-card${busy ? ' thinking' : ''}${phase ? ` ${phase}` : ''}`} ref={card} role="dialog" aria-label="Спросить Инфлю">
+      <section className={`ak-card${busy ? ' thinking' : ''}${phase ? ` ${phase}` : ''}${grip ? ` ${grip}` : ''}`} ref={card} role="dialog" aria-label="Спросить Инфлю"
+        style={cardStyle} data-placed={placed ? 'true' : undefined}>
         <div className="ak-deco" aria-hidden="true">
           <i className="ak-edge" />
           <div className="ak-face">
@@ -351,7 +452,10 @@ export default function AskPanel({ context, mode, threadKey, onAsked, onClose, o
             <i className="ak-holo" />
           </div>
         </div>
-        <header className="ak-head">
+        {RZ.map((d) => <i key={d} className="ak-rz" data-dir={d} data-testid={`ask-rz-${d}`} aria-hidden="true" {...dragProps(d)} />)}
+        <i className="ak-grab" aria-hidden="true" {...dragProps('sheet')} />
+        <header className="ak-head" data-testid="ask-head" title={wide ? 'Перетащите, чтобы подвинуть; двойной щелчок — на место' : undefined}
+          onDoubleClick={wide ? redock : undefined} {...dragProps('move')}>
           <span className="ak-ava" ref={ava} aria-hidden="true"><Mascot mood={busy ? 'think' : error ? 'cheer' : mode === 'after' && context && context.ok ? 'joy' : 'hello'} size={34} still={!busy} react={false} /></span>
           <span className="ak-name">Инфля</span>
           {mode === 'before'
