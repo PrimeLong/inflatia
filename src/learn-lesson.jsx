@@ -19,7 +19,7 @@ import { afterPathAnswer, dropFromReview } from './textbook/review-sync.js';
 import { activeClock, tickClock, actClock } from './learn/active-time.js';
 import {
   UNITS, LEVEL_BY_ID, levelUnits, LESSON_BY_ID, KIND_LABEL, SHIFT_CURVES, LESSON_KIND, GAME_KINDS, SELF_CHECK, OPEN_MIN, buildLesson, buildUnitCheck, buildLevelCheck, buildPractice,
-  practiceIds, canPractice, check, ready, answerText, unitFor, buildPlacement, placementOpened, placementFailed, retryOf, retryWorth, gameNeed, gameRule, buildFix, EXAM_LETTERS,
+  practiceIds, canPractice, check, ready, answerText, unitFor, buildPlacement, placementOpened, placementFailed, retryOf, retryWorth, gameNeed, gameRule, buildFix, buildExamDrill, EXAM_LETTERS,
   buildLevelReview, SECONDS, EXERCISES, instantiate, describeAnswer,
 } from './learn/course.js';
 import {
@@ -730,6 +730,8 @@ function newPlan(run, learn) {
   if (run.mode === 'level') { const p = buildLevelReview(run.levelId, learn); return { items: p.items, cards: {}, seconds: p.seconds }; }
   // «Работа над ошибками» юнита — его нерешённые ошибки (src/learn/course.js, buildFix)
   if (run.mode === 'fix') return { items: buildFix(learn, run.unitId).items, cards: {} };
+  // ЕГЭ и ОГЭ, часть 1: задания экзамена из пройденных уроков (src/learn-exam.jsx, src/learn/course.js — buildExamDrill)
+  if (run.mode === 'exam') return { items: buildExamDrill(learn, Math.random, { test: run.test || null }).items, cards: {} };
   return { items: buildPractice(practiceIds(learn), Math.random, { weak: weakLessons(learn).map((w) => w.id), seen: learn.seen || {} }).items, cards: {} };
 }
 function Runner({ run, learn, update, onClose, onOpenBook, hidden, guest = false, backRef = { current: null } }) {
@@ -861,7 +863,7 @@ function Runner({ run, learn, update, onClose, onOpenBook, hidden, guest = false
     askOn().then((v) => { if (live) setAskOk(v); if (v) import('./learn-ask.jsx').catch(() => {}); });
     return () => { live = false; };
   }, [guest]);
-  const askable = askOk && !guest && ['lesson', 'practice', 'fix'].includes(run.mode) && !!cur && !GAME_KINDS.includes(cur.kind) && cur.kind !== 'open';
+  const askable = askOk && !guest && ['lesson', 'practice', 'fix', 'exam'].includes(run.mode) && !!cur && !GAME_KINDS.includes(cur.kind) && cur.kind !== 'open';
   useEffect(() => { setAsk(false); }, [cur && cur.uid]);
   const asked = (m) => { if (m === 'before' && orig) acc.current.hinted[orig] = true; };
   const inflaRef = useRef(null);
@@ -1118,7 +1120,7 @@ function Runner({ run, learn, update, onClose, onOpenBook, hidden, guest = false
   const marked = useMemo(() => (cur ? { ...cur, prompt: markTerms(cur.prompt) } : null), [cur]);
   respRef.current = resp;
   const inst = marked ? { ...marked, _sel: sel, _setSel: setSel, _resp: respRef, _calc: calcOpen, _setCalc: setCalcOpen, _best: (learn.best || {})[marked.id] || 0 } : null;
-  const title = run.mode === 'lesson' ? `${diamond ? 'Алмазный уровень: ' : ''}${lesson.title}` : run.mode === 'level' ? `Большое повторение: ${LEVEL_BY_ID[run.levelId].title.toLowerCase()} уровень` : run.mode === 'check' ? (run.levelId ? `Тест уровня «${LEVEL_BY_ID[run.levelId].title}»` : 'Проверка юнита') : run.mode === 'placement' ? 'Вступительный тест' : run.mode === 'fix' ? 'Работа над ошибками' : run.mode === 'try' ? `Примерка темы «${skin ? skin.title : ''}»` : 'Практика';
+  const title = run.mode === 'lesson' ? `${diamond ? 'Алмазный уровень: ' : ''}${lesson.title}` : run.mode === 'level' ? `Большое повторение: ${LEVEL_BY_ID[run.levelId].title.toLowerCase()} уровень` : run.mode === 'check' ? (run.levelId ? `Тест уровня «${LEVEL_BY_ID[run.levelId].title}»` : 'Проверка юнита') : run.mode === 'placement' ? 'Вступительный тест' : run.mode === 'fix' ? 'Работа над ошибками' : run.mode === 'try' ? `Примерка темы «${skin ? skin.title : ''}»` : run.mode === 'exam' ? `${run.test || 'ЕГЭ и ОГЭ'}: часть 1` : 'Практика';
 
   const kindName = cur ? KIND_LABEL[cur.kind] : '';
   // плашка ответа в нижней панели — одна на все виды уроков: её видно без прокрутки

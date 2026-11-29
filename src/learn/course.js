@@ -1107,6 +1107,20 @@ export function buildPractice(mistakeIds, rand = Math.random, { weak = [], seen 
   return { items };
 }
 
+/* ЕГЭ И ОГЭ, ЧАСТЬ 1 (пункт владельца 29.11, п. 8; экран — src/learn-exam.jsx): задания экзамена (`:::ex exam`) из
+   пройденных уроков, вперемешку, не больше EXAM_DRILL_MAX. test — только ЕГЭ или только ОГЭ. Ошибки здесь — не ошибки
+   урока: тренировка в «Повторить ошибки» их не добавляет */
+export const EXAM_DRILL_MAX = 8;
+export function examDrillIds(learn, test = null) {
+  const done = (id) => (((learn && learn.lessons) || {})[id] || {}).runs > 0;
+  return UNITS.flatMap((u) => u.lessons.filter((l) => done(l.id)).flatMap((l) => l.exercises
+    .filter((e) => e.kind === 'exam' && (!test || e.test === test)).map((e) => e.id)));
+}
+export function buildExamDrill(learn, rand = Math.random, { test = null } = {}) {
+  const pool = [...new Set(examDrillIds(learn, test))].map((id) => EXERCISES[id]).filter(Boolean);
+  return { items: shuffle(pool, rand).slice(0, EXAM_DRILL_MAX).map((e) => instantiate(e, rand, { practice: true })) };
+}
+
 /* Вступительный тест: по пять упражнений на юнит, юниты — по порядку Пути. Юнит считается
    известным, если в его пятёрке не больше одной ошибки; первая проваленная пятёрка тест
    заканчивает — дальше Путь откроется обычным порядком. */
