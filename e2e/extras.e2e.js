@@ -35,8 +35,9 @@ test('особые уроки как обычный: тема и украшен�
   await expect(head.locator('.ln-head')).toHaveCount(1);
   await expect(head.getByTestId('special-progress')).toContainText('0/3');
   await expect(head.locator('.ln-head')).not.toContainText('Чтение');
-  // вид урока — в том же блоке шапки, одной полосой (жалоба ученика 16.11: «сверху две какие-то плашки»)
-  await expect(head.getByTestId('special-label')).toHaveCount(1);
+  // вид урока — не в липкой шапке, а под ней, уходит с прокруткой, как «Выбор ответа» в уроке (пункт владельца 29.11, вечер:
+  // «в особых уроках огромная полоска сверху — в обычных такого нет»)
+  await expect(head.getByTestId('special-label')).toHaveCount(0);
   await expect(head.getByTestId('lesson-streak')).toHaveCount(0);
   await expect(page.getByTestId('reading').getByTestId('special-label')).toContainText('Чтение · ');
   // серия верных ответов с Инфлей в шапке
