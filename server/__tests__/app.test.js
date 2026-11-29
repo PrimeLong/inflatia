@@ -31,7 +31,7 @@ const uniq = (p) => `${p}${Date.now().toString(36).slice(-4)}${n++}`;
 const reg = (login, ip) => post('/api/account', { action: 'register', consentPage: true, consentPd: true, birthYear: 1990, login, password: 'secret12' }, ip ? { 'x-forwarded-for': ip } : {});
 
 describe('маршруты API', () => {
-  it('все девять адресов /api/* на месте — те же, что функции Vercel (api/*.js)', () => {
+  it('все десять адресов /api/* на месте — те же, что функции Vercel (api/*.js)', () => {
     const files = fs.readdirSync(new URL('../../api', import.meta.url)).filter((f) => f.endsWith('.js')).map((f) => `/api/${f.replace(/\.js$/, '')}`).sort();
     expect(API_ROUTES.map((r) => r.path).sort()).toEqual(files);
   });

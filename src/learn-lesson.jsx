@@ -48,6 +48,7 @@ import { callbackFor } from './learn/callbacks.js';
 import { symbolsOf } from './textbook/symbols.js';
 import { inCrowns, sceneInCrowns } from './learn/money.js';
 import { ReportFlag, REPORT_CSS, exerciseContext, flatText } from './learn-report.jsx';
+import { loadAccount } from './account.jsx';
 import { DsRoot, Button, IconButton, Card, Heading, AnswerBar, Sheet } from './ds.jsx';
 import { ArtStyle, Guilloche, Rosette, ProgressChart, InflaMeter, CoinShower, CountUp, useReducedMotion, useMedia } from './ds-art.jsx';
 import { placeOf, unitColor, DIAMOND_COLOR, dsThemeId } from './ds-tokens.js';
@@ -61,6 +62,13 @@ import { raceOffer } from './learn/friends.js';
 import { plural } from './lib/plural.js';
 import { Zoomable } from './zoom-view.jsx';
 import { CSS, GuestSave, nextLevelText, bareTitle } from './learn.jsx';
+// «Спросить Инфлю» (src/learn-ask.jsx) — отдельным файлом: грузится на первом «Спросить»
+const AskPanel = React.lazy(() => import('./learn-ask.jsx'));
+/* подключён ли помощник (GET /api/ask → on): один запрос на запуск приложения. Не подключён, сбой, нет сети — кнопки
+   «Спросить» нет вовсе: не показываем то, что не работает */
+let askOnP = null;
+const askOn = () => (askOnP || (askOnP = fetch('/api/ask', { credentials: 'same-origin' })
+  .then((r) => (r.ok ? r.json() : {})).then((d) => !!d && d.on === true).catch(() => false)));
 
 // ответы для e2e-тестов: только если тест сам включил флаг
 const testAnswer = (inst) => {
@@ -816,6 +824,22 @@ function Runner({ run, learn, update, onClose, onOpenBook, hidden, guest = false
   const total = plan.items.length;
   const cur = queue[pos];
   const orig = cur ? (cur.orig || cur.uid) : null;
+  /* «Спросить Инфлю» (src/learn-ask.jsx; пункт владельца 29.11): в уроке, практике и работе над ошибками — не в проверке,
+     тесте уровня, большом повторении и вступительном тесте; не в мини-играх и «Как бы вы поступили?». Вопрос до ответа —
+     как подсказка (acc.hinted): задание засчитается «с подсказкой» и вернётся в повторение; после ответа — без штрафа */
+  const [ask, setAsk] = useState(false);
+  const [askOk, setAskOk] = useState(false);
+  useEffect(() => {
+    // только с аккаунтом: вошли одним ключом сайта — сервер всё равно не ответит (401)
+    if (guest || !loadAccount()) return undefined;
+    let live = true;
+    askOn().then((v) => { if (live) setAskOk(v); });
+    return () => { live = false; };
+  }, [guest]);
+  const askable = askOk && !guest && ['lesson', 'practice', 'fix'].includes(run.mode) && !!cur && !GAME_KINDS.includes(cur.kind) && cur.kind !== 'open';
+  useEffect(() => { setAsk(false); }, [cur && cur.uid]);
+  const asked = (m) => { if (m === 'before' && orig) acc.current.hinted[orig] = true; };
+  const openAsk = () => { Audio.play('tick'); setAsk(true); };
   // вступительный тест — в цвете юнита, который сейчас проверяется; алмазный уровень — в своём
   const color = diamond ? DIAMOND_COLOR : unitColor(lesson ? lesson.unitId : run.unitId || (cur && cur.placeUnit) || 'scarcity');
 
@@ -1086,6 +1110,12 @@ function Runner({ run, learn, update, onClose, onOpenBook, hidden, guest = false
           how ? <div className="tb-body" style={{ fontSize: 15, marginTop: 6, color: 'inherit' }} data-testid="ex-how"><Blocks blocks={inst.explain} ctx={noopCtx} /></div>
             : <button type="button" className="ln-how" data-testid="ex-how-open" onClick={() => { Audio.play('paper'); setHow(true); }}>Как решать</button>
         )}
+        {/* после ответа спросить можно без штрафа — прямо под разбором */}
+        {askable && (
+          <button type="button" className="ln-how ln-ask-after" data-testid="ask-open-after" onClick={openAsk}>
+            <span className="ln-ask-coin" aria-hidden="true"><Mascot mood={fb.ok ? 'joy' : 'cheer'} size={18} still react={false} /></span>{fb.ok ? 'Спросить Инфлю, почему так' : 'Спросить Инфлю, где ошибка'}
+          </button>
+        )}
         {/* пожаловаться именно на разбор: верный ответ, «почему» и ход решения — прямо здесь, под ними */}
         {!GAME_KINDS.includes(inst.kind) && (!fb.ok || inst.explain || fb.why) && (
           <div className="ln-explain-flag">
@@ -1113,9 +1143,22 @@ function Runner({ run, learn, update, onClose, onOpenBook, hidden, guest = false
     </AnswerBar>
   ) : null;
   const unitId = lesson ? lesson.unitId : run.unitId;
+  // задание для помощника: что видит ученик, верный ответ, разбор и (после ответа) его ответ — api/_lib/ask-prompt.js
+  const askContext = (it) => {
+    if (!it) return {};
+    const answered = !!fb && !fb.empty; const r = respRef.current;
+    const picked = it.options && r != null ? it.options.find((o) => o.key === r) : null;
+    return {
+      kind: KIND_LABEL[it.kind] || it.kind, unit: unitId ? placeOf(unitId).place : '', lesson: lesson ? lesson.title : title,
+      prompt: flatText(it.prompt), options: (it.options || []).map((o) => flatText(o.text)).filter(Boolean),
+      correct: answerText(it), explain: flatText(it.explain),
+      answer: !answered ? '' : picked ? flatText(picked.text) : r == null ? '' : typeof r === 'object' ? JSON.stringify(r).slice(0, 300) : String(r),
+      ok: answered ? !!fb.ok : null,
+    };
+  };
 
   return (
-    <DsRoot theme={skin ? skinTheme(skin) : dsThemeId()} accent={color} className={skin ? 'ln-overlay sk-on' : 'ln-overlay'} data-testid="lesson" data-mode={run.mode} data-diamond={diamond ? 'true' : undefined} role="dialog" aria-label={title}
+    <DsRoot theme={skin ? skinTheme(skin) : dsThemeId()} accent={color} className={`ln-overlay${skin ? ' sk-on' : ''}${ask && askable ? ' asking' : ''}`} data-testid="lesson" data-mode={run.mode} data-diamond={diamond ? 'true' : undefined} role="dialog" aria-label={title}
       data-peek={peek && prevShot && stage !== 'done' ? 'true' : undefined} data-skin={skin ? skin.key : undefined} style={{ ...(skin ? skinVars(skin) : null), display: hidden ? 'none' : undefined }}>
       <ArtStyle /><style>{CSS + PLAY_CSS + FEED_CSS + REPORT_CSS + MODEL_CSS + DOMINO_CSS + (sketch ? SKETCH_CSS : '') + (skin ? SKIN_CSS : '')}</style>
       {skin && <LessonSkin id={skin.id} />}
@@ -1285,6 +1328,11 @@ function Runner({ run, learn, update, onClose, onOpenBook, hidden, guest = false
               {inst.pad && <span className="ds-badge" data-testid="ex-pad-badge">похожее задание</span>}
               {inst.placeUnit && <span className="ds-badge">{placeOf(inst.placeUnit).place}</span>}
               <span style={{ flex: 1 }} />
+              {askable && (
+                <button type="button" className="ln-ask" data-testid="ask-open" data-mode={fb && !fb.empty ? 'after' : 'before'} aria-label="Спросить Инфлю" onClick={openAsk}>
+                  <span className="ln-ask-coin" aria-hidden="true"><Mascot mood="hello" size={18} still react={false} /></span>Спросить
+                </button>
+              )}
               <ReportFlag context={() => exerciseContext(inst, { lesson, resp: respRef.current, correct: answerText(inst), mode: run.mode })} />
             </div>
             {inst.retry && !fb && (
@@ -1304,6 +1352,11 @@ function Runner({ run, learn, update, onClose, onOpenBook, hidden, guest = false
               </div>
             )}
           </div>
+          {ask && askable && (
+            <React.Suspense fallback={null}>
+              <AskPanel context={askContext(inst)} mode={fb && !fb.empty ? 'after' : 'before'} threadKey={inst.uid} onAsked={asked} onClose={() => setAsk(false)} />
+            </React.Suspense>
+          )}
         </>
       )}
 

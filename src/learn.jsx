@@ -320,6 +320,8 @@ export const CSS = `
   .ln-stop-title.locked { color: var(--ds-ink3); }
   .ln-skip-tag { font: 700 12px var(--ds-sans); color: var(--ds-ink2); }
   .ln-overlay { position: fixed; inset: 0; z-index: 300; display: flex; flex-direction: column; }
+  /* «Спросить Инфлю» на ПК: панель справа, урок сдвигается в оставшееся место, а не уходит под неё */
+  @media (min-width: 1024px) { .ln-overlay { transition: padding-right .3s cubic-bezier(.2, .9, .25, 1); } .ln-overlay.asking { padding-right: 414px; } }
   /* «предыдущая карточка» — слой под шапкой урока: своё тело с прокруткой и «Вернуться» внизу */
   /* прошлая карточка — на фоне самого урока (тема из лавки, украшения, черновик): слой прозрачный, а текущая карточка
      с нижней панелью на это время прячется — ответ, ход и прокрутка целы (раньше слой цвета бумаги в теме урока был чёрным прямоугольником) */
@@ -503,6 +505,15 @@ export const CSS = `
   .ln-key-tex .katex { display: inline-block; padding: 3px 0; }
   .ln-legend { margin-top: 12px; padding: 8px 12px; border-left: 4px solid var(--u); background: color-mix(in srgb, var(--u) 6%, var(--ds-card)); font-size: 14.5px; line-height: 1.55; border-radius: 4px 12px 12px 4px; }
   .ln-how { background: none; border: none; padding: 4px 0; margin-top: 6px; font: 700 14px var(--ds-sans); color: inherit; text-decoration: underline dotted; text-underline-offset: 3px; cursor: pointer; }
+  /* «Спросить Инфлю» (src/learn-ask.jsx): монетка и слово — в строке вида задания; после ответа — под разбором */
+  .ln-ask { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px 0 6px; border-radius: 999px; border: 1px solid var(--ds-rule2);
+    background: var(--ds-card); color: var(--ds-ink); font: 700 13.5px var(--ds-sans); letter-spacing: 0; text-transform: none; cursor: pointer;
+    transition: border-color .15s, background-color .15s, transform .1s; }
+  .ln-ask:hover { border-color: var(--u); background: color-mix(in srgb, var(--u) 8%, var(--ds-card)); }
+  .ln-ask:active { transform: scale(.97); }
+  .ln-ask:focus-visible { outline: 3px solid var(--ds-sel-rule, var(--u)); outline-offset: 2px; }
+  .ln-ask-coin { width: 22px; height: 24px; display: inline-grid; place-items: center; margin-top: -2px; }
+  .ln-ask-after { display: inline-flex; align-items: center; gap: 6px; margin-right: 14px; }
   /* «Ошибка в разборе?» — тихая ссылка под разбором в плашке ответа */
   .ln-explain-flag { margin-top: 8px; display: flex; }
   .ln-explain-flag .ln-flag { color: inherit; opacity: .72; padding: 4px 8px 4px 0; margin: 0; }

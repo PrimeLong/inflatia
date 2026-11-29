@@ -1220,11 +1220,11 @@ for (const [w, h] of [[360, 640], [390, 844]]) {
   });
 }
 
-test('память браузера: уведомление один раз — cookie нет, «Подробнее» ведёт на страницу данных', async ({ page }) => {
+test('память браузера: уведомление один раз — рекламных cookie нет, «Подробнее» ведёт на страницу данных', async ({ page }) => {
   await withTestFlag(page);
   const { errors } = await openApp(page, '/', '{}', { tab: 'path' });
   const note = page.getByTestId('storage-notice');
-  await expect(note).toContainText('Cookie мы не используем');
+  await expect(note).toContainText('Рекламных cookie нет');
   await note.getByTestId('storage-notice-more').click();
   await expect(page.getByTestId('privacy')).toContainText('Cookie и память браузера');
   await page.getByTestId('privacy').locator('[data-nav="back"]').click();

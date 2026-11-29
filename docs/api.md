@@ -35,6 +35,7 @@
 | `/api/reports` | POST | `send`, `crash`, `filter`, `me`, `list`, `status`, `status-many`, `delete`, `done-all`, `purge-done` | «Сообщить об ошибке», отчёты о сбоях, разбор жалоб владельцами | жалобы — по логину в час и втрое больше с адреса; сбои и фильтр — по адресу в час |
 | `/api/events` | POST | событие (`event`), `report` (владельцы) | обезличенные счётчики аналитики; отчёт владельцам | — |
 | `/api/research` | GET, POST | GET: `status`; POST: `enroll`, `resume`, `form`, `pretest`, `event`, `answer`, `progress`, `test`, `withdraw`; `export`, `purge` — по ключу исследователя (`X-Research-Token`) | исследование (своя таблица `inflatia_research`). **Закрыто**: `STUDY_STATUS = 'draft'` — всё, кроме `status`, отвечает 403 | запись — только с аккаунтом и годом рождения 18+; 300 записей в сутки; ответы — только после «начал урок» и по порядку заданий |
+| `/api/ask` | GET, POST | GET — `{on, perDay}`; POST `{token, mode: before\|after, question, context, history}` → `{answer, left, mode}` | «Спросить Инфлю» в уроке: вопрос нейросети о задании (пока не подключён: `docs/mechanics.md`); до ответа — без готового ответа, после — разбор (`docs/mechanics.md`) | только с сессией (401); 6 в минуту и 40 в сутки на логин (429); без `ANTHROPIC_API_KEY` — 503 `{off:true}`; сбой модели — 502; текст вопросов не хранится и не пишется в журнал |
 | `/api/health` | GET | `?proxy=1` — форма заголовков прокси (без адресов) | отвечает ли база, где работает сервер | — |
 
 Переменные окружения, которые читает сервер, — `docs/onreza.md`, «Переменные окружения».
