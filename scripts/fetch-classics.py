@@ -2,7 +2,7 @@
 (.github/workflows/classics.yml): Wikimedia Commons ограничивает адреса облачных серверов, а у раннера свой адрес.
 
 Для каждой записи из music/classics-pick.json — точное имя файла на Commons (file) или поиск (search + слова, которые
-должны быть в названии, must). Берётся только запись, у которой и музыка, и исполнение — общественное достояние: лицензия
+должны быть в названии все — must, или хоть одно — must_any). Берётся только запись, у которой и музыка, и исполнение — общественное достояние: лицензия
 «Public domain» с исполнителем Musopen (записи, которые музыканты Musopen отдали в общественное достояние по всему миру)
 или CC0. Оцифровки старых пластинок (European Archive) — мимо: они свободны по сроку прав на запись не везде.
 С --check — только напечатать шаблоны лицензии и исполнителя со страниц уже взятых записей (music/CLASSICS.md).
@@ -76,7 +76,8 @@ def pick_file(it):
     for q in queries:
         d = api(action='query', list='search', srsearch=q, srnamespace=6, srlimit=20)
         titles += [x['title'] for x in d['query']['search'] if x['title'].lower().endswith(AUDIO) and x['title'] not in titles]
-    titles = [t for t in titles if all(w in t.lower() for w in must)][:40]
+    anyw = [w.lower() for w in it.get('must_any', [])]
+    titles = [t for t in titles if all(w in t.lower() for w in must) and (not anyw or any(w in t.lower() for w in anyw))][:40]
     if not titles:
         return None, None
     found = infos(titles)

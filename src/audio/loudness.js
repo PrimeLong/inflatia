@@ -3,9 +3,10 @@
 export const TRACK_GAIN_DB = {
   // классика (src/audio/classics.js): записи уже выровнены при перекодировании (scripts/fetch-classics.py, −16 LUFS, как у
   // остальных записанных пьес) — поправки нет
-  'cl-beethoven5': 0, 'cl-moonlight': 0, 'cl-mozart40': 0, 'cl-nachtmusik': 0, 'cl-elise': 0, 'cl-bach-air': 0,
+  'cl-beethoven5': 0, 'cl-moonlight': 0, 'cl-mozart40': 0, 'cl-nachtmusik': 0,
   'cl-chopin-nocturne': 0, 'cl-chopin-raindrop': 0, 'cl-grieg-morning': 0, 'cl-grieg-king': 0, 'cl-tchaikovsky-swan': 0,
-  'cl-schubert-unfinished': 0, 'cl-dvorak-new-world': 0, 'cl-satie-gymnopedie': 0,
+  'cl-dvorak-new-world': 0, 'cl-satie-gymnopedie': 0, 'cl-beethoven7': 0,
+  'cl-vivaldi-spring': 0, 'cl-brahms-hungarian': 0, 'cl-debussy-clair': 0,
   // пластинка лавки: синтез — запасной, громкость как у «cabinet»
   velnights: 1,
   // пластинка лавки: синтез — запасной, громкость как у «fullhouse»
