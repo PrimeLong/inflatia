@@ -3,6 +3,7 @@
    все устройства, опыт — один раз. */
 import { describe, it, expect } from 'vitest';
 import { READINGS, READING_BY_UNIT, quoteWords, isRead, readingOpen, shelfOf, pageAsk, checkRead, quizWho, READ_KINDS } from '../reading.js';
+import '../reading-gems.js';
 import { UNIT_BY_ID, pathState } from '../course.js';
 import { emptyLearn, markRead, normalizeLearn, mergeLearn, finishLesson } from '../../textbook/learn-state.js';
 

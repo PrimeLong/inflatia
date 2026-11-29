@@ -11,6 +11,8 @@ import { Button, AnswerBar } from './ds.jsx';
 import { ReportFlag, REPORT_CSS, EXPLAIN_REASONS } from './learn-report.jsx';
 import { useReducedMotion } from './ds-art.jsx';
 import { READING_BY_ID, READ_XP, READ_GEM_XP, quoteWords, isRead, isReadGem, shelfOf, quizWho, readingAuthorId, pageAsk, checkRead } from './learn/reading.js';
+// алмаз, пересказы и «Перед этим» — к страницам подборок (грузится с экраном, не с Путём)
+import './learn/reading-gems.js';
 import { VoiceButton, appendSpoken } from './voice-input.jsx';
 import { GradeBox } from './grade-box.jsx';
 import { askOn, preloadAsk } from './ask-on.js';

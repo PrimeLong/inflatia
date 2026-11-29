@@ -16,7 +16,8 @@ import { stageScene } from './graph-stage.jsx';
 
 const PlaneViewer = React.lazy(() => import('./plane-view.jsx').then((m) => ({ default: m.PlaneViewer })));
 import { CHARTS } from './textbook/charts.js';
-import { DRAW_BY_ID, DRAW_XP, isDrawDone, checkTask, solveTask, snapTo, drawScene, drawTour, paintCoverage, PAINT_BRUSH, previewCurve, gemDraw } from './learn/draws.js';
+import { DRAW_BY_ID, DRAW_XP, isDrawDone, checkTask, solveTask, snapTo, drawScene, drawTour, paintCoverage, PAINT_BRUSH, previewCurve } from './learn/draws.js';
+import { gemDraw } from './learn/draw-gems.js';
 import { tallyAnswer, streakNow, finishLesson, markDraw, countAnswers, markGem, hasGem, addStudySeconds } from './textbook/learn-state.js';
 import { DIAMOND_COLOR } from './ds-tokens.js';
 import { Sketch, SKETCH_CSS, SKETCH_QUERY } from './learn-sketch.jsx';

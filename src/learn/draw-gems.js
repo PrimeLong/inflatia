@@ -375,3 +375,9 @@ export const DRAW_GEMS = {
     ],
   },
 };
+
+// урок на алмазе: тот же урок с алмазными числами, вступлением и шагами (gem — сами данные алмаза)
+export const gemDraw = (d) => {
+  const g = d && DRAW_GEMS[d.id];
+  return g ? { ...d, gem: g, attrs: g.attrs, intro: g.intro, tasks: g.tasks } : d;
+};

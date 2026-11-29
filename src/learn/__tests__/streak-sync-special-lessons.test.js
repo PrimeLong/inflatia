@@ -53,6 +53,7 @@ describe('серия и параллельный урок на двух устр
 });
 
 describe('«Чтение» на алмаз', async () => {
+  await import('../reading-gems.js');
   const { READINGS, quizWho, isReadGem } = await import('../reading.js');
   const { markReadGem } = await import('../../textbook/learn-state.js');
   const { courseLevel } = await import('../grade.js');
@@ -153,6 +154,7 @@ describe('алмаз — у всех особых уроков (08.11, вече�
   });
   // пункт владельца 22.11, п. 8: «в тесте люди идут по порядку, тебе нужно просто запомнить, кто за кем идёт»
   it('алмазные тесты «Чья это идея?» и «Кто это сказал?»: ни один вопрос не на своём месте из урока; порядок — свой у каждого захода', async () => {
+    await import('../reading-gems.js');
     const { READINGS, quizWho } = await import('../reading.js');
     const orders = new Set();
     for (let seed = 1; seed <= 40; seed += 1) {

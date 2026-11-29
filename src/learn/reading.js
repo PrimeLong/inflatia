@@ -7,7 +7,6 @@
    полку (learn.read, src/textbook/learn-state.js). Опыт — один раз. Модуль чистый: его читают Путь,
    экран чтения (src/learn-reading.jsx) и тесты. */
 import { quizOrder } from './quiz-order.js';
-import { READING_GEMS } from './reading-gems.js';
 
 export const READ_XP = 12;
 // «Чтение» на алмаз (docs/mechanics.md, «Чтение»): опыт — один раз, за первый взятый алмаз
@@ -651,11 +650,8 @@ export function readingAuthorId(name, people = []) {
   const own = READING_AUTHORS.find((a) => a.name === name);
   return own ? own.id : null;
 }
-// алмаз и пересказы (src/learn/reading-gems.js): у каждой страницы — свой вопрос алмаза, мысль пересказом и что сказано перед цитатой
-READINGS.forEach((r) => r.pages.forEach((p, i) => {
-  const g = (READING_GEMS[r.id] || [])[i];
-  if (g) { p.gemAsk = g.ask; p.gist = g.gist; p.before = g.before; }
-}));
+/* алмаз и пересказы — в src/learn/reading-gems.js: подключаются к страницам, когда экран «Чтения» (лениво) или тест
+   загружает этот файл. Путь их не грузит: до появления Пути — не больше 1600 КБ JS (e2e/path.e2e.js) */
 // вопрос страницы: на алмазе — свой (другого вида), на обычном уровне — как был
 export const pageAsk = (p, gem = false) => (gem && p.gemAsk ? p.gemAsk : p.ask);
 // виды вопросов «Чтения»: прежние и новые (пункт владельца 29.11, п. 2)

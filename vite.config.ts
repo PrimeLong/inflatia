@@ -73,7 +73,7 @@ export default defineConfig({
             { name: 'charts', test: /src[\\/]textbook[\\/]charts\.js$/, priority: 5, includeDependenciesRecursively: false },
             /* данные особых уроков на алмаз — «Чтение» (вопросы, пересказы, что перед цитатой) и «Нарисуй сам» (свои графики
                и шаги) — своим чанком: в course-core они перевели его за 400 КБ (29.11) */
-            { name: 'extras-data', test: /src[\\/]learn[\\/](reading|reading-gems|draw-gems|draws)\.js$/, priority: 5, includeDependenciesRecursively: false },
+            { name: 'extras-data', test: /src[\\/]learn[\\/](reading|draws)\.js$/, priority: 5, includeDependenciesRecursively: false },
           ],
         },
       },
