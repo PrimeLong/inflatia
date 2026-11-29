@@ -4,7 +4,8 @@
 Для каждой записи из music/classics-pick.json — точное имя файла на Commons (file) или поиск (search + слова, которые
 должны быть в названии, must). Берётся только запись, у которой и музыка, и исполнение — общественное достояние: лицензия
 «Public domain» с исполнителем Musopen (записи, которые музыканты Musopen отдали в общественное достояние по всему миру)
-или CC0. Старые записи с пометкой «Public domain» только по американскому праву — мимо.
+или CC0. Оцифровки старых пластинок (European Archive) — мимо: они свободны по сроку прав на запись не везде.
+С --check — только напечатать шаблоны лицензии и исполнителя со страниц уже взятых записей (music/CLASSICS.md).
 
 Подошла — скачивается оригинал, перекодируется в public/music/<track>.mp3 (128 кбит/с, громкость −16 LUFS, длиннее
 8 минут — с плавным затуханием на 8-й), в src/audio/classics.js у записи ставится ready: true, в music/CLASSICS.md — строка с
@@ -56,6 +57,9 @@ def free(title, i):
     if lic == 'cc0' or lic.startswith('cc0'):
         return True
     text = f"{title} {i['artist']} {i['credit']} {i['desc']}".lower()
+    # European Archive — оцифровки старых пластинок: свободны по сроку прав на запись в Европе, но не везде
+    if 'european archive' in text:
+        return False
     return lic == 'public domain' and 'musopen' in text
 
 
@@ -66,10 +70,13 @@ def pick_file(it):
             return it['file'], i
         if not it.get('search'):
             return None, i
-    d = api(action='query', list='search', srsearch=it['search'], srnamespace=6, srlimit=20)
-    titles = [x['title'] for x in d['query']['search'] if x['title'].lower().endswith(AUDIO)]
+    queries = it['search'] if isinstance(it['search'], list) else [it['search']]
     must = [w.lower() for w in it.get('must', [])]
-    titles = [t for t in titles if all(w in t.lower() for w in must)]
+    titles = []
+    for q in queries:
+        d = api(action='query', list='search', srsearch=q, srnamespace=6, srlimit=20)
+        titles += [x['title'] for x in d['query']['search'] if x['title'].lower().endswith(AUDIO) and x['title'] not in titles]
+    titles = [t for t in titles if all(w in t.lower() for w in must)][:40]
     if not titles:
         return None, None
     found = infos(titles)
@@ -92,8 +99,24 @@ def encode(src, out):
     return min(dur, MAX_SECONDS)
 
 
+def check(md):
+    """--check: что написано на страницах уже взятых записей — шаблоны лицензии и исполнитель (в журнал, без коммита)."""
+    titles = [urllib.parse.unquote(m).replace('_', ' ') for m in re.findall(r'commons\.wikimedia\.org/wiki/(File:[^ |]+)', md)]
+    for k in range(0, len(titles), 20):
+        d = api(action='query', titles='|'.join(titles[k:k + 20]), prop='revisions', rvprop='content', rvslots='main')
+        for p in d['query']['pages'].values():
+            text = ((p.get('revisions') or [{}])[0].get('slots', {}).get('main', {}).get('*', ''))
+            keep = [l.strip()[:300] for l in text.split('\n') if re.search(r'\{\{\s*(PD|CC|Cc-|cc-|self|Musopen|LicenseReview)|perform|musopen|european archive|source\s*=|author\s*=|artist\s*=', l, re.I)]
+            print(f"== {p['title']}")
+            for l in keep[:14]:
+                print('   ', l)
+
+
 def main():
-    pick = json.load(open(os.path.join(ROOT, sys.argv[1] if len(sys.argv) > 1 else 'music/classics-pick.json')))
+    if '--check' in sys.argv:
+        check(open(os.path.join(ROOT, 'music/CLASSICS.md')).read())
+        return
+    pick = json.load(open(os.path.join(ROOT, 'music/classics-pick.json')))
     js_path = os.path.join(ROOT, 'src/audio/classics.js')
     md_path = os.path.join(ROOT, 'music/CLASSICS.md')
     js = open(js_path).read()
@@ -112,7 +135,11 @@ def main():
         if not title:
             print(f"SKIP {it['track']}: нет записи в общественном достоянии ({(info or {}).get('license', 'не найдена')})")
             continue
-        raw = get(info['url'], binary=True)
+        try:
+            raw = get(info['url'], binary=True)
+        except Exception as e:  # noqa: BLE001
+            print(f"SKIP {it['track']}: не скачалось ({e})")
+            continue
         with tempfile.NamedTemporaryFile(suffix=os.path.splitext(info['url'])[1], delete=False) as f:
             f.write(raw)
             tmp = f.name

@@ -20,7 +20,7 @@ describe('микс «Классика»', () => {
       const row = md.split('\n').find((l) => l.startsWith(`| \`${c.track}.mp3\``));
       expect(row, c.track).toBeTruthy();
       expect(row).toMatch(/https:\/\/commons\.wikimedia\.org\/wiki\/File:/);
-      expect(row).toMatch(/Public domain|CC0/);
+      expect(row).toMatch(/Public domain|CC0/i);
     });
   });
 });

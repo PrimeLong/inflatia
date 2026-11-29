@@ -25,6 +25,8 @@ jobs:
       - uses: actions/checkout@v4
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
       - run: python3 -u scripts/fetch-classics.py
+      # что написано на страницах взятых записей: шаблоны лицензии и исполнитель — для проверки глазами
+      - run: python3 -u scripts/fetch-classics.py --check || true
       - name: Commit recordings
         run: |
           git add -A public/music src/audio/classics.js music/CLASSICS.md
