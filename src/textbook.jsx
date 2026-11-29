@@ -4,7 +4,6 @@
    ссылки на настоящие учебники — src/textbook/toc.js, прогресс — src/textbook/progress.js. */
 import { followStep } from './lib/follow.js';
 import { newGlide, glideAt, glideDecay, glideKeep } from './lib/glide.js';
-import { useHoldRepeat } from './lib/hold.js';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import katex from 'katex';
 import 'katex/dist/katex.min.css';
@@ -32,7 +31,7 @@ import { loadProgress, saveProgress, latestProgress, PROGRESS_EVENT, markRead, u
 import { afterBookAnswer, dropFromReview } from './textbook/review-sync.js';
 import { EXAMS, examSet, examTemplates, examResult, mixedSet, mixedChapters, weakTopics, journalWeeks, journalSummary } from './textbook/check.js';
 import { CircularFlow, BalanceSheets } from './textbook-diagrams.jsx';
-import { evalExpr, fmtResult, pressRoot } from './learn/calc.js';
+import { CalcPad } from './calc-pad.jsx';
 import { formulaSymbols } from './textbook/symbols.js';
 import { plural } from './lib/plural.js';
 import { markTerms } from './learn/terms.js';
@@ -793,7 +792,7 @@ function ProblemFrame({ block, no, ctx, from, children, verdict, answerText, onS
   const [hintsShown, setHintsShown] = useState(0);
   /* задача, решённая раньше (и не пришедшая на повтор), свёрнута в строку «решена» — сборник не
      приходится листать через уже сделанное; развернуть — по нажатию. Свернуть можно любую задачу, и
-     нерешённую тоже (отложить на потом) — кнопкой «Свернуть» вверху карточки и внизу, у «Решения»;
+     нерешённую тоже (отложить на потом) — кнопкой «Свернуть» вверху карточки (одной: вторая внизу была лишней);
      свёрнутая строка остаётся на виду и говорит, решена ли задача. В повторении не сворачивают:
      карточка уходит сама (ReviewItem). */
   const [collapsed, setCollapsed] = useState(() => !ctx.inReview && !!(rec && rec.ok && !(rec.due && rec.due <= Date.now())));
@@ -904,10 +903,7 @@ function ProblemFrame({ block, no, ctx, from, children, verdict, answerText, onS
         )}
         <button type="button" className="tb-tool" aria-expanded={!!open}
           onClick={() => { Audio.play('click'); if (!open && onSolutionOpen) onSolutionOpen(); setSolMode(!open); }}><BookOpen size={15} aria-hidden="true" />{open ? 'Скрыть решение' : 'Решение'}</button>
-        {canCollapse && (
-          <button type="button" className="tb-tool" style={{ marginLeft: 'auto' }} aria-expanded="true" data-testid="tb-problem-collapse-bottom"
-            onClick={collapse}><ChevronUp size={15} aria-hidden="true" />Свернуть</button>
-        )}
+        {/* «Свернуть» — одна, вверху карточки: вторая, внизу у «Решения», была лишней (пункт владельца 28.11, п. 12) */}
       </div>
       {open && (
         <div className="tb-box" style={{ borderLeftColor: COLOR.gold, marginBottom: 0 }}>
@@ -963,38 +959,6 @@ function okSchedule(ctx, id, head, sawSolution) {
    скобки), результат — по ходу набора; «В ответ» вставляет его в поле, где стоял курсор
    (или в первое пустое). Подсказкой не считается: считать в уме никто не просит. */
 // как в калькуляторе урока: «=» заменяет выражение результатом, «⌫» и «C» — в той же сетке
-const TB_KEYS = ['7', '8', '9', '÷', '⌫', '4', '5', '6', '×', 'C', '1', '2', '3', '−', '(', '0', ',', '^', '+', ')', '√', '='];
-const TB_LABEL = { '÷': 'Разделить', '×': 'Умножить', '−': 'Вычесть', '+': 'Прибавить', '^': 'Степень', '√': 'Квадратный корень', '=': 'Равно', C: 'Очистить', '⌫': 'Стереть символ' };
-function TbCalc({ onUse, label = 'В ответ' }) {
-  const [expr, setExpr] = useState('');
-  const v = evalExpr(expr);
-  const press = (k) => {
-    Audio.play('tick');
-    if (k === 'C') setExpr('');
-    else if (k === '⌫') setExpr((e) => e.slice(0, -1));
-    else if (k === '=') { if (v != null) setExpr(fmtResult(v).replace('−', '-')); }
-    else if (k === '√') setExpr((e) => pressRoot(e));
-    else setExpr((e) => (e.length < 40 ? e + ({ '÷': '/', '×': '*', '−': '-' }[k] || k) : e));
-  };
-  // «⌫» держат — стирает подряд (src/lib/hold.js)
-  const hold = useHoldRepeat(() => press('⌫'));
-  return (
-    <div className="tb-calc" data-testid="tb-calc">
-      <div className="tb-calc-display">
-        <input value={expr} onChange={(e) => setExpr(e.target.value.replace(/[^0-9.,+\-−*/×÷:^√()\s]/g, '').slice(0, 40))} aria-label="Выражение для калькулятора" placeholder="например, (120−60)/2"
-          onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); if (v != null) onUse(fmtResult(v).replace('−', '-')); } }} />
-        <div className="tb-calc-screen" data-testid="tb-calc-value" data-empty={String(v == null)}>{v != null ? `= ${fmtResult(v)}` : expr ? '…' : '0'}</div>
-      </div>
-      <div className="tb-calc-keys" role="group" aria-label="Калькулятор">
-        {TB_KEYS.map((k) => (
-          <button key={k} type="button" className={k === '=' ? 'eq' : k === 'C' || k === '⌫' ? 'fn' : '÷×−+^√()'.includes(k) ? 'op' : ''} data-calc={k} {...(k === '⌫' ? hold : { onClick: () => press(k) })} aria-label={TB_LABEL[k] || k}>{k}</button>
-        ))}
-        <button type="button" className="ems-btn primary tb-calc-use" disabled={v == null} data-testid="tb-calc-use"
-          onClick={() => { Audio.play('click'); onUse(fmtResult(v).replace('−', '-')); }}>{label}</button>
-      </div>
-    </div>
-  );
-}
 // кнопка «Калькулятор» и сам калькулятор под полями ответа; в задаче из нескольких шагов видно,
 // в какое поле пойдёт результат (labels, target), и его можно выбрать (onTarget)
 function CalcToggle({ onUse, labels = null, target = 0, onTarget = null }) {
@@ -1026,7 +990,7 @@ function CalcToggle({ onUse, labels = null, target = 0, onTarget = null }) {
                 ))}
               </div>
             )}
-            <TbCalc onUse={(x) => onUse(x)} label={multi ? `В ответ ${labels[target]}` : 'В ответ'} />
+            <CalcPad book onUse={(x) => onUse(x)} useLabel={multi ? `В ответ ${labels[target]}` : 'В ответ'} />
           </div>
         </div>
       )}

@@ -35,6 +35,11 @@ const CSS = `
   .sp-top { position: sticky; top: 0; z-index: 3; padding-bottom: 8px; background: var(--ds-paper); }
   .sk-on .sp-top { background: linear-gradient(to bottom, color-mix(in srgb, var(--ds-paper) 78%, transparent) 60%, transparent); }
   .sp-top .ln-head { padding-bottom: 6px; }
+  /* черновик в особом уроке: шапка сплошная только в колонке урока, по бокам — прозрачная. Раньше она была сплошной во
+     всю ширину, и точки полей черновика обрывались о её край — горизонтальная полоса посреди экрана (жалоба mwx01b79,
+     draw-prices: «половина экрана полоса, такого нет в обычном уроке») */
+  .gl[data-sketch] .sp-top { background: transparent; }
+  .gl[data-sketch] .sp-top > .ln-head, .gl[data-sketch] .sp-top > .sp-label { background: var(--ds-paper); }
   /* Инфля серии — прямо в шапке, как в уроке (обёртка с высотой 40 px поджимала её к верхнему краю — пункт владельца 21.11, п. 2) */
   .sp-run { display: contents; }
   /* на ПК шапка и строка вида урока — того же размера, что у урока: урок увеличивается целиком (src/learn.jsx), а шапка
@@ -48,6 +53,10 @@ const CSS = `
   .sp-label > span { flex: 1; min-width: 0; font: 800 11.5px/1.3 var(--ds-sans); letter-spacing: .14em; text-transform: uppercase; color: var(--ds-accent, var(--ds-ok)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   /* нижняя полоса особого урока — та же, что у урока (.ln-foot): страница особого урока прокручивается, полоса — поверх, у низа */
   .sp-foot { position: fixed; left: 0; right: 0; bottom: 0; z-index: 3; }
+  /* текст уходит под нижнюю панель не обрывом, а растворяясь (жалоба mwwv6d90, people-worth: «всё ещё странно выглядит
+     резкий обрыв текста»): над панелью — полоса перехода в цвет страницы */
+  .sp-foot::before { content: ''; position: absolute; left: 0; right: 0; bottom: 100%; height: 36px; pointer-events: none;
+    background: linear-gradient(to bottom, color-mix(in srgb, var(--ds-paper) 0%, transparent), var(--ds-paper)); }
   .sp-foot > .ln-inner { display: flex; gap: 10px; }
   .sp-foot > .ln-inner > :last-child { flex: 1; }
   .sp-foot > .ln-inner > * { min-width: 0; }

@@ -17,7 +17,7 @@ import { featureOpen, FeatureLocked } from './learn-unlock.jsx';
 import { DeskDecor } from './learn-decor.jsx';
 import MUSIC_FILES from 'virtual:music-files';
 import { setLearnMusic, setMusicPaused } from './ds-tokens.js';
-import { SkinPreview, SKIN_CSS, SkinTryOn } from './learn-skins.jsx';
+import { SkinPreview, SKIN_CSS } from './learn-skins.jsx';
 // сад — отдельный ленивый чанк: грузится, только когда открыли «Сад»
 const GardenView = React.lazy(() => import('./learn-garden.jsx').then((m) => ({ default: m.GardenView })));
 /* Пока грузится сад (замечание владельца 18.11, вечер, п. 8: «когда загружается сад, нужна приятная анимация»): из земли
@@ -225,8 +225,8 @@ function ShopItem({ o, learn, day, wear, b, onBuy, onToggle, deal = false, goal 
   const desk = o.slot === 'desk'; const theme = o.slot === 'theme'; const rec = o.slot === 'record';
   const owned = !!(learn.owned || {})[o.id]; const on = (desk ? deskOf(learn) : theme ? themeOf(learn) : wear[o.slot]) === o.id;
   const price = priceOf(o.id, day, learn); const full = priceOf(o.id, day);
-  // тема урока — примерка во весь экран до покупки (пункт владельца 22.11, п. 11)
-  const [trying, setTrying] = useState(false);
+  // тема урока — примерка до покупки: настоящий урок в этой теме (пункт владельца 22.11, п. 11; 28.11, п. 11)
+  const setTrying = () => window.dispatchEvent(new CustomEvent('inflatia:try-theme', { detail: { id: o.id } }));
   return (
     <div className="rw-item" data-testid="shop-item" data-item={o.id} data-owned={String(owned)} data-on={String(on)} data-deal={deal ? 'true' : undefined} data-rare={o.rare && !o.season ? 'true' : undefined} data-season={o.season || undefined}>
       {deal && !owned && !calm && <span className="rw-deal" data-testid="shop-deal">−{Math.round(DEAL_OFF * 100)}%</span>}
@@ -237,7 +237,6 @@ function ShopItem({ o, learn, day, wear, b, onBuy, onToggle, deal = false, goal 
       <div style={{ fontWeight: 700, fontSize: 13.5, lineHeight: 1.25 }}>{o.title}</div>
       {o.note && <div className="rw-note">{o.note}</div>}
       {theme && <Button small variant="ghost" icon={Eye} data-testid="theme-try" onClick={() => { Audio.play('click'); setTrying(true); }}>Примерить</Button>}
-      {trying && <SkinTryOn id={o.id} note={o.note} onClose={() => setTrying(false)} />}
       {owned
         ? rec ? <Button small onClick={() => playRecord(o)} data-testid="record-play">Поставить</Button>
         : <Button small variant={on ? 'secondary' : 'primary'} onClick={() => onToggle(o)} data-testid={desk ? 'desk-toggle' : theme ? 'theme-toggle' : undefined}>{on ? (desk ? 'Убрать из уроков' : theme ? 'Выключить' : 'Снять') : (desk ? 'Повесить в уроки' : theme ? 'Включить в уроках' : 'Надеть')}</Button>

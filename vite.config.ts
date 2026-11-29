@@ -68,6 +68,9 @@ export default defineConfig({
                грузится вместе с уроком, параллельно. Его зависимости (React, оболочка, учебник, дизайн-система) — в своих
                чанках, и группа их не тянет (includeDependenciesRecursively: false — иначе она забирала учебник, 1,1 МБ). Одним чанком урок был 390 КБ, а на Vite 8.3.6 — 417 КБ, и сборка падала */
             { name: 'learn-model', test: /src[\\/]learn-model\.jsx$/, priority: 5, includeDependenciesRecursively: false },
+            /* модели графиков учебника (charts.js) — своим чанком: их читают и Путь (разбор графика, «Нарисуй сам», мини-игры),
+               и учебник. В чанке course-core вместе с данными особых уроков он перевалил за 400 КБ (28.11, юнит «Своё дело») */
+            { name: 'charts', test: /src[\\/]textbook[\\/]charts\.js$/, priority: 5, includeDependenciesRecursively: false },
           ],
         },
       },

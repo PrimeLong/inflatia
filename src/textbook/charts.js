@@ -1297,6 +1297,59 @@ const shopsChart = {
   },
 };
 
+/* ---------------- ВЫРУЧКА И РАСХОДЫ: ТОЧКА БЕЗУБЫТОЧНОСТИ (юнит «Своё дело») ----------------
+   Велоремонт Тимура за месяц: выручка — P · q (цена починки на число починок), расходы — F + c · q (постоянные — аренда
+   угла и инструменты, — плюс запчасти на каждую починку). Линии пересекаются в точке безубыточности q* = F / (P − c):
+   левее — расходы выше выручки (убыток), правее — прибыль. Пересечение дальше края — ось растягивается до него. */
+const beParams = (A) => ({ P: num(A, 'P', 60), c: num(A, 'c', 20), F: num(A, 'F', 1200), q: num(A, 'q', 80) });
+export const breakEven = (P, c, F) => (P > c ? F / (P - c) : null);
+const breakevenChart = {
+  title: 'Выручка и расходы',
+  vars: (A, v) => { const e = breakEven(v.P, v.c, v.F); return { even: e == null ? '—' : r1(e), rev: e == null ? '—' : r1(v.P * e) }; },
+  controls: (A) => {
+    const p = beParams(A);
+    return [
+      { id: 'F', label: 'Постоянные расходы, кр. в месяц', min: 0, max: 3200, step: 100, def: p.F, fmt: (v) => `${v} кр.` },
+      { id: 'P', label: 'Цена одной починки, кр.', min: 20, max: 120, step: 2, def: p.P, fmt: (v) => `${v} кр.` },
+      { id: 'c', label: 'Запчасти на одну починку, кр.', min: 0, max: 80, step: 2, def: p.c, fmt: (v) => `${v} кр.` },
+    ];
+  },
+  // для задач «куда сдвинется?»: точка безубыточности, цена, постоянные и переменные расходы
+  measure: (A, v) => ({ even: breakEven(v.P, v.c, v.F) ?? Infinity, price: v.P, fixed: v.F, unit: v.c }),
+  build: (A, v) => {
+    const p = beParams(A);
+    const Q = p.q;
+    const e = breakEven(v.P, v.c, v.F);
+    const X = e != null && e > Q && e <= 4 * Q ? Math.ceil((e * 1.2) / 10) * 10 : Q;
+    const rev = (q) => v.P * q; const cost = (q) => v.F + v.c * q;
+    const line = (fix, per) => [{ x: 0, y: fix }, { x: X, y: fix + per * X }];
+    const top = num(A, 'max', Math.ceil((Math.max(rev(X), cost(X), p.P * Q, p.F + p.c * Q) * 1.08) / 1000) * 1000);
+    const inside = e != null && e > 0 && e <= X + 1e-9;
+    const polys = [];
+    if (inside && e < X) polys.push({ points: [{ x: e, y: rev(e) }, { x: X, y: rev(X) }, { x: X, y: cost(X) }], label: 'прибыль', tone: 'teal' });
+    if (inside && v.F > 0) polys.push({ points: [{ x: 0, y: 0 }, { x: e, y: rev(e) }, { x: 0, y: v.F }], label: 'убыток', tone: 'rust' });
+    return {
+      xDomain: [0, X], yDomain: [0, top], xLabel: 'починки за месяц', yLabel: 'кроны',
+      curves: [
+        ...(v.F !== p.F || v.c !== p.c ? [{ id: 'C0', points: line(p.F, p.c), ghost: true, color: 'rust' }] : []),
+        ...(v.P !== p.P ? [{ id: 'R0', points: line(0, p.P), ghost: true, color: 'teal' }] : []),
+        { id: 'R', label: 'выручка', labelPos: 0.85, points: line(0, v.P), color: 'teal' },
+        { id: 'C', label: 'расходы', labelPos: 0.75, points: line(v.F, v.c), color: 'rust' },
+      ],
+      polys,
+      points: [
+        ...(v.F > 0 ? [{ x: 0, y: v.F, label: 'постоянные', small: true }] : []),
+        ...(inside ? [{ x: e, y: rev(e), label: 'безубыточность', guide: true }] : []),
+      ],
+      readout: [
+        { label: 'Безубыточность', value: inside ? `${r1(e)} починок` : e == null ? 'цена не выше запчастей' : `больше ${X} починок` },
+        { label: `Выручка за ${Q} починок`, value: r1(rev(Q)) },
+        { label: `Прибыль за ${Q} починок`, value: r1(rev(Q) - cost(Q)).replace('-', '−') },
+      ],
+    };
+  },
+};
+
 /* ---------------- НОМИНАЛЬНЫЙ И РЕАЛЬНЫЙ ВВП ----------------
    Реальный ВВП растёт на g в год, цены — на π. Номинальный = реальный × дефлятор. */
 const gdpParams = (A) => ({ y0: num(A, 'y0', 100), g: num(A, 'g', 2), pi: num(A, 'pi', 8), n: num(A, 'n', 5) });
@@ -1421,6 +1474,7 @@ supplyDemand.measureNames = { P: 'цена', Q: 'количество' };
 laborChart.measureNames = { w: 'зарплата', L: 'число работающих' };
 savingsChart.measureNames = { deposit: 'сумма на вкладе через срок', box: 'деньги в копилке', gain: 'что принесли проценты' };
 shopsChart.measureNames = { even: 'покупка, при которой выгодно одинаково', market: 'цена у дома', base: 'цена на базе', fee: 'доставка с базы' };
+breakevenChart.measureNames = { even: 'точка безубыточности', price: 'цена починки', fixed: 'постоянные расходы', unit: 'расходы на одну починку' };
 elasticity.measureNames = { P: 'цена', Q: 'количество', R: 'выручка', E: 'эластичность' };
 isLm.measureNames = { Y: 'выпуск', r: 'ставка' };
 adAs.measureNames = { Y: 'выпуск', P: 'уровень цен' };
@@ -1690,7 +1744,7 @@ const isoquantChart = {
 };
 isoquantChart.measureNames = { L: 'рабочих', K: 'станков', Q: 'выпуск' };
 
-export const CHARTS = { product: productChart, isoquant: isoquantChart, 'supply-demand': supplyDemand, labor: laborChart, elasticity, 'elastic-compare': elasticCompare, revenue: revenueCurve, 'is-lm': isLm, 'ad-as': adAs, costs, monopoly: monopolyChart, moncomp: monCompChart, cournot: cournotChart, ppf, consumer, tax, lrac, budget: budgetChart, choice: choiceChart, indiff: indiffChart, demand: demandChart, 'market-demand': marketDemandChart, cross: crossChart, externality: extChart, 'trade-ppf': tradeChart, gdp: gdpChart, inflation: inflationChart, savings: savingsChart, shops: shopsChart, money: moneyChart, phillips: phillipsChart, taylor: taylorChart, solow: solowChart };
+export const CHARTS = { product: productChart, isoquant: isoquantChart, 'supply-demand': supplyDemand, labor: laborChart, elasticity, 'elastic-compare': elasticCompare, revenue: revenueCurve, 'is-lm': isLm, 'ad-as': adAs, costs, monopoly: monopolyChart, moncomp: monCompChart, cournot: cournotChart, ppf, consumer, tax, lrac, budget: budgetChart, choice: choiceChart, indiff: indiffChart, demand: demandChart, 'market-demand': marketDemandChart, cross: crossChart, externality: extChart, 'trade-ppf': tradeChart, gdp: gdpChart, inflation: inflationChart, savings: savingsChart, shops: shopsChart, breakeven: breakevenChart, money: moneyChart, phillips: phillipsChart, taylor: taylorChart, solow: solowChart };
 /* функция кривой (tag выше) — свойством кривой: так её видит плоскость на весь экран, и она переживает обработку сцены
    (sceneInCrowns копирует массивы точек, а функции в полях объектов сохраняет) */
 const liftFns = (scene) => (scene && Array.isArray(scene.curves)

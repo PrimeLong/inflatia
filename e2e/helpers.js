@@ -254,7 +254,7 @@ export async function playLesson(page, { wrongAt = [], skipOpen = false, mistake
   let retries = 0;
   let cards = 0;
   let owe = 0;
-  for (let i = 0; i < 70; i += 1) {
+  for (let i = 0; i < 120; i += 1) {
     if (await page.getByTestId('lesson-result').isVisible()) break;
     // карточки перед упражнением: шаг, слово (перевернуть), пункт итогов — прочитать и дальше
     cards += await passCards(page);
@@ -318,9 +318,9 @@ export async function passCards(page) {
 
 export const pathNode = (page, id) => page.getByTestId('path').getByTestId('path-lesson').and(page.locator(`[data-lesson="${id}"]`));
 
-export const UNIT_OF = { sc: 'scarcity', lm: 'labor', hh: 'household', tr: 'prices', sd: 'supply-demand', el: 'elasticity', mf: 'market-failures', mb: 'money-banks', in: 'inflation', cs: 'consumer', pr: 'production', ct: 'costs', cm: 'competition-monopoly', mc: 'monopolistic' };
+export const UNIT_OF = { sc: 'scarcity', lm: 'labor', hh: 'household', tr: 'prices', bz: 'business', sd: 'supply-demand', el: 'elasticity', mf: 'market-failures', mb: 'money-banks', in: 'inflation', cs: 'consumer', pr: 'production', ct: 'costs', cm: 'competition-monopoly', mc: 'monopolistic' };
 
-export const LEVEL_OF = { scarcity: 'start', labor: 'start', household: 'start', prices: 'start', 'supply-demand': 'basic', elasticity: 'basic', 'market-failures': 'basic', 'money-banks': 'basic', inflation: 'basic', consumer: 'middle', production: 'middle', costs: 'middle', 'competition-monopoly': 'middle', monopolistic: 'middle' };
+export const LEVEL_OF = { scarcity: 'start', labor: 'start', household: 'start', prices: 'start', business: 'start', 'supply-demand': 'basic', elasticity: 'basic', 'market-failures': 'basic', 'money-banks': 'basic', inflation: 'basic', consumer: 'middle', production: 'middle', costs: 'middle', 'competition-monopoly': 'middle', monopolistic: 'middle' };
 
 // на Пути юниты одного уровня: уровень нужного юнита — через плашку и список уровней, если юнита ещё нет на экране
 export async function showUnit(page, id) {
@@ -487,7 +487,9 @@ export function installHooks() {
     if (!info.title.startsWith('память браузера:')) await page.context().addInitScript(() => { try { localStorage.setItem('ems-storage-notice', '1'); } catch { /* нет хранилища */ } });
     // знакомство с живой моделью уже показано — кроме теста самого знакомства
     if (!info.title.startsWith('живая модель: знакомство')) await page.context().addInitScript(() => { try { localStorage.setItem('ems-model-intro', JSON.stringify(['supply-demand'])); } catch { /* нет хранилища */ } });
-    if (info.title.startsWith('вход:')) return;
+    // закрытый сайт (src/gate.jsx): ключ уже введён — кроме тестов самого экрана ключа
+    if (!info.title.startsWith('ключ:')) await page.context().addInitScript(() => { try { localStorage.setItem('ems-gate-ok', '1'); } catch { /* нет хранилища */ } });
+    if (info.title.startsWith('вход:') || info.title.startsWith('ключ:')) return;
     await page.context().addInitScript((a) => { try { localStorage.setItem('ems-account', JSON.stringify(a)); } catch { /* нет хранилища */ } }, ACCOUNT);
   });
 }

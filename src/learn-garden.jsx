@@ -140,7 +140,8 @@ const GARDEN_CSS = `
   .ds-dark .gd-bed.empty .gd-soil::before { border-color: #4E6E3C; }
   .ds-dark .gd-bed.empty:hover .gd-soil::before { border-color: #A9C98A; }
   .ds-dark .gd-soil::before { box-shadow: inset 0 -5px 8px rgba(0,0,0,.3), 0 3px 0 rgba(0,0,0,.35); }
-  @media (prefers-reduced-motion: reduce) { .gd-sway, .gd-bed.ripe .gd-art, .gd-aura::before, .gd-aura::after, .gd-packet-band, .gd-rain i { animation: none !important; } }
+  .gd-tree-grow { transform-box: view-box; transform-origin: 40px 76px; transition: transform 1.2s cubic-bezier(.3,.7,.3,1); }
+  @media (prefers-reduced-motion: reduce) { .gd-tree-grow, .gd-art [style] { transition: none !important; } .gd-sway, .gd-bed.ripe .gd-art, .gd-aura::before, .gd-aura::after, .gd-packet-band, .gd-rain i { animation: none !important; } }
   @media (min-width: 720px) { .gd-herb, .gd-beds { grid-template-columns: repeat(6, minmax(0, 1fr)); } .gd-yard { padding: 18px 18px 16px; } .gd-beds { gap: 12px 14px; } }
 `;
 
@@ -167,30 +168,65 @@ function Bloom({ p }) {
     </g>
   );
 }
-/* денежное дерево растёт как дерево: росток — тонкий зелёный стебель с двумя листиками, бутон —
-   молодое деревце с небольшой кроной, созревшее — ствол и крона с монетами (раньше росток был
-   голой коричневой палкой, а крона «прыгала» над стволом) */
-function TreeArt({ p, stage }) {
-  if (stage === 'seed') return null;
-  if (stage === 'sprout') {
+/* ДЕНЕЖНОЕ ДЕРЕВО растёт плавно, по доле роста t (пункт владельца 28.11, п. 15: «не нравится, как растёт дерево»):
+   раньше было четыре картинки — росток, «бутон» из трёх кругов и сразу крона с монетами, и дерево днями стояло
+   одним и тем же. Теперь: зелёный стебелёк с двумя листиками тянется вверх; потом деревце растёт целиком (от трети
+   высоты до полной), стебель деревенеет — из зелёного в коричневый ствол, ветви появляются по очереди, крона набирает
+   листву пучок за пучком; ближе к концу завязываются бледно-зелёные монетки и наливаются, а созревшее дерево — с
+   золотыми монетами «к». Рост и проявление идут переходом (видно, если сад открыт), при «уменьшить движение» — сразу.
+   t не передали (пакетик семян, гербарий) — доля по стадии. Ствол прямой: наклон выглядел как падение (15.11). */
+const TREE_T = { seed: 0.05, sprout: 0.28, bud: 0.75, bloom: 1 };
+// пучки листвы: x, y, радиус, оттенок (0 — тень, 1 — основной, 2 — светлый); порядок — в каком появляются
+const CROWN = [[40, 33, 10, 1], [33, 37, 8, 0], [47, 36, 8, 0], [40, 25, 9, 1], [30, 29, 7.5, 1], [50, 28, 7.5, 1], [35, 20, 6.5, 2], [46, 19, 6.5, 2], [40, 30, 6, 2], [26, 36, 5.5, 0], [54, 35, 5.5, 0]];
+const LEAF = ['#3E6B22', '#4D7C2A', '#5E9234'];
+const COINS = [[33, 28], [46, 26], [40, 37], [30, 38], [50, 38], [39, 19]];
+const lerp = (a, b, k) => a + (b - a) * k;
+const ease = (k) => 1 - (1 - k) ** 2;
+function TreeArt({ p, stage, t = null }) {
+  const g = Math.max(0, Math.min(1, t == null ? TREE_T[stage] : t));
+  if (g < 0.15) return null;
+  const fade = { transition: 'opacity .8s ease' };
+  // росток: стебель 6 → 18, листики растут
+  if (g < 0.35) {
+    const k = (g - 0.15) / 0.2; const h = lerp(6, 18, ease(k)); const l = lerp(0.55, 1, k);
     return (
-      <g>
-        <path d="M40 76 Q39 68 40 60" stroke="#6E9A3C" strokeWidth="2.4" fill="none" strokeLinecap="round" />
-        <path d="M40 63 q-9 -1 -11 -8 q8 0 11 6" fill="#6E9A3C" /><path d="M40 61 q9 -2 10 -9 q-7 1 -10 7" fill="#7CB342" />
+      <g data-tree="sprout" data-t={g.toFixed(2)}>
+        <path d={`M40 76 Q39 ${76 - h / 2} 40 ${76 - h}`} stroke="#6E9A3C" strokeWidth="2.4" fill="none" strokeLinecap="round" />
+        <g transform={`translate(40 ${76 - h + 3}) scale(${l.toFixed(2)})`}>
+          <path d="M0 0 q-9 -1 -11 -8 q8 0 11 6" fill="#6E9A3C" /><path d="M0 -2 q9 -2 10 -9 q-7 1 -10 7" fill="#7CB342" />
+        </g>
       </g>
     );
   }
-  const grown = stage === 'bloom';
-  const top = grown ? 34 : 50; const r = grown ? 17 : 10;
+  // деревце → дерево: k от 0 до 1
+  const k = (g - 0.35) / 0.65; const sc = lerp(0.36, 1, ease(k));
+  const wood = Math.min(1, k * 1.8); // зелёный стебель деревенеет
+  const blobs = Math.min(CROWN.length, 3 + Math.floor(k * (CROWN.length - 2)));
+  const ripe = g >= 1;
+  const bud = ripe ? 1 : Math.max(0, (k - 0.72) / 0.28); // завязи монет
   return (
-    <g>
-      <path d={`M40 76 Q${grown ? 41 : 40} ${(76 + top) / 2} 40 ${top + r * 0.6}`} stroke="#7A5232" strokeWidth={grown ? 5 : 3.2} fill="none" strokeLinecap="round" />
-      {grown && <path d="M40 60 q6 -4 9 -10 M40 64 q-6 -3 -9 -9" stroke="#7A5232" strokeWidth="2.2" fill="none" strokeLinecap="round" />}
-      <circle cx="40" cy={top} r={r} fill="#4D7C2A" />
-      <circle cx={40 - r * 0.62} cy={top + r * 0.35} r={r * 0.55} fill="#5E9234" /><circle cx={40 + r * 0.62} cy={top + r * 0.3} r={r * 0.55} fill="#5E9234" />
-      {grown && [[33, 28], [46, 26], [40, 37], [29, 40], [51, 40], [39, 20]].map(([x, y]) => (
-        <g key={`${x}${y}`}><circle cx={x} cy={y} r="3.6" fill={p.color} stroke={p.heart} strokeWidth=".8" /><text x={x} y={y + 1.6} textAnchor="middle" fontSize="4.5" fontWeight="700" fill={p.heart}>к</text></g>
-      ))}
+    <g data-tree={ripe ? 'ripe' : 'young'} data-t={g.toFixed(2)} data-leaves={blobs}>
+      <g className="gd-tree-grow" style={{ transform: `scale(${sc.toFixed(3)})`, transformOrigin: '40px 76px', transformBox: 'view-box' }}>
+        {/* ствол: корневой наплыв, сам ствол (зелёный поверх коричневого уходит), ветви по очереди */}
+        <path d="M34.5 76 Q38.6 73.4 38.8 66 L41.2 66 Q41.4 73.4 45.5 76 Z" fill="#6B4528" style={{ opacity: wood, ...fade }} />
+        <path d="M40 76 Q41 58 40 38" stroke="#7A5232" strokeWidth="5.2" fill="none" strokeLinecap="round" />
+        <path d="M40 76 Q41 58 40 38" stroke="#6E9A3C" strokeWidth="5.2" fill="none" strokeLinecap="round" style={{ opacity: 1 - wood, ...fade }} />
+        <path d="M40.8 70 Q41.6 58 40.9 44" stroke="#9C7048" strokeWidth="1.1" fill="none" strokeLinecap="round" style={{ opacity: wood * 0.8, ...fade }} />
+        <path d="M40.4 54 Q46 50 50 40" stroke="#7A5232" strokeWidth="2.6" fill="none" strokeLinecap="round" style={{ opacity: k > 0.25 ? 1 : 0, ...fade }} />
+        <path d="M40.2 58 Q34 54 30.5 44" stroke="#7A5232" strokeWidth="2.4" fill="none" strokeLinecap="round" style={{ opacity: k > 0.4 ? 1 : 0, ...fade }} />
+        <path d="M40.2 46 Q37 41 36 34" stroke="#7A5232" strokeWidth="1.8" fill="none" strokeLinecap="round" style={{ opacity: k > 0.55 ? 1 : 0, ...fade }} />
+        {/* крона: тень, листва, блики — пучок за пучком */}
+        {CROWN.map(([x, y, r, c], i) => (
+          <g key={i} style={{ opacity: i < blobs ? 1 : 0, ...fade }}>
+            <circle cx={x} cy={y} r={r} fill={LEAF[c]} />
+            {c > 0 && <ellipse cx={x - r * 0.3} cy={y - r * 0.38} rx={r * 0.42} ry={r * 0.26} fill="#86B653" opacity=".55" />}
+          </g>
+        ))}
+        {/* монеты: бледные завязи наливаются, созревшие — золотые с буквой «к» */}
+        {bud > 0 && COINS.map(([x, y], i) => (ripe
+          ? <g key={i} data-coin="ripe"><circle cx={x} cy={y} r="3.6" fill={p.color} stroke={p.heart} strokeWidth=".8" /><text x={x} y={y + 1.6} textAnchor="middle" fontSize="4.5" fontWeight="700" fill={p.heart}>к</text><circle cx={x - 1.2} cy={y - 1.3} r=".8" fill="#FFF6CF" opacity=".9" /></g>
+          : <circle key={i} data-coin="bud" cx={x} cy={y} r={(1 + bud * 1.9).toFixed(2)} fill="#B9D77A" stroke="#7FA346" strokeWidth=".6" style={fade} />))}
+      </g>
     </g>
   );
 }
@@ -214,14 +250,14 @@ export function SeedPacketArt({ id, title = '', color = '#7A5616' }) {
   );
 }
 // pot={false} — растение прямо в земле грядки, без горшка
-export function PlantArt({ id, stage = 'bloom', title = '', pot = true }) {
+export function PlantArt({ id, stage = 'bloom', title = '', pot = true, t = null }) {
   const p = PLANT_BY_ID[id];
   const tree = id === 'moneytree';
   const stem = { seed: 0, sprout: 16, bud: 32, bloom: 46 }[stage];
   return (
     <svg className="gd-art" viewBox={pot ? '0 0 80 96' : '0 0 80 84'} role="img" aria-label={title || `${p.title}: ${STAGE_LABEL[stage]}`} data-stage={stage}>
       <g className={stage === 'bloom' ? 'gd-sway' : undefined}>
-        {tree ? <TreeArt p={p} stage={stage} /> : <>
+        {tree ? <TreeArt p={p} stage={stage} t={t} /> : <>
           {stem > 0 && <path d={`M40 76 Q38 ${76 - stem / 2} 40 ${76 - stem}`} stroke="#4B692C" strokeWidth="2.4" fill="none" strokeLinecap="round" />}
           {stage !== 'seed' && <><path d={`M40 ${70 - stem / 3} q-10 -2 -12 -9 q8 0 12 7`} fill="#5C7E36" /><path d={`M40 ${72 - stem / 2} q10 -2 12 -9 q-8 0 -12 7`} fill="#5C7E36" /></>}
           {stage === 'bud' && <ellipse cx="40" cy={76 - stem - 3} rx="4.5" ry="6.5" fill={p.color} stroke={p.heart} strokeWidth=".8" />}
@@ -388,7 +424,7 @@ export function GardenView({ learn, update }) {
                 <div className="gd-soil">
                   {(() => { const lk = plantLook(g.at, g.plant); return (
                     <span className="gd-look" data-testid="garden-look" data-k={lk.k} style={{ '--k': lk.k, '--tilt': `${lk.tilt}deg`, '--flip': lk.flip }}>
-                      <PlantArt id={g.plant} stage={st.stage} pot={false} />
+                      <PlantArt id={g.plant} stage={st.stage} pot={false} t={st.p} />
                     </span>
                   ); })()}
                   {rain[g.at] && <span key={rain[g.at]} className="gd-rain" data-testid="garden-rain" aria-hidden="true">{RAIN_DROPS.map((x, k) => <i key={k} style={{ left: `${x}%`, animationDelay: `${k * 70}ms` }} />)}</span>}

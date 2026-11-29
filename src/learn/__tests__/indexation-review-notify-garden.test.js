@@ -152,6 +152,34 @@ describe('сад: дерево стоит прямо, пакетики семя�
   });
 });
 
+describe('сад: денежное дерево растёт плавно (пункт владельца 28.11, п. 15)', () => {
+  it('стебелёк тянется, деревце растёт целиком, листва — пучок за пучком, монеты — завязи, потом золотые', async () => {
+    const { renderToStaticMarkup } = await import('react-dom/server');
+    const React = (await import('react')).default;
+    const { PlantArt } = await import('../../learn-garden.jsx');
+    const art = (t, stage) => renderToStaticMarkup(React.createElement(PlantArt, { id: 'moneytree', stage, t, pot: false }));
+    expect(art(0.1, 'seed')).not.toContain('data-tree');
+    // росток: два разных момента — разная высота стебля
+    const s1 = art(0.18, 'sprout'); const s2 = art(0.32, 'sprout');
+    expect(s1).toContain('data-tree="sprout"'); expect(s1).not.toBe(s2);
+    // деревце: масштаб и число пучков листвы растут вместе с долей роста
+    const scale = (h) => Number(/scale\(([\d.]+)\)/.exec(h)[1]);
+    const leaves = (h) => Number(/data-leaves="(\d+)"/.exec(h)[1]);
+    const ts = [0.4, 0.55, 0.7, 0.85, 0.95];
+    const hs = ts.map((t) => art(t, t >= 0.6 ? 'bud' : 'sprout'));
+    hs.slice(1).forEach((h, i) => { expect(scale(h)).toBeGreaterThan(scale(hs[i])); expect(leaves(h)).toBeGreaterThanOrEqual(leaves(hs[i])); });
+    expect(leaves(hs[4])).toBeGreaterThan(leaves(hs[0]));
+    // монет нет до последней четверти; потом — бледные завязи; созревшее — золотые «к»
+    expect(hs[0]).not.toContain('data-coin');
+    expect(hs[4]).toContain('data-coin="bud"'); expect(hs[4]).not.toContain('data-coin="ripe"');
+    const ripe = art(1, 'bloom');
+    expect(ripe).toContain('data-tree="ripe"');
+    expect((ripe.match(/data-coin="ripe"/g) || []).length).toBe(6);
+    // без доли (гербарий, пакетик) — по стадии: созревшее дерево с монетами
+    expect(renderToStaticMarkup(React.createElement(PlantArt, { id: 'moneytree' }))).toContain('data-coin="ripe"');
+  });
+});
+
 describe('сад: растения не одинаковые (пункт 12 от 06.11)', () => {
   it('рост 0,84–1,16, наклон до 5°, сторона — от момента посадки; у соседних — разные', async () => {
     const { plantLook } = await import('../garden.js');

@@ -7,7 +7,7 @@ import React, { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Mascot, OutfitContext, mascotHeight } from './mascot.jsx';
 
 // базовое — хуки, стили, гильош и розетка — в ds-art-core.jsx: его берёт приветствие, не загружая остальное
-import { useMedia, useReducedMotion, WIDE_QUERY, useWide, ART_CSS, ArtStyle, Guilloche, Rosette } from './ds-art-core.jsx';
+import { useMedia, useReducedMotion, WIDE_QUERY, useWide, ART_CSS, COIN_CSS, ArtStyle, Guilloche, Rosette } from './ds-art-core.jsx';
 export { useMedia, useReducedMotion, WIDE_QUERY, useWide, ART_CSS, ArtStyle, Guilloche, Rosette };
 
 /* Оттиск печати: двойной круг, надпись по кругу, в середине — значок или короткий текст.
@@ -281,6 +281,44 @@ const B = {
       ))}
     </>
   ),
+  /* ларёк (юнит «Своё дело»): велоремонт Тимура — будка с полосатым навесом, вывеска с ключом и шестерёнкой, окно-прилавок
+     с кассой и монетами, у будки — велосипед на подножке, слева — доска с ценами починки */
+  kiosk: (h) => (
+    <>
+      <path d="M8,82 L112,82 L109,78 L11,78 Z" fill={h.alive ? h.wash : 'none'} stroke="currentColor" strokeWidth=".9" />
+      <rect x="30" y="40" width="50" height="38" fill={h.body} stroke="currentColor" strokeWidth="1.1" />
+      <path d="M27,40 L83,40 L79,33 L31,33 Z" fill={h.alive ? h.wash : h.hatch} stroke="currentColor" strokeWidth="1" />
+      <g data-part="sign">
+        <rect x="37" y="19" width="36" height="12" rx="1.5" fill={h.alive ? h.wash : 'none'} stroke="currentColor" strokeWidth=".9" />
+        <line x1="42" y1="31" x2="42" y2="33" stroke="currentColor" strokeWidth=".8" /><line x1="68" y1="31" x2="68" y2="33" stroke="currentColor" strokeWidth=".8" />
+        <path d="M43.5,28.4 L50.6,21.8 M49.2,20.6 A2.4,2.4 0 1 0 51.8,23.2" fill="none" stroke="currentColor" strokeWidth="1.1" strokeLinecap="round" />
+        <circle cx="62" cy="25" r="3.3" fill={h.alive ? h.gold : 'none'} stroke="currentColor" strokeWidth=".8" />
+        <circle cx="62" cy="25" r="1.1" fill="currentColor" />
+        {[0, 60, 120, 180, 240, 300].map((a) => <line key={a} x1={62 + 3.3 * Math.cos((a * Math.PI) / 180)} y1={25 + 3.3 * Math.sin((a * Math.PI) / 180)} x2={62 + 4.6 * Math.cos((a * Math.PI) / 180)} y2={25 + 4.6 * Math.sin((a * Math.PI) / 180)} stroke="currentColor" strokeWidth="1.1" />)}
+        <line x1="73" y1="21" x2="73" y2="13" stroke="currentColor" strokeWidth=".8" />
+        <path d="M73,13 L80,15 L73,17 Z" fill={h.alive ? h.flag : 'none'} stroke="currentColor" strokeWidth=".6" />
+      </g>
+      <path d="M26,40 L84,40 L86.5,47 L23.5,47 Z" fill={h.alive ? h.accent : 'none'} stroke="currentColor" strokeWidth=".9" />
+      {[0, 1, 2, 3, 4, 5, 6].map((k) => <path key={k} d={`M${23.5 + k * 9},47 L${26 + k * 8.3},40 L${30.2 + k * 8.3},40 L${28 + k * 9},47 Z`} fill={h.alive ? h.gold : h.hatch} stroke="none" opacity={k % 2 ? 0 : 1} />)}
+      {[0, 1, 2, 3, 4, 5, 6].map((k) => <path key={k} d={`M${23.5 + k * 9},47 q4.5,4 9,0`} fill={h.alive ? (k % 2 ? h.gold : h.accent) : 'none'} stroke="currentColor" strokeWidth=".7" />)}
+      <rect x="36" y="52" width="38" height="13" fill={h.hatch} stroke="currentColor" strokeWidth=".8" />
+      <rect x="33" y="65" width="44" height="3" fill={h.alive ? h.wash : 'none'} stroke="currentColor" strokeWidth=".8" />
+      <rect x="39" y="60" width="9" height="5" fill={h.alive ? h.wash : 'none'} stroke="currentColor" strokeWidth=".6" />
+      <circle cx="53" cy="63.6" r="1.4" fill={h.alive ? h.gold : 'none'} stroke="currentColor" strokeWidth=".5" /><circle cx="56.4" cy="63.8" r="1.3" fill={h.alive ? h.gold : 'none'} stroke="currentColor" strokeWidth=".5" />
+      <path d="M62,64.6 L70,59.4 M69.2,58 A1.6,1.6 0 1 0 71,60.2" fill="none" stroke="currentColor" strokeWidth=".8" strokeLinecap="round" />
+      <g data-part="bike">
+        {[91, 107].map((x) => <g key={x}><circle cx={x} cy="74.5" r="6.8" fill="none" stroke="currentColor" strokeWidth="1" /><circle cx={x} cy="74.5" r="1" fill="currentColor" />
+          <path d={`M${x - 6.8},74.5 L${x + 6.8},74.5 M${x},67.7 L${x},81.3`} stroke="currentColor" strokeWidth=".35" opacity=".6" /></g>)}
+        <path d="M91,74.5 L97.5,66 L104.5,66 L107,74.5 M97.5,66 L99,74.5 L91,74.5 M99,74.5 L104.5,66" fill="none" stroke={h.alive ? h.accent : 'currentColor'} strokeWidth="1.2" strokeLinejoin="round" />
+        <path d="M96.5,63.6 L99,63.6 M97.5,66 L97.6,63.6 M104.5,66 L103.4,61.6 L106.4,61" fill="none" stroke="currentColor" strokeWidth="1" strokeLinecap="round" />
+      </g>
+      <g data-part="board">
+        <path d="M11,82 L15,59 M25,82 L21,59" stroke="currentColor" strokeWidth=".8" />
+        <rect x="12" y="58" width="12" height="15" fill={h.alive ? h.wash : 'none'} stroke="currentColor" strokeWidth=".8" />
+        <path d="M14,62 L22,62 M14,65.5 L22,65.5 M14,69 L20,69" stroke="currentColor" strokeWidth=".5" />
+      </g>
+    </>
+  ),
   store: (h) => (
     <>
       <rect x="18" y="30" width="84" height="52" fill={h.body} stroke="currentColor" strokeWidth="1.1" />
@@ -548,7 +586,15 @@ export function Chest({ size = 64, open = false, spent = false, label = 'Сун�
   );
 }
 
-// монеты в конце урока — вместо конфетти; при «уменьшить движение» их нет
+/* монеты в конце урока — вместо конфетти; при «уменьшить движение» их нет.
+   Слой монет — прямо в <body>, а не внутри экрана, который их запустил (пункт владельца 28.11, п. 6: в пыльной витрине
+   дождь начинался в нижней плашке и, обрываясь, начинался заново на весь экран — плашка «Блестит!» въезжала с transform,
+   и position: fixed считался от неё, а не от окна). Экран закрылся или «Дальше» — монеты не исчезают разом, а гаснут
+   за 0,45 с. Правила — свой <style> в <head> (COIN_CSS): ART_CSS уходит вместе с экраном. */
+const coinStyle = () => {
+  if (typeof document === 'undefined' || document.getElementById('ds-coins-css')) return;
+  const st = document.createElement('style'); st.id = 'ds-coins-css'; st.textContent = COIN_CSS; document.head.appendChild(st);
+};
 export function CoinShower({ n = 26, seed = 1 }) {
   const reduced = useReducedMotion();
   const [bits] = useState(() => {
@@ -559,8 +605,23 @@ export function CoinShower({ n = 26, seed = 1 }) {
       t: `${(1.5 + rnd() * 1.2).toFixed(2)}s`, d: `${(rnd() * 0.5).toFixed(2)}s`,
     }));
   });
-  if (reduced) return null;
-  return <div className="ds-coins" aria-hidden="true" data-testid="coins">{bits.map((b, i) => <i key={i} style={{ left: b.left, '--dx': b.dx, '--spin': b.spin, '--t': b.t, '--d': b.d }} />)}</div>;
+  useEffect(() => {
+    if (reduced || typeof document === 'undefined' || !document.body) return undefined;
+    coinStyle();
+    const box = document.createElement('div');
+    box.className = 'ds-coins'; box.setAttribute('aria-hidden', 'true'); box.setAttribute('data-testid', 'coins');
+    bits.forEach((b) => {
+      const i = document.createElement('i');
+      i.style.left = b.left; i.style.setProperty('--dx', b.dx); i.style.setProperty('--spin', b.spin); i.style.setProperty('--t', b.t); i.style.setProperty('--d', b.d);
+      box.appendChild(i);
+    });
+    document.body.appendChild(box);
+    return () => {
+      box.removeAttribute('data-testid'); box.classList.add('ds-coins-out');
+      setTimeout(() => box.remove(), 500);
+    };
+  }, [reduced, bits]);
+  return null;
 }
 
 // счёт с прокруткой до value; при «уменьшить движение» — сразу итог

@@ -37,7 +37,8 @@ import { StreakFlame } from './learn-flame.jsx';
 import { saveResume, dropResume } from './learn/resume.js';
 import { Mascot } from './mascot.jsx';
 import { markTerms, termTitle, termText, termFormula, isWorldTerm } from './learn/terms.js';
-import { PLAY_CSS, CurveEx, PriceEx, PointEx, TilesEx, TimerBar, GameRound, WalletRound, WordDeck, Calculator as CalcPad } from './learn-play.jsx';
+import { PLAY_CSS, CurveEx, PriceEx, PointEx, TilesEx, TimerBar, GameRound, WalletRound, WordDeck } from './learn-play.jsx';
+import { CalcPad } from './calc-pad.jsx';
 import { DataView, PICK_HINT } from './learn-data.jsx';
 import { itemText } from './learn/data.js';
 import { Feed, FEED_CSS } from './learn-feed.jsx';
@@ -47,6 +48,7 @@ import { callbackFor } from './learn/callbacks.js';
 import { symbolsOf } from './textbook/symbols.js';
 import { inCrowns, sceneInCrowns } from './learn/money.js';
 import { ReportFlag, REPORT_CSS, exerciseContext, flatText } from './learn-report.jsx';
+import { loadAccount } from './account.jsx';
 import { DsRoot, Button, IconButton, Card, Heading, AnswerBar, Sheet } from './ds.jsx';
 import { ArtStyle, Guilloche, Rosette, ProgressChart, InflaMeter, CoinShower, CountUp, useReducedMotion, useMedia } from './ds-art.jsx';
 import { placeOf, unitColor, DIAMOND_COLOR, dsThemeId } from './ds-tokens.js';
@@ -60,6 +62,13 @@ import { raceOffer } from './learn/friends.js';
 import { plural } from './lib/plural.js';
 import { Zoomable } from './zoom-view.jsx';
 import { CSS, GuestSave, nextLevelText, bareTitle } from './learn.jsx';
+// «Спросить Инфлю» (src/learn-ask.jsx) — отдельным файлом: грузится на первом «Спросить»
+const AskPanel = React.lazy(() => import('./learn-ask.jsx'));
+/* подключён ли помощник (GET /api/ask → on): один запрос на запуск приложения. Не подключён, сбой, нет сети — кнопки
+   «Спросить» нет вовсе: не показываем то, что не работает */
+let askOnP = null;
+const askOn = () => (askOnP || (askOnP = fetch('/api/ask', { credentials: 'same-origin' })
+  .then((r) => (r.ok ? r.json() : {})).then((d) => !!d && d.on === true).catch(() => false)));
 
 // ответы для e2e-тестов: только если тест сам включил флаг
 const testAnswer = (inst) => {
@@ -677,9 +686,17 @@ const RACE_OFFER_KEY = 'ems-race-offer';
    после первого ответа — с подтверждением; урок сохраняется и продолжается с того же места
    в течение суток (resume). */
 // урок собирается под ученика: уровень сложности, ошибки, подсказки и слабые темы (src/learn/program.js)
+/* ПРИМЕРКА ТЕМЫ (пункт владельца 28.11, п. 11: «примерка темы урока выглядит ужасно и применяет не настоящую тему»):
+   «Примерить» в лавке открывает настоящий урок в выбранной теме — тот же экран, те же кнопки, звуки и отклик на ответ, —
+   из четырёх заданий разного вида: выбор ответа, расчёт с цифровой клавиатурой, точка на графике и сортировка. Раньше
+   примерка была отдельным макетом с одним вопросом и показывала тему не так, как урок. Примерка ничего не записывает:
+   ни прогресса, ни ошибок, ни монет (src/learn.jsx отдаёт ей пустой update), а в конце — короткий итог без наград. */
+export const TRY_IDS = ['sc-e1-best', 'sc-e1-uni', 'lm-e2-point', 'sc-e1-sort'];
 function newPlan(run, learn) {
   // только в тестах (window.__INFLATIA_TEST__, событие inflatia:test-run в src/learn.jsx): урок из названных заданий
   if (run.only && typeof window !== 'undefined' && window.__INFLATIA_TEST__) return { items: run.only.filter((id) => EXERCISES[id]).map((id) => instantiate(EXERCISES[id], Math.random)), cards: {} };
+  // примерка темы из лавки: короткий настоящий урок из заданий разного вида (TRY_IDS)
+  if (run.mode === 'try') return { items: TRY_IDS.filter((id) => EXERCISES[id]).map((id) => instantiate(EXERCISES[id], Math.random)), cards: {} };
   // урок уже пройден — расчёты в нём с новыми числами
   if (run.mode === 'lesson') { const p = buildLesson(run.lessonId, Math.random, { ...lessonOpts(learn), diamond: !!run.diamond, replay: !!((learn.lessons || {})[run.lessonId] || {}).runs }); return { items: p.items, cards: p.cards, seconds: p.seconds, diamond: !!run.diamond }; }
   // проверка юнита или тест уровня (levelId): сдан — юнит или все юниты уровня сданы
@@ -689,7 +706,7 @@ function newPlan(run, learn) {
   if (run.mode === 'level') { const p = buildLevelReview(run.levelId, learn); return { items: p.items, cards: {}, seconds: p.seconds }; }
   // «Работа над ошибками» юнита — его нерешённые ошибки (src/learn/course.js, buildFix)
   if (run.mode === 'fix') return { items: buildFix(learn, run.unitId).items, cards: {} };
-  return { items: buildPractice(practiceIds(learn), Math.random, { weak: weakLessons(learn).map((w) => w.id) }).items, cards: {} };
+  return { items: buildPractice(practiceIds(learn), Math.random, { weak: weakLessons(learn).map((w) => w.id), seen: learn.seen || {} }).items, cards: {} };
 }
 function Runner({ run, learn, update, onClose, onOpenBook, hidden, guest = false, backRef = { current: null } }) {
   const rs = run.resume || null;
@@ -807,6 +824,29 @@ function Runner({ run, learn, update, onClose, onOpenBook, hidden, guest = false
   const total = plan.items.length;
   const cur = queue[pos];
   const orig = cur ? (cur.orig || cur.uid) : null;
+  /* «Спросить Инфлю» (src/learn-ask.jsx; пункт владельца 29.11): в уроке, практике и работе над ошибками — не в проверке,
+     тесте уровня, большом повторении и вступительном тесте; не в мини-играх и «Как бы вы поступили?». Вопрос до ответа —
+     как подсказка (acc.hinted): задание засчитается «с подсказкой» и вернётся в повторение; после ответа — без штрафа */
+  const [ask, setAsk] = useState(false);
+  const [askOk, setAskOk] = useState(false);
+  useEffect(() => {
+    // только с аккаунтом: вошли одним ключом сайта — сервер всё равно не ответит (401)
+    if (guest || !loadAccount()) return undefined;
+    let live = true;
+    askOn().then((v) => { if (live) setAskOk(v); });
+    return () => { live = false; };
+  }, [guest]);
+  const askable = askOk && !guest && ['lesson', 'practice', 'fix'].includes(run.mode) && !!cur && !GAME_KINDS.includes(cur.kind) && cur.kind !== 'open';
+  useEffect(() => { setAsk(false); }, [cur && cur.uid]);
+  const asked = (m) => { if (m === 'before' && orig) acc.current.hinted[orig] = true; };
+  const inflaRef = useRef(null);
+  // ни разу не спрашивали — Инфля один раз «зовёт» кольцом в начале урока (ems-ask-seen)
+  const [askSeen, setAskSeen] = useState(() => { try { return !!localStorage.getItem('ems-ask-seen'); } catch { return true; } });
+  const openAsk = () => {
+    Audio.play('tick'); setAsk(true);
+    if (!askSeen) { setAskSeen(true); try { localStorage.setItem('ems-ask-seen', String(Date.now())); } catch { /* приватный режим */ } }
+  };
+  // после ошибки Инфля в шапке дважды «зовёт» кольцом: её можно спросить, почему так
   // вступительный тест — в цвете юнита, который сейчас проверяется; алмазный уровень — в своём
   const color = diamond ? DIAMOND_COLOR : unitColor(lesson ? lesson.unitId : run.unitId || (cur && cur.placeUnit) || 'scarcity');
 
@@ -897,6 +937,13 @@ function Runner({ run, learn, update, onClose, onOpenBook, hidden, guest = false
   };
   const finish = () => {
     const a = acc.current;
+    if (run.mode === 'try') {
+      const firstOk = Object.values(a.first).filter(Boolean).length;
+      Audio.play('register'); vibrate([20, 30, 20]);
+      setResult({ tryOn: true, xp: 0, accuracy: total ? (firstOk / total) * 100 : 0, mistakes: total - firstOk, firstOk });
+      setStage('done');
+      return;
+    }
     // подсказка ничем не наказывается: верно с первой попытки — полный опыт
     const firstOk = Object.values(a.first).filter(Boolean).length;
     const mistakes = Object.values(a.first).filter((x) => !x).length;
@@ -1034,17 +1081,17 @@ function Runner({ run, learn, update, onClose, onOpenBook, hidden, guest = false
   useEffect(() => { if (stage === 'work' && !cur && !result) finish(); // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stage, cur, result]);
   // до первого ответа выход ничего не стоит и не спрашивает
-  const exit = () => { if (stage === 'done' || !started) { quitMark(); onClose(); } else setAsking(true); };
+  const exit = () => { if (stage === 'done' || !started || run.mode === 'try') { quitMark(); onClose(); } else setAsking(true); };
   /* урок — запись истории (src/lib/route.js): «Назад» браузера — как крестик: посреди урока спрашивает «Выйти из урока?»
      (урок остаётся открытым, поэтому false — запись возвращается в историю), на итогах — закрывает. Саму запись держит
      вкладка (src/learn.jsx): она ставит её в тот же миг, когда закрывается карточка урока, — файл урока ещё грузится */
-  backRef.current = () => { if (stage === 'done' || !started) { quitMark(); onClose(); return undefined; } setAsking(true); return false; };
+  backRef.current = () => { if (stage === 'done' || !started || run.mode === 'try') { quitMark(); onClose(); return undefined; } setAsking(true); return false; };
   useEffect(() => () => { backRef.current = null; }, [backRef]);
   // термины условия — с подсказками; варианты ответа не размечаем: нажатие по ним — это выбор
   const marked = useMemo(() => (cur ? { ...cur, prompt: markTerms(cur.prompt) } : null), [cur]);
   respRef.current = resp;
   const inst = marked ? { ...marked, _sel: sel, _setSel: setSel, _resp: respRef, _calc: calcOpen, _setCalc: setCalcOpen, _best: (learn.best || {})[marked.id] || 0 } : null;
-  const title = run.mode === 'lesson' ? `${diamond ? 'Алмазный уровень: ' : ''}${lesson.title}` : run.mode === 'level' ? `Большое повторение: ${LEVEL_BY_ID[run.levelId].title.toLowerCase()} уровень` : run.mode === 'check' ? (run.levelId ? `Тест уровня «${LEVEL_BY_ID[run.levelId].title}»` : 'Проверка юнита') : run.mode === 'placement' ? 'Вступительный тест' : run.mode === 'fix' ? 'Работа над ошибками' : 'Практика';
+  const title = run.mode === 'lesson' ? `${diamond ? 'Алмазный уровень: ' : ''}${lesson.title}` : run.mode === 'level' ? `Большое повторение: ${LEVEL_BY_ID[run.levelId].title.toLowerCase()} уровень` : run.mode === 'check' ? (run.levelId ? `Тест уровня «${LEVEL_BY_ID[run.levelId].title}»` : 'Проверка юнита') : run.mode === 'placement' ? 'Вступительный тест' : run.mode === 'fix' ? 'Работа над ошибками' : run.mode === 'try' ? `Примерка темы «${skin ? skin.title : ''}»` : 'Практика';
 
   const kindName = cur ? KIND_LABEL[cur.kind] : '';
   // плашка ответа в нижней панели — одна на все виды уроков: её видно без прокрутки
@@ -1097,9 +1144,22 @@ function Runner({ run, learn, update, onClose, onOpenBook, hidden, guest = false
     </AnswerBar>
   ) : null;
   const unitId = lesson ? lesson.unitId : run.unitId;
+  // задание для помощника: что видит ученик, верный ответ, разбор и (после ответа) его ответ — api/_lib/ask-prompt.js
+  const askContext = (it) => {
+    if (!it) return {};
+    const answered = !!fb && !fb.empty; const r = respRef.current;
+    const picked = it.options && r != null ? it.options.find((o) => o.key === r) : null;
+    return {
+      kind: KIND_LABEL[it.kind] || it.kind, unit: unitId ? placeOf(unitId).place : '', lesson: lesson ? lesson.title : title,
+      prompt: flatText(it.prompt), options: (it.options || []).map((o) => flatText(o.text)).filter(Boolean),
+      correct: answerText(it), explain: flatText(it.explain),
+      answer: !answered ? '' : picked ? flatText(picked.text) : r == null ? '' : typeof r === 'object' ? JSON.stringify(r).slice(0, 300) : String(r),
+      ok: answered ? !!fb.ok : null,
+    };
+  };
 
   return (
-    <DsRoot theme={skin ? skinTheme(skin) : dsThemeId()} accent={color} className={skin ? 'ln-overlay sk-on' : 'ln-overlay'} data-testid="lesson" data-mode={run.mode} data-diamond={diamond ? 'true' : undefined} role="dialog" aria-label={title}
+    <DsRoot theme={skin ? skinTheme(skin) : dsThemeId()} accent={color} className={`ln-overlay${skin ? ' sk-on' : ''}${ask && askable ? ' asking' : ''}`} data-testid="lesson" data-mode={run.mode} data-diamond={diamond ? 'true' : undefined} role="dialog" aria-label={title}
       data-peek={peek && prevShot && stage !== 'done' ? 'true' : undefined} data-skin={skin ? skin.key : undefined} style={{ ...(skin ? skinVars(skin) : null), display: hidden ? 'none' : undefined }}>
       <ArtStyle /><style>{CSS + PLAY_CSS + FEED_CSS + REPORT_CSS + MODEL_CSS + DOMINO_CSS + (sketch ? SKETCH_CSS : '') + (skin ? SKIN_CSS : '')}</style>
       {skin && <LessonSkin id={skin.id} />}
@@ -1112,7 +1172,14 @@ function Runner({ run, learn, update, onClose, onOpenBook, hidden, guest = false
           onForward={peek && prevShot && stage !== 'done' ? () => { Audio.play('paper'); setPeek(false); } : null} />
         {/* Инфля надувается с каждым верным ответом подряд и мягко сдувается после ошибки */}
         <StreakFlame n={run3} plus={!(run.mode === 'lesson' && replay && !diamond)} />
-        <InflaMeter streak={run3} mood={fb && !fb.empty ? (fb.ok ? 'joy' : 'cheer') : 'hello'} size={34} />
+        {/* «Спросить Инфлю» — касанием самой Инфли (пункт владельца 29.11: «не надо отдельную кнопку — там уже есть Инфля»);
+            пока разговор открыт, она в нём, а в шапке её нет */}
+        {askable ? (
+          <button type="button" ref={inflaRef} className={`ln-infla-ask${ask ? ' gone' : ''}${(fb && !fb.empty && !fb.ok) || !askSeen ? ' nudge' : ''}`} data-testid="ask-open"
+            data-mode={fb && !fb.empty ? 'after' : 'before'} aria-label="Спросить Инфлю" aria-haspopup="dialog" aria-expanded={ask} onClick={openAsk}>
+            <InflaMeter streak={run3} mood={fb && !fb.empty ? (fb.ok ? 'joy' : 'cheer') : 'hello'} size={34} />
+          </button>
+        ) : <InflaMeter streak={run3} mood={fb && !fb.empty ? (fb.ok ? 'joy' : 'cheer') : 'hello'} size={34} />}
         {/* музыка прямо в уроке (пункт владельца 16.11: «в уроке нигде нет переключения музыки»): тот же проигрыватель */}
         <AudioControls wave learn icon={Music} label="Музыка" testid="lesson-music" className="ln-music" />
       </div>
@@ -1265,6 +1332,8 @@ function Runner({ run, learn, update, onClose, onOpenBook, hidden, guest = false
               {inst.retry && <span className="ds-badge ln-retry-badge" data-testid="retry-badge">повтор ошибки</span>}
               {inst.hard && <span className="ds-badge" data-testid="ex-hard">{inst.hard >= 3 ? 'олимпиада' : 'семинар'}</span>}
               {inst.weak && <span className="ds-badge">слабая тема</span>}
+              {/* добранное до пяти карточек — не ошибка: так и подписано (жалоба mwydp2wf) */}
+              {inst.pad && <span className="ds-badge" data-testid="ex-pad-badge">похожее задание</span>}
               {inst.placeUnit && <span className="ds-badge">{placeOf(inst.placeUnit).place}</span>}
               <span style={{ flex: 1 }} />
               <ReportFlag context={() => exerciseContext(inst, { lesson, resp: respRef.current, correct: answerText(inst), mode: run.mode })} />
@@ -1286,6 +1355,11 @@ function Runner({ run, learn, update, onClose, onOpenBook, hidden, guest = false
               </div>
             )}
           </div>
+          {ask && askable && (
+            <React.Suspense fallback={null}>
+              <AskPanel context={askContext(inst)} mode={fb && !fb.empty ? 'after' : 'before'} threadKey={inst.uid} onAsked={asked} onClose={() => setAsk(false)} origin={inflaRef} />
+            </React.Suspense>
+          )}
         </>
       )}
 
@@ -1351,7 +1425,23 @@ function Runner({ run, learn, update, onClose, onOpenBook, hidden, guest = false
         </div>
       )}
 
-      {stage === 'done' && result && (
+      {stage === 'done' && result && result.tryOn && (
+        <div className="ln-body"><div className="ln-inner" data-testid="try-result">
+          <Card style={{ padding: 0, overflow: 'hidden', textAlign: 'center', position: 'relative' }}>
+            <Guilloche height={22} />
+            <div style={{ padding: '14px 16px 18px' }}>
+              <div className="ds-eyebrow">Примерка · ничего не покупает и не засчитывается</div>
+              <div style={{ display: 'flex', justifyContent: 'center', margin: '8px 0 4px' }}>
+                <Rosette size={120} opacity={0.5}><Mascot mood="party" size={64} /></Rosette>
+              </div>
+              <h2 className="ds-h1" data-testid="try-title">Так выглядит урок в теме «{skin ? skin.title : ''}»</h2>
+              <p className="ds-sub" style={{ margin: '6px 0 14px' }}>Верно с первого раза: {result.firstOk} из {total}. В уроках с этой темой — тот же фон, кнопки и отклик на ответ.</p>
+              <Button wide onClick={() => { Audio.play('paper'); onClose(); }} data-testid="try-close">Вернуться в лавку</Button>
+            </div>
+          </Card>
+        </div></div>
+      )}
+      {stage === 'done' && result && !result.tryOn && (
         <div className="ln-body"><div className="ln-inner" data-testid="lesson-result">
           {(run.mode !== 'check' || result.pass) && coinsLive && <CoinShower seed={result.xp + 1} />}
           {/* итоги — как сертификат: гильош по краям, розетка-печать с Инфлей */}

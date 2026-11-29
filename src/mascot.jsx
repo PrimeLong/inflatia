@@ -109,7 +109,20 @@ const MAYOR_LINKS = [0, 0.09, 0.18, 0.27, 0.36, 0.445, 0.555, 0.64, 0.73, 0.82, 
 });
 const OUTFIT = {
   cap: <g><path d="M13 13 Q32 -6 51 13 Q32 9 13 13 Z" fill="#3E6FA8" stroke={INK} strokeWidth="1.1" /><path d="M42 11.6 Q55 10 60 14.6 Q51 15.6 42 14 Z" fill="#2E568A" stroke={INK} strokeWidth="1" /><circle cx="32" cy="2.6" r="1.6" fill="#2E568A" stroke={INK} strokeWidth=".8" /></g>,
-  beret: <g><ellipse cx="29" cy="5.5" rx="18" ry="6.4" fill="#A0372A" stroke={INK} strokeWidth="1.1" transform="rotate(-8 29 5.5)" /><path d="M29 -0.8 l1 -3" stroke={INK} strokeWidth="1.4" strokeLinecap="round" /></g>,
+  /* берет гравёра (пункт владельца 28.11, п. 2: «выглядит слишком просто»): мягкий берет с напуском влево, обод по голове
+     со строчкой, складки от хвостика, блик сверху и тень под напуском; за обод заткнут штихель — резец гравёра */
+  beret: <g stroke={INK} strokeLinejoin="round" strokeLinecap="round">
+    <path d="M15 11 C4 10.5 3.5 2.5 12 -1.5 C20 -5.5 38 -6.5 47 -2.5 C54 .5 54.5 7 49.5 10.6 Q32 4 15 11 Z" fill="#A0372A" strokeWidth="1.1" />
+    <path d="M15 11 C7.4 10.8 5.2 6 8.6 2.6 C9.6 6.4 12.4 8.5 17.4 9.3 Z" fill="#7A2A20" stroke="none" />
+    <path d="M13.6 -.4 C21.6 -4.2 35.6 -4.8 43.6 -2" fill="none" stroke="#D06A55" strokeWidth="1.5" />
+    <path d="M29 -3 Q22 0 15.6 2.8 M31.6 -3 Q38.4 -.4 45 2.4 M30.2 -2.6 Q29.4 1.6 27.6 5.2" fill="none" stroke="#7A2A20" strokeWidth=".75" />
+    <path d="M14.4 13.4 Q32 6.4 49.6 13.4 L49.9 10.6 Q32 3.8 14.1 10.6 Z" fill="#7A2A20" strokeWidth="1" />
+    <path d="M16.4 11.9 Q32 5.6 47.6 11.9" fill="none" stroke="#E9B9A8" strokeWidth=".6" strokeDasharray="1.2 1.4" />
+    <path d="M30 -4.8 Q30.6 -7.6 32.6 -8.4" fill="none" strokeWidth="2.6" /><path d="M30 -4.8 Q30.6 -7.6 32.6 -8.4" fill="none" stroke="#A0372A" strokeWidth="1.2" />
+    <path d="M44.2 8 L52 .2" strokeWidth="2" /><path d="M44.2 8 L52 .2" stroke="#C9CDD2" strokeWidth="1" /><path d="M51 1.2 L52.4 -.2" stroke="#F4F6F8" strokeWidth=".8" />
+    <ellipse cx="42.8" cy="9.6" rx="2.6" ry="1.8" transform="rotate(-45 42.8 9.6)" fill="#B9874E" strokeWidth=".8" />
+    {spark(52.6, -.8, 1.2, 2)}
+  </g>,
   bowler: <g><path d="M18 9.5 Q18 -8 32 -8 Q46 -8 46 9.5 Z" fill="#3A3530" stroke={INK} strokeWidth="1.1" /><ellipse cx="32" cy="9.5" rx="20" ry="3.4" fill="#2A2622" stroke={INK} strokeWidth="1" /><path d="M18.6 5.6 Q32 8 45.4 5.6" fill="none" stroke="#86461F" strokeWidth="1.8" /></g>,
   tophat: <g><rect x="21" y="-11" width="22" height="19" rx="1.5" fill="#22201E" stroke={INK} strokeWidth="1.1" /><rect x="21" y="3" width="22" height="3.4" fill="#A0372A" /><ellipse cx="32" cy="8" rx="19" ry="3.2" fill="#22201E" stroke={INK} strokeWidth="1" /></g>,
   glasses: <g fill="none" stroke={INK} strokeWidth="1.5"><circle cx="24.5" cy="23" r="5.6" fill="#DDEBF7" fillOpacity=".35" /><circle cx="39.5" cy="23" r="5.6" fill="#DDEBF7" fillOpacity=".35" /><path d="M30.1 22.4 Q32 21 33.9 22.4 M18.9 22 L12.5 20.5 M45.1 22 L51.5 20.5" /></g>,

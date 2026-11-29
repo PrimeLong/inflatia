@@ -80,7 +80,6 @@ const CSS = `
   .dg-coins i { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-style: normal; color: #7A5408; background: radial-gradient(circle at 35% 30%, #FFF0B8, #D9A93A); box-shadow: inset 0 0 0 2px #B98A1E; }
   @keyframes dg-pop { from { transform: scale(.4); opacity: 0 } }
   .dg-acts { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 16px; }
-  .dg .ds-coins { position: fixed; }
   @media (prefers-reduced-motion: reduce) { .dg, .dg-res, .dg-enough, .dg-coins, .dg-shine { animation: none; } .dg-shine { display: none; } .dg-dust { transition: none; } }
 `;
 

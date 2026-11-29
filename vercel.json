@@ -1,6 +1,11 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "buildCommand": "node scripts/fetch-portraits.mjs --soft && npm run build",
+  "functions": {
+    "api/ask.js": {
+      "maxDuration": 60
+    }
+  },
   "rewrites": [
     {
       "source": "/(book|league|shop|profile|world|news|research)",

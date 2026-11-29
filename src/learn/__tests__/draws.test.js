@@ -38,7 +38,8 @@ describe('«Нарисуй сам»: содержание', () => {
       'draw-revenue': [[[10, 800], [20, 1200]], [[30, 1200], [40, 800]]], 'draw-tax': [[[20, 40], [80, 10]], [[20, 10], [100, 30]]],
       'draw-money': [[[10, 5.5], [20, 3.7]]], 'draw-inflation': [[[1, 108], [5, 147]], [[1, 110], [5, 161]]], 'draw-budget': [[[0, 120], [60, 0]]],
       'draw-product': [[[2, 20], [6, 108]]], 'draw-costs': [[[2, 8], [5, 35]]], 'draw-moncomp': [[[16, 90], [26, 60]], [[10, 78], [20, 18]]], 'draw-household': [[[0, 1000], [10, 1000]]],
-      'draw-prices': [[[0, 0], [5, 6000]], [[0, 1500], [10, 10500]]] };
+      'draw-prices': [[[0, 0], [5, 6000]], [[0, 1500], [10, 10500]]],
+      'draw-business': [[[0, 0], [50, 3000]], [[0, 1200], [80, 2800]]] };
     DRAWS.forEach((d) => {
       const lines = d.tasks.filter((t) => t.do === 'line');
       lines.forEach((t, k) => { const [a, b] = pairs[d.id][k]; expect(checkTask(d, t, { a: { x: a[0], y: a[1] }, b: { x: b[0], y: b[1] } }).ok, `${d.id} ${t.el}`).toBe(true); });

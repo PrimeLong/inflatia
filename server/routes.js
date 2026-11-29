@@ -2,6 +2,7 @@
    docs/api.md. Обработчики — те же файлы api/*.js, что работали функциями Vercel: (req, res) → res.status().json().
    Методы проверяет сам обработчик (405 с тем же текстом, что и раньше), поэтому маршрут принимает любой метод. */
 import account from '../api/account.js';
+import ask from '../api/ask.js';
 import daily from '../api/daily.js';
 import events from '../api/events.js';
 import health from '../api/health.js';
@@ -13,6 +14,7 @@ import solo from '../api/solo.js';
 
 export const API_ROUTES = [
   { path: '/api/account', handler: account, methods: ['POST'] },
+  { path: '/api/ask', handler: ask, methods: ['GET', 'POST'] },
   { path: '/api/daily', handler: daily, methods: ['GET', 'POST'] },
   { path: '/api/events', handler: events, methods: ['POST'] },
   { path: '/api/health', handler: health, methods: ['GET'] },

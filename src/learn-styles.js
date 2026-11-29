@@ -71,6 +71,11 @@ export const TEXTBOOK_CSS = `
   .tb-table th, .tb-table td { border: 1px solid var(--c-border); padding: 6px 10px; text-align: left; vertical-align: top; }
   .tb-table th { color: var(--c-gold-soft); font-weight: 600; background: var(--c-panel-alt); }
   .tb-box { border: 1px solid var(--c-border); border-left-width: 3px; padding: 12px 14px 4px; margin: 16px 0; background: var(--c-panel-alt); }
+  /* флажок «Сообщить об ошибке» в рамке задачи и «Вспомните»: кружок подсветки 44 px с отрицательным полем вылезал за
+     рамку и закрывал обводку (жалоба mwx67nzj, costs-r-types) — внутри рамки он не выходит за край, а при наведении
+     меняется только цвет */
+  .tb-box .ln-flag, .tb-problem .ln-flag { margin: -10px -6px -10px 0; min-width: 36px; min-height: 36px; border-radius: 10px; }
+  .tb-box .ln-flag:hover, .tb-box .ln-flag:focus-visible, .tb-problem .ln-flag:hover, .tb-problem .ln-flag:focus-visible { background: none; }
   .tb-ask { border: 1px dashed var(--c-gold); border-radius: 10px; padding: 12px 14px; margin: 16px 0; background: color-mix(in srgb, var(--c-gold) 6%, transparent); }
   .tb-ask-q { display: flex; gap: 8px; align-items: center; font-weight: 700; color: var(--c-text); }
   .tb-ask-q svg { color: var(--c-gold-soft); flex: none; }
@@ -129,24 +134,10 @@ export const TEXTBOOK_CSS = `
   .tb-calc-wrap { flex-basis: 100%; display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .28s cubic-bezier(.2,.8,.2,1), opacity .22s ease; }
   .tb-calc-wrap[data-open="true"] { grid-template-rows: 1fr; opacity: 1; }
   .tb-calc-wrap > div { min-height: 0; overflow: hidden; }
-  .tb-calc { margin: 10px 0 6px; max-width: 320px; border: 1px solid var(--c-border); border-radius: 16px; padding: 10px; background: var(--c-panel, #fff);
-    box-shadow: 0 1px 0 rgba(255,255,255,.5) inset, 0 10px 24px -16px rgba(0,0,0,.35); transform-origin: top left; transition: transform .28s cubic-bezier(.2,.8,.2,1); transform: translateY(-6px) scale(.98); }
-  .tb-calc-wrap[data-open="true"] .tb-calc { transform: none; }
-  .tb-calc-display { border-radius: 11px; padding: 8px 10px 9px; margin-bottom: 9px; background: var(--c-panel-alt, rgba(0,0,0,.045)); border: 1px solid var(--c-hairline, var(--c-border)); }
-  .tb-calc-display input { display: block; width: 100%; box-sizing: border-box; border: none; outline: none; background: none; padding: 0; text-align: right; color: var(--c-muted); font: 500 14px/1.4 var(--ds-mono, monospace); }
-  .tb-calc-display:focus-within { border-color: var(--c-gold, #9C7218); box-shadow: 0 0 0 3px color-mix(in srgb, var(--c-gold, #9C7218) 18%, transparent); }
-  .tb-calc-screen { text-align: right; font: 700 24px/1.25 var(--ds-mono, monospace); letter-spacing: -.01em; color: var(--c-text); min-height: 30px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .tb-calc-screen[data-empty="true"] { color: var(--c-muted); }
-  .tb-calc-keys { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
-  .tb-calc-keys button { min-height: 44px; font: 600 16px/1 var(--ds-mono, monospace); padding: 0; border: 1px solid var(--c-border); border-bottom-width: 2px; border-radius: 10px; background: var(--c-panel, #fff); color: inherit; cursor: pointer;
-    transition: transform .08s ease, background .12s ease, border-color .12s ease; }
-  .tb-calc-keys button:hover { background: var(--c-panel-alt, rgba(0,0,0,.04)); }
-  .tb-calc-keys button:active { transform: translateY(1px) scale(.97); border-bottom-width: 1px; }
-  .tb-calc-keys button.op { color: var(--c-gold, #9C7218); background: color-mix(in srgb, var(--c-gold, #9C7218) 8%, var(--c-panel, #fff)); border-color: color-mix(in srgb, var(--c-gold, #9C7218) 30%, var(--c-border)); }
-  .tb-calc-keys button.fn { color: var(--c-muted); }
-  .tb-calc-keys button.eq { color: #fff; background: var(--c-gold, #9C7218); border-color: color-mix(in srgb, var(--c-gold, #9C7218) 70%, #000); }
-  .tb-calc-keys button.tb-calc-use { grid-column: span 3; min-height: 44px; border-radius: 10px; font: 700 13.5px/1.2 var(--ds-sans, sans-serif); padding: 6px; }
-  @media (prefers-reduced-motion: reduce) { .tb-calc-wrap, .tb-calc, .tb-calc-keys button { transition: none; } }
+  /* сам калькулятор — общий с уроком (src/calc-pad.jsx); здесь — только как он раскрывается под полями ответа */
+  .tb-calc-wrap .cp { margin: 10px 0 6px; transform-origin: top left; transition: transform .28s cubic-bezier(.2,.8,.2,1); transform: translateY(-6px) scale(.98); }
+  .tb-calc-wrap[data-open="true"] .cp { transform: none; }
+  @media (prefers-reduced-motion: reduce) { .tb-calc-wrap, .tb-calc-wrap .cp { transition: none; } }
   /* карточка задачи (docs/mechanics.md, «Учебник: карточка задачи»): одно главное действие — «Проверить»,
      уверенность — короткий переключатель по желанию, подсказка/решение/калькулятор — тихая панель внизу */
   .tb-prob { background: var(--c-panel); border: 2px solid var(--c-hairline); border-radius: 18px; padding: 14px 16px; box-shadow: 0 2px 0 var(--c-hairline); }
@@ -501,14 +492,6 @@ export const PLAY_CSS = `
     animation: lp-end-pop .55s cubic-bezier(.3, 1.7, .5, 1) .12s backwards; }
   @keyframes lp-end-pop { from { transform: scale(0) rotate(-30deg); opacity: 0; } }
   @media (prefers-reduced-motion: reduce) { .lp-word-end-mark, .lp-word-dots i.done { animation: none; } }
-  .lp-calc { max-width: 340px; margin: 0 auto; }
-  .lp-calc-screen { display: flex; align-items: baseline; gap: 8px; border: 1px solid var(--ds-rule2); border-radius: 3px; background: var(--ds-card2); padding: 6px 10px; margin-bottom: 6px; min-height: 42px; }
-  .lp-calc-expr { flex: 1; min-width: 0; font-size: 16px; color: var(--ds-ink2); overflow-wrap: anywhere; }
-  .lp-calc-val { font-size: 21px; font-weight: 700; white-space: nowrap; }
-  .lp-calc-keys { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; }
-  .lp-calc-keys .ds-key { padding: 9px 0; font-size: 18px; }
-  .lp-calc-use { grid-column: span 3; min-height: 0; padding: 8px 6px; }
-  .lp-op { color: var(--u-ink); font-weight: 700; }
   .lp-game-rules { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 14px; font-size: 13.5px; margin-top: 4px; }
   .lp-game-rules span { display: inline-flex; align-items: center; gap: 4px; }
   /* «Как играть» перед стартом: три шага и пробный заголовок без таймера */
@@ -748,9 +731,11 @@ export const DOMINO_CSS = `
   @media (prefers-reduced-motion: reduce) { .lm-slot.on.fresh, .lm-fall { animation: none !important; } .lm-fall { display: none; } }
   /* домино на широком экране — в две колонки: слева сцена (график и улица), справа цепочка и колода.
      В одну колонку урок с увеличением не влезал в экран 1920×1080 (отчёт mvmfcaud) */
+  /* «Домино» без сцены (scene=none: труд, деньги, издержки — не про кофейню) — одной колонкой, как обычное задание:
+     в две колонки левая оставалась пустой, и цепочка уезжала в правую половину экрана (жалоба mwz1t9yc, lm-l1) */
   @media (min-width: 1000px) {
-    .ln-inner:has(> .lm-dom) { max-width: 980px; }
-    .lm-dom { display: grid; grid-template-columns: minmax(0, 330px) minmax(0, 1fr); column-gap: 22px; align-items: start; }
+    .ln-inner:has(> .lm-dom:not(.lm-dom--plain)) { max-width: 980px; }
+    .lm-dom:not(.lm-dom--plain) { display: grid; grid-template-columns: minmax(0, 330px) minmax(0, 1fr); column-gap: 22px; align-items: start; }
     .lm-dom > .lm-news, .lm-dom > .lm-dom-prompt { grid-column: 1 / -1; }
     .lm-dom > .lm-scene { grid-column: 1; grid-row: span 4; position: sticky; top: 0; }
     .lm-dom > .lm-chain, .lm-dom > .lm-done, .lm-dom > .lm-why, .lm-dom > .lm-deck { grid-column: 2; }

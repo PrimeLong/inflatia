@@ -88,6 +88,11 @@ export const PARTS = [
         refs: [
           { book: 'mankiwPrinciples', chapter: '«Десять принципов экономики» (Ten Principles of Economics) и «Рыночные силы спроса и предложения» (The Market Forces of Supply and Demand)' },
         ] },
+      { id: 'business', title: 'Своё дело', status: 'ready',
+        summary: 'Предприниматель и риск, выручка, расходы и прибыль, постоянные и переменные расходы, точка безубыточности, сколько продать ради цели и почему выручка — ещё не прибыль.',
+        refs: [
+          { book: 'mankiwPrinciples', chapter: '«Издержки производства» (The Costs of Production) — первые разделы: выручка, издержки и прибыль' },
+        ] },
       { id: 'market-failures', title: 'Провалы рынка и налоги', status: 'ready',
         summary: 'Излишки потребителя и производителя, налог и его бремя, безвозвратные потери, внешние эффекты и налог Пигу, общественные блага, асимметрия информации.',
         cards: ['laffer'],

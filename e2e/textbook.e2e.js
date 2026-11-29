@@ -367,7 +367,7 @@ test('учебник: оглавление, формулы KaTeX, график �
   // главы — по уровням курса; недописанные — свёрнутым списком «Готовятся» в конце
   await expect(toc.getByTestId('tb-level-group')).toHaveCount(5);
   await expect(toc.getByText('Уровень 2 · Базовый')).toBeVisible();
-  await expect(toc.locator('[data-status="ready"]')).toHaveCount(21);
+  await expect(toc.locator('[data-status="ready"]')).toHaveCount(22);
   await expect(toc.getByTestId('tb-planned')).toContainText('ещё 3 главы');
   await expectNoSidewaysScroll(page);
 
@@ -443,7 +443,14 @@ test('учебник: оглавление, формулы KaTeX, график �
   await expect(tbCalc.getByRole('textbox', { name: 'Выражение для калькулятора' })).toHaveValue('20');
   for (const k of ['×', '2', '⌫', '1']) await tbCalc.locator(`[data-calc="${k}"]`).click();
   await expect(multi.getByTestId('tb-calc-value')).toHaveText('= 20');
-  await multi.getByTestId('tb-calc-use').click();
+  // тот же калькулятор, что в уроке: Esc очищает выражение, Enter — «В ответ»
+  await expect(tbCalc.locator('.cp-key')).toHaveCount(22);
+  const exprBox = tbCalc.getByRole('textbox', { name: 'Выражение для калькулятора' });
+  await exprBox.press('Escape');
+  await expect(exprBox).toHaveValue('');
+  await expect(multi.getByTestId('tb-calc-value')).toHaveText('0');
+  await exprBox.fill('20');
+  await exprBox.press('Enter');
   await expect(multi.getByRole('textbox', { name: 'Задача 1, шаг б)' })).toHaveValue('20');
   // ловушка: типичный неверный ответ получает объяснение ошибки
   const floor = ch.locator('[data-problem="sd-floor"]');
@@ -509,7 +516,7 @@ test('учебник: оглавление, формулы KaTeX, график �
   await page.getByRole('button', { name: 'Мельче текст' }).click();
 
   await toToc(page);
-  await expect(page.getByTestId('tb-stats')).toContainText('Глав прочитано: 1 из 21');
+  await expect(page.getByTestId('tb-stats')).toContainText('Глав прочитано: 1 из 22');
   // уверенные ответы — на странице «Мой прогресс»: два из трёх верны (включая задачу в несколько шагов; ответ
   // без отметки в счёт не идёт), неуверенный — верен; у задачи на графике вместо уверенности прогноз
   await page.getByTestId('tb-stats-link').click();
@@ -1194,7 +1201,7 @@ test('учебник: калькулятор по полям а → б → в, �
   await done.getByTestId('tb-problem-expand').click();
   await expect(done).not.toHaveAttribute('data-collapsed', 'true');
   await expect(done.getByRole('textbox').first()).toBeVisible();
-  // развёрнутую — и свернуть обратно: кнопкой вверху карточки и внизу, у «Решения»
+  // развёрнутую — и свернуть обратно кнопкой вверху карточки
   // сворачивается плавно: карточка складывается по высоте в строку, а не пропадает мгновенно
   // (запоминаем вызовы animate — сама анимация короче, чем проверка на загруженной машине)
   await done.evaluate((el) => { const orig = el.animate.bind(el); el.dataset.fold = ''; el.animate = (k, o) => { if (k.some((f) => f.height)) el.dataset.fold = `${k[0].height}>${k[k.length - 1].height}`; return orig(k, o); }; });
@@ -1203,10 +1210,10 @@ test('учебник: калькулятор по полям а → б → в, �
   const fold = (await done.getAttribute('data-fold')).match(/^(\d+)px>(\d+)px$/);
   expect(Number(fold[1])).toBeGreaterThan(Number(fold[2]) + 100);
   await expect.poll(() => done.evaluate((el) => el.getAnimations().length === 0 && el.style.overflow === '')).toBe(true);
+  // кнопка «Свернуть» — одна, вверху (вторая, внизу у «Решения», была лишней — пункт владельца 28.11, п. 12)
   await done.getByTestId('tb-problem-expand').click();
-  await done.getByTestId('tb-problem-collapse-bottom').click();
-  await expect(done).toHaveAttribute('data-collapsed', 'true');
-  await expect(done).toBeInViewport();
+  await expect(done.getByTestId('tb-problem-collapse-bottom')).toHaveCount(0);
+  await expect(done.getByTestId('tb-problem-collapse')).toHaveCount(1);
   // и нерешённую можно свернуть — отложить на потом: строка говорит «не решена», без зелёной отметки
   const todo = ch.locator(`[data-problem="${curId}"]`);
   await todo.getByTestId('tb-problem-collapse').click();

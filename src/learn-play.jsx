@@ -4,10 +4,9 @@
    (слово с оборотом, герой «Истории», «Слушай» с голосом браузера и подсветкой текста).
    Всё своё: SVG и Web Speech API, без библиотек и внешних запросов. При «уменьшить движение»
    карточки не летают, подсветка текста не бежит. */
-import { useHoldRepeat } from './lib/hold.js';
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  ArrowLeft, ArrowRight, ArrowUp, ArrowDown, Coffee, Croissant, Landmark, ScrollText, RotateCcw, Play, Timer, Delete, Trophy, GraduationCap, Radio, Feather, Check,
+  ArrowLeft, ArrowRight, ArrowUp, ArrowDown, Coffee, Croissant, Landmark, ScrollText, RotateCcw, Play, Timer, Trophy, GraduationCap, Radio, Feather, Check,
   Banknote, ShoppingBasket, Thermometer, X,
 } from 'lucide-react';
 import { Audio } from './MacroSimulator.jsx';
@@ -18,9 +17,10 @@ import { plural } from './lib/plural.js';
 import { CAST } from './learn/cast.js';
 import { useReducedMotion } from './ds-art.jsx';
 import { Button } from './ds.jsx';
-import { evalExpr, fmtResult, pressRoot } from './learn/calc.js';
+import { fmtResult } from './learn/calc.js';
 import { gameGraph } from './learn/game-graph.js';
 import { GraphStage, STAGE_CSS } from './graph-stage.jsx';
+import { DataView } from './learn-data.jsx';
 
 export { PLAY_CSS } from './learn-styles.js';
 
@@ -283,6 +283,8 @@ const EFFECT_LABEL = {
 const BUDGET_LABEL = { out: 'Доход вырос', in: 'Доход упал', ox: 'Товар X дешевле', ix: 'Товар X дороже', oy: 'Товар Y дешевле', iy: 'Товар Y дороже' };
 const ELASTIC_LABEL = { in: 'Неэластичный: выручка растёт', el: 'Эластичный: выручка падает' };
 const COSTS_LABEL = { fc: 'Постоянные: поднялись только средние', vc: 'Переменные: поднялись все три кривые' };
+// «Своё дело»: что сдвинулось на графике выручки и расходов
+const BE_LABEL = { 'F+': 'Постоянные выше: линия расходов поднялась', 'F-': 'Постоянные ниже: линия расходов опустилась', 'c+': 'Каждая починка дороже: расходы растут круче', 'c-': 'Запчасти дешевле: расходы растут положе', 'P+': 'Цена выше: выручка растёт круче', 'P-': 'Цена ниже: выручка растёт положе' };
 const POWER_LABEL = { pt: 'Ценополучатель: цена с рынка, P = MC', mp: 'Власть над ценой: цена выше MC' };
 const PRODUCT_LABEL = { 'A+': 'Технологии лучше: вся кривая TP выше', 'A-': 'Станки хуже: вся кривая TP ниже', 'L+': 'Работников больше: точка идёт вверх по TP', 'L-': 'Работников меньше: точка идёт вниз по TP' };
 // «Сберкасса» и «Банк»: рынок кредитов — словами ставки, а не «спрос вправо»
@@ -295,7 +297,7 @@ const trialEffect = (answer, label) => {
   const rest = t.toLowerCase().startsWith(`${String(answer).toLowerCase()}:`) ? t.slice(answer.length + 1).trim() : t;
   return rest.charAt(0).toLowerCase() + rest.slice(1);
 };
-const effectLabel = (chart, eff, unit = '') => (chart === 'market' && (unit === 'hh' || unit === 'mb') ? CREDIT_LABEL[eff] : chart === 'product' ? PRODUCT_LABEL[eff] : chart === 'budget' ? BUDGET_LABEL[eff] : chart === 'elastic' ? ELASTIC_LABEL[eff] : chart === 'costs' ? COSTS_LABEL[eff] : chart === 'power' ? POWER_LABEL[eff] : chart === 'markup' ? MARKUP_LABEL[eff] : EFFECT_LABEL[eff]);
+const effectLabel = (chart, eff, unit = '') => (chart === 'market' && (unit === 'hh' || unit === 'mb') ? CREDIT_LABEL[eff] : chart === 'product' ? PRODUCT_LABEL[eff] : chart === 'budget' ? BUDGET_LABEL[eff] : chart === 'elastic' ? ELASTIC_LABEL[eff] : chart === 'costs' ? COSTS_LABEL[eff] : chart === 'breakeven' ? BE_LABEL[eff] : chart === 'power' ? POWER_LABEL[eff] : chart === 'markup' ? MARKUP_LABEL[eff] : EFFECT_LABEL[eff]);
 const BUDGET0 = { I: 100, px: 1.25, py: 1.25 };
 const MARKET_STEP = 16;
 // состояние графика после карточки: сдвиги понемногу забываются, чтобы график не уезжал за край
@@ -313,6 +315,12 @@ function applyEffect(chart, st, eff) {
   if (chart === 'elastic') return { e: eff === 'in' ? 0.4 : eff === 'el' ? 2.5 : st.e };
   // издержки: постоянная трата поднимает только средние общие, переменная — все три кривые
   if (chart === 'costs') return { fc: eff === 'fc' ? 1 : eff ? 0 : st.fc, vc: eff === 'vc' ? 1 : eff ? 0 : st.vc };
+  // своё дело: постоянные, переменные расходы и цена — сдвиги понемногу забываются, чтобы линии не уезжали за край
+  if (chart === 'breakeven') {
+    const d = { F: st.F * 0.6, c: st.c * 0.6, P: st.P * 0.6 };
+    if (eff) d[eff[0]] = clampN(d[eff[0]] + (eff[1] === '+' ? 1 : -1), -1.6, 1.6);
+    return d;
+  }
   // рыночная власть: спрос на товар фирмы — горизонтальный у ценополучателя, падающий у монополиста
   if (chart === 'power') return { m: eff === 'mp' ? 1 : eff === 'pt' ? 0 : st.m };
   /* наценка при монополистической конкуренции: событие делает спрос на товар фирмы чуть круче или положе — на треть
@@ -344,7 +352,7 @@ function applyEffect(chart, st, eff) {
   if (eff === 'y') t = clampN(t + 0.16, 0.08, 0.92);
   return { rx, ry, t };
 }
-const startState = (chart) => (chart === 'product' ? { L: 3, A: 1.1 } : chart === 'market' ? { D: 0, S: 0 } : chart === 'budget' ? { ...BUDGET0 } : chart === 'elastic' ? { e: 1 } : chart === 'costs' ? { fc: 0, vc: 0 } : chart === 'power' || chart === 'markup' ? { m: 0.5 } : { rx: 100, ry: 100, t: 0.5 });
+const startState = (chart) => (chart === 'product' ? { L: 3, A: 1.1 } : chart === 'market' ? { D: 0, S: 0 } : chart === 'budget' ? { ...BUDGET0 } : chart === 'elastic' ? { e: 1 } : chart === 'costs' ? { fc: 0, vc: 0 } : chart === 'breakeven' ? { F: 0, c: 0, P: 0 } : chart === 'power' || chart === 'markup' ? { m: 0.5 } : { rx: 100, ry: 100, t: 0.5 });
 // плавный переход к новому состоянию графика (при «уменьшить движение» — сразу)
 function useTween(target, ms = 420) {
   const reduced = useReducedMotion();
@@ -374,6 +382,25 @@ function GameGraph({ inst, st }) {
     <div className="lp-game-graph gs-vars" data-testid="game-chart" data-chart={inst.chart} data-model={gg.g.chart} data-state={JSON.stringify(roundSt(st))}>
       <style>{STAGE_CSS}</style>
       <GraphStage g={gg.g} k={0} live={gg.live} showAll lockLive />
+    </div>
+  );
+}
+/* «Базар» (жалоба mvgjkq8, tr-g-straw: «почему тут самый обычный график спроса и предложения, а не тот, что был в юните»):
+   юнит идёт раньше «Спроса и предложения» — кривых D и S ученик ещё не знает. В юните цена — сигнал, и клубника там —
+   график цены по месяцам; в игре — тот же вид графика: цена клубники после каждого заголовка (последние восемь), кроны
+   за килограмм. Сдвиги рынка — внутри игры, как и прежде */
+const SIGNAL_SCALE = 40; // цена модели игры (≈ 11) → кроны за килограмм клубники (≈ 450, как в задании tr-e1-straw)
+function SignalChart({ prices }) {
+  const tail = prices.slice(-8); const from = prices.length - tail.length;
+  const rows = tail.map((p, i) => ({ label: from + i === 0 ? 'старт' : String(from + i), values: [Math.round((p * SIGNAL_SCALE) / 10) * 10] }));
+  const inst = { data: { label: 'Заголовок', cols: [''], rows }, view: 'line', ask: 'view', title: 'Цена клубники на рынке Велеграда', vunit: 'кр. за кг' };
+  const last = tail[tail.length - 1]; const prev = tail.length > 1 ? tail[tail.length - 2] : last;
+  return (
+    <div className="lp-game-graph" data-testid="game-chart" data-chart="market" data-model="signal">
+      <DataView inst={inst} />
+      <div className="ds-sub" style={{ fontSize: 13.5, marginTop: -4 }} data-testid="signal-say">
+        {last > prev ? 'Цена вверх — сигнал: клубники мало' : last < prev ? 'Цена вниз — сигнал: клубники много' : 'Цена — сигнал: растёт, когда товара мало'}
+      </div>
     </div>
   );
 }
@@ -469,7 +496,7 @@ export function GameRound({ inst, onDone, locked, result = null, best = 0, intro
   /* график игры — тот же, что в «Разборе графика» юнита (src/learn/game-graph.js): модель учебника, сцена GraphStage */
   const unit = String(inst.id || '').split('-')[0];
   const tickerName = unit === 'hh' ? 'Ставка' : unit === 'mb' ? 'Ставка по кредитам' : inst.names && inst.names.y ? inst.names.y.split(',')[0].replace(/^./, (c) => c.toUpperCase()) : 'Цена';
-  const chart = inst.chart ? (
+  const chart = inst.chart === 'market' && unit === 'tr' ? <SignalChart prices={prices} /> : inst.chart ? (
     <>
       <GameGraph inst={inst} st={shown} />
       {inst.chart === 'market' && <PriceTicker prices={prices} name={tickerName} unit={unit === 'hh' || unit === 'mb' ? '%' : (inst.names && inst.names.unit) || ''} />}
@@ -987,40 +1014,3 @@ export function WordDeck({ cards, onDone, body, foot }) {
   );
 }
 
-/* Калькулятор расчётного упражнения: выражение, результат по ходу набора и «В ответ» —
-   результат уходит в поле ответа. Подсказкой не считается: считать в уме никто не просит. */
-export function Calculator({ onUse = null, disabled = false, useLabel = 'В ответ' }) {
-  const [expr, setExpr] = useState('');
-  const v = evalExpr(expr);
-  const press = (k) => {
-    if (disabled) return;
-    Audio.play('tick');
-    if (k === 'C') setExpr('');
-    else if (k === 'del') setExpr((e) => e.slice(0, -1));
-    else if (k === '=') { if (v != null) setExpr(fmtResult(v).replace('−', '-')); }
-    else if (k === '√') setExpr((e) => pressRoot(e));
-    else setExpr((e) => (e.length < 40 ? e + k : e));
-  };
-  /* Компактно, чтобы на телефоне задача и калькулятор помещались на один экран: экран в одну
-     строку (выражение слева, результат справа), пять колонок клавиш, «стереть» и «очистить» —
-     в той же сетке, «В ответ» — в последнем ряду. */
-  const KEYS = [['7', '8', '9', '÷', 'del'], ['4', '5', '6', '×', 'C'], ['1', '2', '3', '−', '('], ['0', ',', '^', '+', ')'], ['√', '=']];
-  // «стереть» держат — стирает подряд, как на клавиатуре (src/lib/hold.js)
-  const hold = useHoldRepeat(() => press('del'));
-  const LABEL = { '÷': 'Разделить', '×': 'Умножить', '−': 'Вычесть', '+': 'Прибавить', '^': 'Степень', '√': 'Квадратный корень', '=': 'Равно', del: 'Стереть символ', C: 'Очистить' };
-  return (
-    <div className="lp-calc" data-testid="calculator">
-      <div className="lp-calc-screen" aria-live="polite">
-        <span className="ds-num lp-calc-expr" data-testid="calc-expr">{expr.replace(/-/g, '−') || ' '}</span>
-        <span className="ds-num lp-calc-val" data-testid="calc-value">{v != null ? `= ${fmtResult(v)}` : expr ? '…' : '0'}</span>
-      </div>
-      <div className="lp-calc-keys" role="group" aria-label="Калькулятор">
-        {KEYS.flat().map((k) => (
-          <button key={k} type="button" className={`ds-key ${'÷×−+^√='.includes(k) ? 'lp-op' : ''}`} disabled={disabled} data-calc={k} aria-label={LABEL[k] || k}
-            {...(k === 'del' ? hold : { onClick: () => press(k === '÷' ? '/' : k === '×' ? '*' : k === '−' ? '-' : k) })}>{k === 'del' ? <Delete size={18} aria-hidden="true" /> : k}</button>
-        ))}
-        {onUse && <button type="button" className="ds-btn lp-calc-use" disabled={disabled || v == null} data-testid="calc-use" onClick={() => { Audio.play('click'); onUse(fmtResult(v).replace('−', '-')); }}>{useLabel}</button>}
-      </div>
-    </div>
-  );
-}

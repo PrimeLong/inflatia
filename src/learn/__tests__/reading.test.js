@@ -23,7 +23,7 @@ describe('подборки цитат', () => {
   });
   it('страница: автор и годы, книга и год, короткий контекст, вопрос', () => {
     READINGS.flatMap((r) => r.pages.map((p, k) => [`${r.id}/${k + 1}`, p])).forEach(([id, p]) => {
-      expect(p.author, id).toMatch(/^[А-ЯЁ][а-яё]+ /);
+      expect(p.author, id).toMatch(/^[А-ЯЁ][а-яё]+(?:-[А-ЯЁ][а-яё]+)? /);
       expect(p.years, id).toMatch(/\d{4}/);
       expect(p.year, id).toBeGreaterThan(1700);
       expect(p.year, id).toBeLessThan(2000);

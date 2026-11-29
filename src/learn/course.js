@@ -82,6 +82,11 @@ export const SHIFT_CURVES = {
      «нажатие на вклад вверх ничего не меняет на графике» — прежде ставилось 10%, то есть ровно столько же) */
   // где выгоднее (юнит «Цены и покупки»): доставка поднимает линию базы, точка «одинаково» уезжает вправо
   shops: { B: { control: 'f', label: 'Линия оптовой базы', short: 'База', plus: 'выше', minus: 'ниже', up: '↑', down: '↓', preview: { '+': 'max', '-': 'min' } } },
+  // своё дело: аренда поднимает линию расходов, цена делает линию выручки круче — точка безубыточности едет
+  breakeven: {
+    C: { control: 'F', label: 'Линия расходов', short: 'Расходы', plus: 'выше', minus: 'ниже', up: '↑', down: '↓', preview: { '+': 'max', '-': 'min' } },
+    R: { control: 'P', label: 'Линия выручки', short: 'Выручка', plus: 'круче вверх', minus: 'положе', up: '↑', down: '↓', preview: { '+': 'max', '-': 'min' } },
+  },
   savings: { V: { control: 'r', label: 'Линия вклада', short: 'Вклад', plus: 'круче вверх', minus: 'ниже', up: '↑', down: '↓', preview: { '+': 'max', '-': 'min' } } },
   ppf: {
     X: { control: 'tx', label: 'Конец КПВ на оси хлеба', short: 'Хлеб', plus: 'наружу', minus: 'внутрь', up: '→', down: '←' },
@@ -1036,7 +1041,7 @@ export const practiceUnitOf = (id) => (practiceEntry(id) || {}).unitId || null;
    продукт» шли сразу после «Какой это термин: весь выпуск при данном числе работников?»). Ключ — урок и термин у заданий
    слов (tiles, which); у остальных — своё задание */
 export const termKey = (id) => { const m = /^(.+):(tiles|which):(.+)$/.exec(String(id)); return m ? `${m[1]}:${m[3]}` : String(id); };
-export function buildPractice(mistakeIds, rand = Math.random, { weak = [] } = {}) {
+export function buildPractice(mistakeIds, rand = Math.random, { weak = [], seen = {} } = {}) {
   const seenTerm = new Set();
   const exs = mistakeIds.map(practiceEntry).filter(Boolean).filter((e) => { const k = termKey(e.id); if (seenTerm.has(k)) return false; seenTerm.add(k); return true; });
   // ошибка возвращается похожей задачей или с новыми числами — ответ не запомнить
@@ -1047,7 +1052,7 @@ export function buildPractice(mistakeIds, rand = Math.random, { weak = [] } = {}
     if (items.length >= PRACTICE_MIN) break;
     const lesson = LESSON_BY_ID[lessonId];
     if (!lesson) continue;
-    const pool = shuffle(lesson.exercises.map((e) => EXERCISES[e.id]).filter((e) => basic(e) && !have.has(e.id) && !seenTerm.has(termKey(e.id))), rand);
+    const pool = bySeen(lesson.exercises.map((e) => EXERCISES[e.id]).filter((e) => basic(e) && !have.has(e.id) && !seenTerm.has(termKey(e.id))), seen, rand);
     pool.slice(0, PRACTICE_MIN - items.length).forEach((e) => { have.add(e.id); seenTerm.add(termKey(e.id)); items.push(instantiate(e, rand, { practice: true, weak: true })); });
   }
   /* ошибок мало, а слабых уроков нет — добрать заданиями тех же уроков, где ошибки (пункт владельца 24.11, п. 10: «странно,
@@ -1057,7 +1062,9 @@ export function buildPractice(mistakeIds, rand = Math.random, { weak = [] } = {}
     if (items.length >= PRACTICE_PAD) break;
     const lesson = LESSON_BY_ID[lessonId];
     if (!lesson) continue;
-    const pool = shuffle(lesson.exercises.map((e) => EXERCISES[e.id]).filter((e) => e && basic(e) && reviewable(e) && !have.has(e.id) && !seenTerm.has(termKey(e.id))), rand);
+    /* реже виденные — первыми (жалоба mwydp2wf, tr-q2-milk: «я в этом задании не ошибался, а видел его в пятый раз, так
+       ещё и в повторе ошибок»): одно и то же задание урока не добирается в каждый повтор */
+    const pool = bySeen(lesson.exercises.map((e) => EXERCISES[e.id]).filter((e) => e && basic(e) && reviewable(e) && !have.has(e.id) && !seenTerm.has(termKey(e.id))), seen, rand);
     pool.slice(0, PRACTICE_PAD - items.length).forEach((e) => { have.add(e.id); seenTerm.add(termKey(e.id)); items.push(instantiate(e, rand, { practice: true, pad: true })); });
   }
   return { items };

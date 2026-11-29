@@ -31,7 +31,7 @@ import { Audio, getPlayerId, syncProfile, SYNC_EVENT, syncState } from './MacroS
 import { loadProgress, saveProgress, latestProgress, PROGRESS_EVENT, reviewQueue } from './textbook/progress.js';
 import { applyDupeAudit, fineOf } from './learn/audit.js';
 // курс — из лёгкого ядра: Путь рисуется по указателю курса, главы грузятся с уроком (src/learn/course-core.js)
-import { UNITS, LESSONS, LEVELS, LEVEL_BY_ID, levelOf, LESSON_BY_ID, LESSON_KIND, practiceIds, PRACTICE_MAX, PRACTICE_PAD, pathState, LEVEL_REVIEW_SIZE, reachedLevel } from './learn/course-core.js';
+import { UNITS, LESSONS, LEVELS, LEVEL_BY_ID, levelOf, LESSON_BY_ID, LESSON_KIND, practiceIds, practiceSize, pathState, LEVEL_REVIEW_SIZE, reachedLevel } from './learn/course-core.js';
 import { abandonLesson, skipLesson, streak, goalToday, missedYesterday, applyFreezes, setPlacement, dayOf, markShown, shownWith, levelConfirmed, LEVEL_REVIEW_OK } from './textbook/learn-state.js';
 import { courseLevel } from './learn/grade.js';
 import { settle, questsFor, indexed, COIN, chestKey, hasClaim, outfitOf, chargePremiums, fixMonth, gainsNote, onCoinGuard, ownedRecordTracks } from './learn/rewards.js';
@@ -320,6 +320,8 @@ export const CSS = `
   .ln-stop-title.locked { color: var(--ds-ink3); }
   .ln-skip-tag { font: 700 12px var(--ds-sans); color: var(--ds-ink2); }
   .ln-overlay { position: fixed; inset: 0; z-index: 300; display: flex; flex-direction: column; }
+  /* «Спросить Инфлю» на ПК: панель справа, урок сдвигается в оставшееся место, а не уходит под неё */
+  @media (min-width: 1024px) { .ln-overlay { transition: padding-right .3s cubic-bezier(.2, .9, .25, 1); } .ln-overlay.asking { padding-right: 414px; } }
   /* «предыдущая карточка» — слой под шапкой урока: своё тело с прокруткой и «Вернуться» внизу */
   /* прошлая карточка — на фоне самого урока (тема из лавки, украшения, черновик): слой прозрачный, а текущая карточка
      с нижней панелью на это время прячется — ответ, ход и прокрутка целы (раньше слой цвета бумаги в теме урока был чёрным прямоугольником) */
@@ -503,6 +505,20 @@ export const CSS = `
   .ln-key-tex .katex { display: inline-block; padding: 3px 0; }
   .ln-legend { margin-top: 12px; padding: 8px 12px; border-left: 4px solid var(--u); background: color-mix(in srgb, var(--u) 6%, var(--ds-card)); font-size: 14.5px; line-height: 1.55; border-radius: 4px 12px 12px 4px; }
   .ln-how { background: none; border: none; padding: 4px 0; margin-top: 6px; font: 700 14px var(--ds-sans); color: inherit; text-decoration: underline dotted; text-underline-offset: 3px; cursor: pointer; }
+  /* «Спросить Инфлю» (src/learn-ask.jsx): вход — сама Инфля в шапке урока. Наведение — золотой ореол, касание — пружинит;
+     пока разговор открыт, её место пустое (она в разговоре). Кольцо «зовёт» после ошибки и, пока ученик ни разу её не спрашивал, — в начале урока */
+  .ln-infla-ask { position: relative; display: inline-grid; place-items: center; padding: 0; margin: 0; border: 0; background: none; color: inherit; cursor: pointer; border-radius: 50%;
+    -webkit-tap-highlight-color: transparent; transition: transform .18s cubic-bezier(.3, 1.4, .5, 1); }
+  .ln-infla-ask::before { content: ''; position: absolute; inset: -6px; border-radius: 50%; pointer-events: none; opacity: 0; transform: scale(.7);
+    background: radial-gradient(circle, color-mix(in srgb, var(--ds-gold, #C9A227) 38%, transparent) 0 45%, transparent 70%); transition: opacity .2s, transform .25s; }
+  .ln-infla-ask:hover::before, .ln-infla-ask:focus-visible::before { opacity: 1; transform: scale(1); }
+  .ln-infla-ask:active { transform: scale(.9); }
+  .ln-infla-ask:focus-visible { outline: 3px solid var(--ds-sel-rule, var(--u)); outline-offset: 2px; }
+  .ln-infla-ask.gone { visibility: hidden; }
+  .ln-infla-ask.nudge::after { content: ''; position: absolute; inset: 2px; border-radius: 50%; pointer-events: none; border: 2px solid var(--ds-gold, #C9A227);
+    animation: ln-infla-call 1.3s ease-out .5s 2 both; }
+  @keyframes ln-infla-call { from { transform: scale(.85); opacity: .9; } to { transform: scale(1.7); opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .ln-infla-ask.nudge::after { animation: none; opacity: 0; } }
   /* «Ошибка в разборе?» — тихая ссылка под разбором в плашке ответа */
   .ln-explain-flag { margin-top: 8px; display: flex; }
   .ln-explain-flag .ln-flag { color: inherit; opacity: .72; padding: 4px 8px 4px 0; margin: 0; }
@@ -1708,7 +1724,7 @@ function TasksView({ learn, onStart, onOpenBook, onBack }) {
       <div data-testid="practice">
         <div className="ds-h3" style={{ margin: '18px 0 6px' }}>Практика</div>
         <MenuCard icon={RotateCcw} tone="var(--ds-bad)" title={practiceResume ? 'Повторить ошибки — продолжить' : 'Повторить ошибки'} data-testid="practice-mistakes" data-resume={practiceResume ? 'true' : undefined} data-nav-target={n ? 'run:practice' : undefined} disabled={!n && !practiceResume}
-          text={n ? `${n} ${plural(n, 'упражнение', 'упражнения', 'упражнений')} из прошлых уроков${n > PRACTICE_MAX ? ` — за раз ${PRACTICE_MAX}` : n < PRACTICE_PAD ? ' и похожие задания тех же уроков' : ''}. Решённое верно уходит из списка` : 'Ошибок нет — всё решено верно'} right={n ? arrow : null}
+          text={n ? practiceText(n, practiceSize(n, weakLessons(learn).length)) : 'Ошибок нет — всё решено верно'} right={n ? arrow : null}
           onClick={() => { Audio.prime(); onStart({ mode: 'practice', resume: practiceResume }); }} />
         <MenuCard icon={BookOpenText} tone="#3E6FA8" title="Повторить задачи учебника" data-testid="practice-review" data-nav-target={due ? 'book:review' : undefined} disabled={!due}
           text={due ? `${due} ${plural(due, 'задача или вопрос', 'задачи или вопроса', 'задач или вопросов')} — подошёл срок` : 'Сегодня повторять нечего'} right={due ? arrow : null}
@@ -1763,6 +1779,9 @@ const Lazy = ({ children }) => <React.Suspense fallback={<BrandLoader compact te
 const Celebration = React.lazy(() => import('./learn-celebrate.jsx'));
 // урок во весь экран — отдельным файлом: грузится, когда урок начинается (src/learn-lesson.jsx)
 const Runner = React.lazy(() => import('./learn-lesson.jsx'));
+// примерка темы: копия состояния, где тема куплена и надета, и update, который ничего не меняет
+const tryLearn = (learn, id) => ({ ...learn, owned: { ...learn.owned, [id]: (learn.owned || {})[id] || 1 }, wear: { ...learn.wear, theme: id } });
+const noUpdate = () => {};
 // учебник (вкладка и справочник поверх урока) и живая модель юнита — тоже по требованию: с ними приходят формулы и графики
 const TextbookScreen = React.lazy(() => import('./textbook.jsx').then((m) => ({ default: m.TextbookScreen })));
 const MarketModel = React.lazy(() => import('./learn-model.jsx').then((m) => ({ default: m.MarketModel })));
@@ -1850,6 +1869,14 @@ export function GuestSave({ learn, afterLesson = false }) {
       </div>
     </Card>
   );
+}
+
+/* карточка «Повторить ошибки»: сколько ошибок и сколько карточек в уроке — «3 ошибки · в уроке 5 заданий: ещё 2 —
+   похожие задания тех же уроков» (пункт владельца 28.11: «написано 3 упражнения, открываю — а их там 5») */
+export function practiceText(n, size) {
+  const head = `${n} ${plural(n, 'ошибка', 'ошибки', 'ошибок')} из прошлых уроков`;
+  const more = size > n ? ` · в уроке ${size} ${plural(size, 'задание', 'задания', 'заданий')}: ещё ${size - n} — похожие задания тех же тем` : size < n ? ` · за раз ${size}` : '';
+  return `${head}${more}. Решённое верно уходит из списка`;
 }
 
 export function LearnTab({ tab, bookHandlers = {}, reopenBook = false, onBookReopened = () => {}, onThemeChange = () => {}, onBookOver = () => {}, onBusy = () => {}, closeTick = 0, bookHome = 0, pathHome = 0, guest = false, firstLesson = false, onFirstLesson = () => {}, onTab = () => {} }) {
@@ -2019,6 +2046,13 @@ export function LearnTab({ tab, bookHandlers = {}, reopenBook = false, onBookReo
     // вышли посреди «Работы над ошибками» — она продолжается с того же места (сутки, как обычный урок)
     else if (x.type === 'fix') start({ mode: 'fix', unitId: x.unitId, resume: getResume(`fix:${x.unitId}`) });
   };
+  /* «Примерить» тему в лавке (src/learn-shop.jsx) — настоящий урок в этой теме (src/learn-lesson.jsx, TRY_IDS);
+     прогресс не трогает: урок получает копию состояния с надетой темой и пустой update */
+  useEffect(() => {
+    const onTry = (e) => { const id = e.detail && e.detail.id; if (id) start({ mode: 'try', skin: id }); };
+    window.addEventListener('inflatia:try-theme', onTry);
+    return () => window.removeEventListener('inflatia:try-theme', onTry);
+  });
   // только в тестах (window.__INFLATIA_TEST__): открыть особый урок сразу, без дороги юнита — для снимков экранов
   useEffect(() => {
     if (typeof window === 'undefined' || !window.__INFLATIA_TEST__) return undefined;
@@ -2139,7 +2173,7 @@ export function LearnTab({ tab, bookHandlers = {}, reopenBook = false, onBookReo
           </div>
         </Sheet>
       )}
-      {run && <React.Suspense fallback={<LessonLoading />}><Runner key={JSON.stringify({ ...run, resume: !!run.resume })} run={run} learn={learn} update={update} hidden={!!book} guest={guest} backRef={runBack}
+      {run && <React.Suspense fallback={<LessonLoading />}><Runner key={JSON.stringify({ ...run, resume: !!run.resume })} run={run} learn={run.mode === 'try' ? tryLearn(learn, run.skin) : learn} update={run.mode === 'try' ? noUpdate : update} hidden={!!book} guest={guest} backRef={runBack}
         onClose={() => setRun(null)} onOpenBook={(page) => openBook(page)} /></React.Suspense>}
       {graph && <LazyLayer text="Открываем «Разбор графика»"><GraphLesson key={`${graph.id}:${!!graph.gem}`} id={graph.id} learn={learn} update={update} peek={graph.peek} gem={!!graph.gem} onClose={() => setGraph(null)} /></LazyLayer>}
       {draw && <LazyLayer text="Открываем «Нарисуй сам»"><DrawLesson key={`${draw.id}:${draw.gem}`} id={draw.id} gem={draw.gem} learn={learn} update={update} onClose={() => setDraw(null)} /></LazyLayer>}

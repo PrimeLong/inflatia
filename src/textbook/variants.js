@@ -645,6 +645,38 @@ T.push({ id: 'v-pz-double', chapter: 'prices', level: 2, source: 'prices-double'
     check: ([a, b]) => near(a, price) && near(b, off),
   };
 } });
+// своё дело: выручка и прибыль за месяц по цене, числу продаж, постоянным и переменным расходам
+T.push({ id: 'v-bz-profit', chapter: 'business', level: 1, source: 'business-profit', gen: (rand) => {
+  const k = draw(rand, () => ({ p: ri(rand, 40, 90, 10), c: ri(rand, 10, 30, 5), f: ri(rand, 600, 1800, 200), q: ri(rand, 40, 100, 10) }),
+    ({ p, c, f, q }) => p > c && (p - c) * q > f);
+  const tr = k.p * k.q; const profit = tr - k.f - k.c * k.q;
+  return {
+    statement: `Тимур сделал за месяц ${k.q} починок по ${k.p} кр. Угол и объявления стоят ${k.f} кр. в месяц, запчасти — ${k.c} кр. на починку.\n\nа) Какова выручка за месяц?\n\nб) Какова прибыль за месяц?`,
+    parts: [{ answer: tr, unit: 'кр.', pos: true }, { answer: profit, unit: 'кр.', pos: true }],
+    traps: [
+      { part: 1, value: tr, text: `Это выручка. Из неё нужно вычесть ${k.f} + ${k.c} · ${k.q}.` },
+      { part: 1, value: tr - k.f, text: 'Забыли запчасти: они тоже расходы — по одной на каждую починку.' },
+    ],
+    solution: `а) $${k.p} \\cdot ${k.q} = ${tr}$ кр.\n\nб) $${tr} - (${k.f} + ${k.c} \\cdot ${k.q}) = ${tr} - ${k.f + k.c * k.q} = ${profit}$ кр.`,
+    check: ([a, b]) => near(a, tr) && near(b, profit),
+  };
+} });
+// своё дело: сколько продать, чтобы выйти в ноль, и сколько — ради цели
+T.push({ id: 'v-bz-goal', chapter: 'business', level: 2, source: 'business-goal', gen: (rand) => {
+  const k = draw(rand, () => ({ p: ri(rand, 40, 100, 10), c: ri(rand, 10, 40, 5), f: ri(rand, 600, 2400, 200), g: ri(rand, 800, 3000, 200) }),
+    ({ p, c, f, g }) => p > c && f % (p - c) === 0 && (f + g) % (p - c) === 0 && f / (p - c) !== f / p);
+  const m = k.p - k.c; const even = k.f / m; const goal = (k.f + k.g) / m;
+  return {
+    statement: `Постоянные расходы велоремонта — ${k.f} кр. в месяц, починка стоит ${k.p} кр., запчасти к ней — ${k.c} кр.\n\nа) Где точка безубыточности?\n\nб) Сколько починок нужно, чтобы прибыль за месяц была ${k.g} кр.?`,
+    parts: [{ answer: even, unit: 'починок', pos: true }, { answer: goal, unit: 'починок', pos: true }],
+    traps: [
+      { part: 0, value: k.f / k.p, text: `Это без запчастей. С каждой починки на постоянные расходы остаётся ${k.p} − ${k.c} = ${m} кр.` },
+      { part: 1, value: k.g / m, text: 'Так хватит только на прибыль. Сначала починки покрывают постоянные расходы.' },
+    ],
+    solution: `а) С починки остаётся $${k.p} - ${k.c} = ${m}$ кр.: $${k.f} / ${m} = ${even}$ починок.\n\nб) $(${k.f} + ${k.g}) / ${m} = ${goal}$ починок.`,
+    check: ([a, b]) => near(a, even) && near(b, goal),
+  };
+} });
 // производство: предельный и средний продукт по таблице цеха (убывающая отдача)
 T.push({ id: 'v-pr-mp', chapter: 'production', level: 1, source: 'production-mp', gen: (rand) => {
   const k = draw(rand, () => {

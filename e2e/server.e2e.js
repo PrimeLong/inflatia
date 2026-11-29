@@ -58,6 +58,8 @@ test('вход: через сервер ONREZA Compute — регистраци�
 
   // другое устройство: вход тем же логином — профиль и прогресс с сервера
   const other = await browser.newContext({ baseURL: SERVER, extraHTTPHeaders: { 'x-forwarded-for': ip() } });
+  // ключ сайта на этом устройстве уже введён (экран ключа проверяет e2e/gate.e2e.js)
+  await other.addInitScript(() => { try { localStorage.setItem('ems-gate-ok', '1'); } catch { /* нет хранилища */ } });
   const p2 = await other.newPage();
   await p2.goto('/', { waitUntil: 'load' });
   await p2.getByRole('button', { name: 'У меня уже есть аккаунт' }).click();

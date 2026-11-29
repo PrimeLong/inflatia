@@ -15,6 +15,13 @@
 - ответы API — `Cache-Control: no-store` и заголовки безопасности (`server/headers.js`); CORS нет — страница и API на одном домене;
 - ключ входа (`token` или `session` в теле) — из `/api/account` (регистрация, вход, восстановление).
 
+**Закрытый сайт (с 28.11.2026).** Задан `SITE_KEY` (Vercel → Environment Variables) — все маршруты, кроме
+`/api/health`, требуют пропуска: cookie `inflatia_pass` (HMAC ключа, HttpOnly) или действующей сессии аккаунта в
+запросе (тогда пропуск выдаётся сразу). Без пропуска открыты только `account`: `login`, `recover`, `gate`. `gate` с
+`key` — проверка ключа (20 попыток в час с адреса), с `token` — пропуск по сессии. Без пропуска — `403
+{"error":"Сайт закрыт…","closed":true}` и заголовок `X-Inflatia-Closed: 1` (браузер показывает экран ключа,
+`src/gate.jsx`). Вход, регистрация и восстановление тоже выдают пропуск. `SITE_KEY` не задан — сайт открыт.
+
 Ограничения частоты — по адресу клиента (`api/_lib/client-ip.js`): на сервере ONREZA — адрес, который записал доверенный
 прокси (`TRUST_PROXY_HOPS`, `CLIENT_IP_HEADER`), а не присланный браузером `X-Forwarded-For`.
 
@@ -28,6 +35,7 @@
 | `/api/reports` | POST | `send`, `crash`, `filter`, `me`, `list`, `status`, `status-many`, `delete`, `done-all`, `purge-done` | «Сообщить об ошибке», отчёты о сбоях, разбор жалоб владельцами | жалобы — по логину в час и втрое больше с адреса; сбои и фильтр — по адресу в час |
 | `/api/events` | POST | событие (`event`), `report` (владельцы) | обезличенные счётчики аналитики; отчёт владельцам | — |
 | `/api/research` | GET, POST | GET: `status`; POST: `enroll`, `resume`, `form`, `pretest`, `event`, `answer`, `progress`, `test`, `withdraw`; `export`, `purge` — по ключу исследователя (`X-Research-Token`) | исследование (своя таблица `inflatia_research`). **Закрыто**: `STUDY_STATUS = 'draft'` — всё, кроме `status`, отвечает 403 | запись — только с аккаунтом и годом рождения 18+; 300 записей в сутки; ответы — только после «начал урок» и по порядку заданий |
+| `/api/ask` | GET, POST | GET — `{on, perDay}`; POST `{token, mode: before\|after, question, context, history}` → `{answer, left, mode}` | «Спросить Инфлю» в уроке: вопрос нейросети о задании через любой API в формате OpenAI (`ASK_API_KEY`, `ASK_API_URL`, `ASK_MODEL`; `docs/mechanics.md`); до ответа — без готового ответа, после — разбор (`docs/mechanics.md`) | только с сессией (401); 6 в минуту и 40 в сутки на логин (429); без любой из трёх переменных или с моделью Claude — 503 `{off:true}`; сбой модели — 502; текст вопросов не хранится и не пишется в журнал |
 | `/api/health` | GET | `?proxy=1` — форма заголовков прокси (без адресов) | отвечает ли база, где работает сервер | — |
 
 Переменные окружения, которые читает сервер, — `docs/onreza.md`, «Переменные окружения».

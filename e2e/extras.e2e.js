@@ -309,9 +309,9 @@ test('«Персоналии» — урок на дороге юнита: три
   const shelf = page.getByTestId('prof-shelf');
   await shelf.scrollIntoViewIfNeeded();
   // в каждом юните «Персоналии» (пункт 2 от 08.11): «Люди отдачи» в «Заводе» — ещё трое; «Люди ценности» в «Базаре» — ещё двое, Менгер и Хайек (Смит — повтор)
-  await expect(page.getByTestId('gallery-count')).toHaveText('3 из 38');
+  await expect(page.getByTestId('gallery-count')).toHaveText('3 из 41');
   await expect(shelf.locator('[data-testid=gallery-person][data-met="true"]')).toHaveCount(3);
-  await expect(page.getByTestId('shelf-count')).toHaveText('2 из 12');
+  await expect(page.getByTestId('shelf-count')).toHaveText('2 из 13');
   await expect(page.getByTestId('shelf-read')).toHaveCount(0);
   await shelf.locator('[data-testid=shelf-book][data-book="smith-wealth"]').click();
   const book = page.getByTestId('book-reader');
@@ -1392,7 +1392,7 @@ test('«Нарисуй сам»: закраска — кисть с кругом
   await page.addInitScript(() => {
     if (localStorage.getItem('ems-textbook-v1')) return;
     const at = Date.now() - 86400000;
-    const ids = ['sc-i1', 'sc-i1b', 'sc-l1', 'sc-l2', 'sc-i2', 'sc-l3', 'sc-l4', 'sc-l5', 'sc-l6', 'sc-w', 'sc-s1', 'sc-radio', 'sc-g', 'sc-rev', 'sc-sum', 'lm-i1', 'lm-l1', 'lm-i2', 'lm-l2', 'lm-w', 'lm-s1', 'lm-radio', 'lm-g', 'lm-rev', 'lm-sum', 'hh-i1', 'hh-l1', 'hh-i2', 'hh-l2', 'hh-w', 'hh-s1', 'hh-radio', 'hh-g', 'hh-rev', 'hh-sum', 'tr-i1', 'tr-l1', 'tr-i2', 'tr-l2', 'tr-w', 'tr-s1', 'tr-radio', 'tr-g', 'tr-rev', 'tr-sum'];
+    const ids = ['sc-i1', 'sc-i1b', 'sc-l1', 'sc-l2', 'sc-i2', 'sc-l3', 'sc-l4', 'sc-l5', 'sc-l6', 'sc-w', 'sc-s1', 'sc-radio', 'sc-g', 'sc-rev', 'sc-sum', 'lm-i1', 'lm-l1', 'lm-i2', 'lm-l2', 'lm-w', 'lm-s1', 'lm-radio', 'lm-g', 'lm-rev', 'lm-sum', 'hh-i1', 'hh-l1', 'hh-i2', 'hh-l2', 'hh-w', 'hh-s1', 'hh-radio', 'hh-g', 'hh-rev', 'hh-sum', 'tr-i1', 'tr-l1', 'tr-i2', 'tr-l2', 'tr-w', 'tr-s1', 'tr-radio', 'tr-g', 'tr-rev', 'tr-sum', 'bz-i1', 'bz-l1', 'bz-i2', 'bz-l2', 'bz-w', 'bz-s1', 'bz-radio', 'bz-g', 'bz-rev', 'bz-sum'];
     localStorage.setItem('ems-textbook-v1', JSON.stringify({ learn: { lessons: Object.fromEntries(ids.map((id) => [id, { at, runs: 1, best: 90 }])) } }));
   });
   const { errors } = await openApp(page, '/', '{}', { tab: 'path' });
@@ -1487,7 +1487,7 @@ test('«Нарисуй сам», сложный процент: пунктир �
   test.setTimeout(120000);
   await page.addInitScript(() => {
     if (localStorage.getItem('ems-textbook-v1')) return;
-    const at = Date.now() - 86400000; const ids = ['sc-i1','sc-i1b','sc-i2','sc-l1','sc-l2','sc-l3','sc-l4','sc-l5','sc-l6','sc-w','sc-s1','sc-radio','sc-l-radio','sc-g','sc-rev','sc-sum','lm-i1','lm-i1b','lm-i2','lm-l1','lm-l2','lm-l3','lm-l4','lm-l5','lm-l6','lm-w','lm-s1','lm-radio','lm-l-radio','lm-g','lm-rev','lm-sum','hh-i1','hh-i1b','hh-i2','hh-l1','hh-l2','hh-l3','hh-l4','hh-l5','hh-l6','hh-w','hh-s1','hh-radio','hh-l-radio','hh-g','hh-rev','hh-sum', 'tr-i1', 'tr-l1', 'tr-i2', 'tr-l2', 'tr-w', 'tr-s1', 'tr-radio', 'tr-g', 'tr-rev', 'tr-sum','sd-i1','sd-i1b','sd-i2','sd-l1','sd-l2','sd-l3','sd-l4','sd-l5','sd-l6','sd-w','sd-s1','sd-radio','sd-l-radio','sd-g','sd-rev','sd-sum','el-i1','el-i1b','el-i2','el-l1','el-l2','el-l3','el-l4','el-l5','el-l6','el-w','el-s1','el-radio','el-l-radio','el-g','el-rev','el-sum','mf-i1','mf-i1b','mf-i2','mf-l1','mf-l2','mf-l3','mf-l4','mf-l5','mf-l6','mf-w','mf-s1','mf-radio','mf-l-radio','mf-g','mf-rev','mf-sum','mb-i1','mb-i1b','mb-i2','mb-l1','mb-l2','mb-l3','mb-l4','mb-l5','mb-l6','mb-w','mb-s1','mb-radio','mb-l-radio','mb-g','mb-rev','mb-sum','in-i1','in-i1b','in-i2','in-l1','in-l2','in-l3','in-l4','in-l5','in-l6','in-w','in-s1','in-radio','in-l-radio','in-g','in-rev','in-sum'];
+    const at = Date.now() - 86400000; const ids = ['sc-i1','sc-i1b','sc-i2','sc-l1','sc-l2','sc-l3','sc-l4','sc-l5','sc-l6','sc-w','sc-s1','sc-radio','sc-l-radio','sc-g','sc-rev','sc-sum','lm-i1','lm-i1b','lm-i2','lm-l1','lm-l2','lm-l3','lm-l4','lm-l5','lm-l6','lm-w','lm-s1','lm-radio','lm-l-radio','lm-g','lm-rev','lm-sum','hh-i1','hh-i1b','hh-i2','hh-l1','hh-l2','hh-l3','hh-l4','hh-l5','hh-l6','hh-w','hh-s1','hh-radio','hh-l-radio','hh-g','hh-rev','hh-sum', 'tr-i1', 'tr-l1', 'tr-i2', 'tr-l2', 'tr-w', 'tr-s1', 'tr-radio', 'tr-g', 'tr-rev', 'tr-sum','bz-i1','bz-l1','bz-i2','bz-l2','bz-w','bz-s1','bz-radio','bz-g','bz-rev','bz-sum','sd-i1','sd-i1b','sd-i2','sd-l1','sd-l2','sd-l3','sd-l4','sd-l5','sd-l6','sd-w','sd-s1','sd-radio','sd-l-radio','sd-g','sd-rev','sd-sum','el-i1','el-i1b','el-i2','el-l1','el-l2','el-l3','el-l4','el-l5','el-l6','el-w','el-s1','el-radio','el-l-radio','el-g','el-rev','el-sum','mf-i1','mf-i1b','mf-i2','mf-l1','mf-l2','mf-l3','mf-l4','mf-l5','mf-l6','mf-w','mf-s1','mf-radio','mf-l-radio','mf-g','mf-rev','mf-sum','mb-i1','mb-i1b','mb-i2','mb-l1','mb-l2','mb-l3','mb-l4','mb-l5','mb-l6','mb-w','mb-s1','mb-radio','mb-l-radio','mb-g','mb-rev','mb-sum','in-i1','in-i1b','in-i2','in-l1','in-l2','in-l3','in-l4','in-l5','in-l6','in-w','in-s1','in-radio','in-l-radio','in-g','in-rev','in-sum'];
     localStorage.setItem('ems-textbook-v1', JSON.stringify({ learn: { lessons: Object.fromEntries(ids.map((id) => [id, { at, runs: 1, best: 90 }])), levels: { start: { at } } } }));
   });
   const { errors } = await openApp(page, '/', '{}', { tab: 'path' });
@@ -1643,8 +1643,10 @@ test('особые уроки 22.11: «Назад» в «Нарисуй сам»
   await expect(g.getByTestId('draw-feedback')).toHaveAttribute('data-ok', 'true');
   await g.getByTestId('draw-next').click();
   await expect(g).toHaveAttribute('data-task', '1');
-  // «Назад» — прошлый шаг для просмотра: решение на графике, рисовать нельзя; «Вернуться» — к текущему
-  await g.getByTestId('draw-back').click();
+  // назад — касанием полосы прогресса вверху (кнопки «←» внизу нет, как в обычном уроке): прошлый шаг для просмотра —
+  // решение на графике, рисовать нельзя; «Вернуться» — к текущему
+  await expect(g.getByTestId('draw-foot').getByTestId('draw-back')).toHaveCount(0);
+  await g.getByTestId('special-progress').getByTestId('lesson-back').click();
   await expect(g.getByTestId('draw-peek')).toContainText('Шаг 1 из');
   // на прошлом шаге поле не принимает точки, проверки нет
   await expect(ink).toHaveClass(/\boff\b/);

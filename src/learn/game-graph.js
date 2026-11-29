@@ -91,6 +91,11 @@ export function gameGraph(inst, st) {
     return g(CHARTS.elasticity, { a, b, p: 25 }, { P: (a * e) / (b * (1 + e)) }, [{ P: 5 }, { P: 45 }], 'elasticity');
   }
   if (chart === 'costs') return g(CHARTS.costs, { fc: 100, a: 20, b: 6, c: 1 }, { fc: 100 + 70 * (st.fc || 0), da: 8 * (st.vc || 0) }, [{ fc: 170, da: 8 }], 'costs');
+  // «Своё дело»: сдвиг ±1 — постоянные ±400 кр., запчасти ±8 кр., цена ±10 кр. за починку
+  if (chart === 'breakeven') {
+    const live = { F: 1200 + 400 * (st.F || 0), c: 20 + 8 * (st.c || 0), P: 60 + 10 * (st.P || 0) };
+    return g(CHARTS.breakeven, { P: 60, c: 20, F: 1200, q: 80 }, live, [{ F: 1840, c: 33, P: 44 }, { F: 560, c: 7, P: 76 }], 'breakeven');
+  }
   if (chart === 'power' || chart === 'markup') return g(POWER(chart === 'markup'), {}, { m: st.m }, [{ m: 0 }, { m: 1 }], chart);
   return null;
 }
