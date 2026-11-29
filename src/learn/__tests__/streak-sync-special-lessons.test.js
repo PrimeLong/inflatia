@@ -56,7 +56,8 @@ describe('«Чтение» на алмаз', async () => {
   const { READINGS, quizWho, isReadGem } = await import('../reading.js');
   const { markReadGem } = await import('../../textbook/learn-state.js');
   const { courseLevel } = await import('../grade.js');
-  it('«Кто это сказал?»: у каждой цитаты верный ответ среди вариантов; авторы подборки и один чужой; цитата — до 12 слов', () => {
+  // с 29.11 вместо начала цитаты — пересказ мысли страницы (пункт владельца 29.11, п. 1): начало можно было запомнить, не поняв
+  it('«Чья это мысль?»: у каждой мысли верный ответ среди вариантов; авторы подборки и один чужой; мысль — пересказом', () => {
     READINGS.forEach((r) => {
       const q = quizWho(r);
       expect(q).toHaveLength(r.pages.length);
@@ -66,9 +67,9 @@ describe('«Чтение» на алмаз', async () => {
         expect(it.options.length, r.id).toBeGreaterThanOrEqual(2);
         const own = new Set(r.pages.map((p) => p.author));
         expect(it.options.filter((o) => ![...own].some((a) => o.startsWith(`${a},`))), r.id).toHaveLength(1);
-        expect(it.quote.replace(/…$/, '').split(/\s+/).length, r.id).toBeLessThanOrEqual(12);
-        expect(r.pages[it.k].quote.startsWith(it.quote.replace(/…$/, '')), r.id).toBe(true);
-        expect(it.quote, r.id).not.toMatch(/[,;:]…$/);
+        expect(it.quote.split(/\s+/).length, r.id).toBeLessThanOrEqual(30);
+        expect(it.quote, r.id).toBe(r.pages[it.k].gist);
+        expect(r.pages[it.k].quote.startsWith(it.quote.split(/\s+/).slice(0, 5).join(' ')), r.id).toBe(false);
       });
     });
   });
