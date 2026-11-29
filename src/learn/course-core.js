@@ -213,8 +213,13 @@ export function pathState(learn) {
       lessons.push({ id: l.id, no: l.no, title: l.title, done, open, diamond: !!(done && entry.diamond), ...(skipped ? { skipped: true } : {}), ...(fixLock ? { fixLock: true } : {}),
         ...(waits.length && !tested ? { waits: waits.map((e) => e.type) } : {}), ...(levelWait ? { levelWait } : {}) });
     });
+    /* пропущенный «Слушай» пускает дальше внутри юнита, но не в следующий юнит: юнит не закончен, пока он не пройден
+       (пункт владельца 29.11, п. 7: «доступен следующий юнит, хотя я пропустил „Слушай“, то есть не закончил») */
+    const skippedLeft = !tested && lessons.find((l) => l.skipped && !l.done);
+    if (skippedLeft) prevDone = false;
     const current = lessons.find((l) => l.open && !l.done && !l.skipped) || lessons.waiting || lessons.find((l) => l.open && !l.done) || null;
-    out.push({ course: u, lessons: [...lessons], current, complete: lessons.every((l) => l.done), tested, fix: lessons.fix || null, waiting: lessons.waiting || null });
+    out.push({ course: u, lessons: [...lessons], current, complete: lessons.every((l) => l.done), tested, fix: lessons.fix || null, waiting: lessons.waiting || null,
+      ...(skippedLeft ? { skippedLeft: skippedLeft.id } : {}) });
     if (pending) pending.st = out[out.length - 1];
   });
   // последний уровень с уроками: его большое повторение — после последнего юнита

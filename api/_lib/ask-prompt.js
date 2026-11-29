@@ -8,9 +8,13 @@
      after  — ответ уже дан: можно разбирать, почему верно или нет, «а если бы…».
    Модуль чистый: строки только собирает, ничего не отправляет. */
 
-export const ASK_MODES = ['before', 'after'];
+/* режимы (пункты владельца 29.11): before / after — задание урока; book — фрагмент учебника или книги полки, о котором
+   спросили (п. 11: «нейросеть нужна и в учебник»); persona — разговор с автором цитаты из «Чтения» (п. 3: «диалог
+   с „человеком“ в книге»); grade — проверка письменного ответа по критериям (п. 9 и 8: «проверка письменных заданий», ЕГЭ и ОГЭ) */
+export const ASK_MODES = ['before', 'after', 'book', 'persona'];
 // пределы: вопрос, реплика истории, поля задания — чтобы запрос оставался коротким и дешёвым
-export const ASK_LIMITS = { question: 500, turn: 1500, turns: 8, prompt: 1500, option: 300, options: 8, explain: 1500, answer: 600, title: 120 };
+export const ASK_LIMITS = { question: 500, turn: 1500, turns: 8, prompt: 1500, option: 300, options: 8, explain: 1500, answer: 600, title: 120,
+  text: 2500, work: 3000, criteria: 8, criterion: 400 };
 
 const clean = (v, max) => (typeof v === 'string' || typeof v === 'number'
   ? Array.from(String(v)).filter((ch) => ch === '\n' || ch.charCodeAt(0) >= 32).join('').replace(/[ \t]+/g, ' ').trim().slice(0, max) : '');
@@ -25,8 +29,18 @@ export function cleanContext(c) {
     options: (Array.isArray(x.options) ? x.options : []).slice(0, L.options).map((o) => clean(o, L.option)).filter(Boolean),
     correct: clean(x.correct, L.answer), explain: clean(x.explain, L.explain),
     answer: clean(x.answer, L.answer), ok: x.ok === true ? true : x.ok === false ? false : null,
+    // учебник и книги: глава и фрагмент; автор цитаты — для разговора с ним
+    chapter: clean(x.chapter, L.title), text: clean(x.text, L.text),
+    author: clean(x.author, L.title), years: clean(x.years, 40), book: clean(x.book, L.title * 2), year: clean(x.year, 12),
+    quote: clean(x.quote, L.text), context: clean(x.context, L.explain),
+    // письменное задание: формулировка, критерии с баллами и образец
+    test: clean(x.test, 20), no: clean(x.no, 10),
+    criteria: (Array.isArray(x.criteria) ? x.criteria : []).slice(0, L.criteria)
+      .map((k) => ({ name: clean(k && k.name, L.criterion), max: Math.max(0, Math.min(5, Math.round(Number(k && k.max) || 0))) })).filter((k) => k.name && k.max),
+    sample: clean(x.sample, L.explain),
   };
 }
+export const cleanWork = (w) => clean(w, ASK_LIMITS.work);
 // история разговора: чередование ученик — Инфля, последние реплики
 export function cleanHistory(h) {
   return (Array.isArray(h) ? h : []).slice(-ASK_LIMITS.turns)
@@ -51,8 +65,30 @@ const AFTER = `Сейчас режим «после ответа»: ученик
 Можно называть правильный ответ, объяснять, почему его ответ верен или нет, разбирать ошибку своими словами и отвечать на «а если бы…».
 Если ответ был неверным, начни с того, что в рассуждении было верно, а потом покажи, где оно разошлось с правильным.`;
 
+const BOOK = `Сейчас ученик читает учебник (или книгу на полке курса) и выделил фрагмент — вопрос о нём.
+Объясни простыми словами, что здесь сказано и зачем; можно дать пример и показать, как это считается. Ответы и решения здесь называть можно.
+Если фрагмент — формула или обозначение, расшифруй каждую букву.`;
+
+// разговор с автором цитаты из «Чтения» (src/learn-reading.jsx)
+function personaSystem(c) {
+  return `Ты — ${c.author}${c.years ? ` (${c.years})` : ''}, экономист, автор ${c.book || 'своих работ'}${c.year ? `, ${c.year}` : ''}. С тобой разговаривает школьник, который только что прочитал твои слова:
+«${c.quote}»
+${c.context ? `Когда и зачем это написано: ${c.context}
+` : ''}
+Отвечай от первого лица, как ответил бы ты сам: твои взгляды, твоё время, твои примеры. Ты знаешь только то, что было при твоей жизни; о том, что случилось позже, честно скажи, что этого уже не застал, но можешь порассуждать по своим принципам.
+Не выдумывай цитат: если пересказываешь свои мысли, говори «я писал примерно так». Если о своей жизни чего-то не помнишь точно — так и скажи.
+Говори на «вы», спокойно и просто — так, чтобы понял школьник. Отвечай коротко: 3–6 предложений, не больше 110 слов. Без эмодзи, без LaTeX, без заголовков.
+Не уходи от экономики и своих работ дальше, чем на фразу. Никаких советов, куда вложить деньги, и никаких призывов к насилию; о спорных политических вопросах — только как о споре экономистов твоего времени.
+Ты не Инфля и не нейросеть в этом разговоре — ты автор. Но если тебя прямо спросят, настоящий ли ты, честно скажи, что это учебная беседа: отвечает нейросеть по твоим работам.`;
+}
+
 export function askSystem(ctx, mode) {
   const c = cleanContext(ctx);
+  if (mode === 'persona') return personaSystem(c);
+  if (mode === 'book') {
+    const lines = [c.chapter && `Глава: ${c.chapter}.`, c.unit && `Тема: ${c.unit}.`, c.text && `Фрагмент:\n${c.text}`].filter(Boolean);
+    return `${VOICE.replace('Ты помогаешь ученику прямо в уроке.', 'Ты помогаешь ученику с учебником.').replace('Говоришь только об экономике, об этом задании и этом уроке.', 'Говоришь только об экономике и об этом фрагменте.')}\n\n${BOOK}\n\n${lines.join('\n')}`;
+  }
   const lines = [
     c.unit && `Юнит: ${c.unit}.`, c.lesson && `Урок: ${c.lesson}.`, c.kind && `Вид задания: ${c.kind}.`,
     c.prompt && `Условие: ${c.prompt}`,
@@ -64,10 +100,40 @@ export function askSystem(ctx, mode) {
   return `${VOICE}\n\n${mode === 'after' ? AFTER : BEFORE}\n\nЗадание, о котором спрашивают:\n${lines.join('\n')}`;
 }
 
+/* ПРОВЕРКА ПИСЬМЕННОГО ОТВЕТА: модель ставит баллы по критериям задания и пишет короткий отзыв. Ответ — только JSON:
+   { points, max, criteria: [{ name, got, max, why }], comment }. Баллы сервер ещё раз ограничивает (parseGrade) */
+export function gradeSystem(ctx) {
+  const c = cleanContext(ctx);
+  const max = c.criteria.reduce((a, k) => a + k.max, 0);
+  return `Ты — внимательный учитель экономики. Проверяешь письменный ответ школьника${c.test ? ` к заданию ${c.test}${c.no ? ` № ${c.no}` : ''}` : ''} по критериям — строго, как эксперт экзамена, но доброжелательно.
+Задание: ${c.prompt}
+${c.text ? `Текст к заданию:\n${c.text}\n` : ''}Критерии (балл за каждый — от 0 до указанного):
+${c.criteria.map((k, i) => `К${i + 1}. ${k.name} — до ${k.max}`).join('\n')}
+${c.sample ? `Образец верного ответа (другие верные формулировки тоже засчитываются): ${c.sample}\n` : ''}
+Проверяй только то, что написал ученик; не додумывай за него. Ошибки в экономике — снижают балл, мелкие опечатки — нет.
+Верни ТОЛЬКО JSON без пояснений вокруг: {"criteria":[{"got":число,"why":"одна фраза"}],"comment":"2–3 предложения на «вы»: что получилось и что добавить, чтобы получить больше"} — в criteria столько элементов и в том же порядке, сколько критериев (${c.criteria.length}). Максимум — ${max}.`;
+}
+// разбор ответа модели на проверку: баллы — целые, в пределах критерия; что-то пошло не так — null
+export function parseGrade(text, ctx) {
+  const c = cleanContext(ctx);
+  const m = String(text || '').match(/\{[\s\S]*\}/);
+  if (!m) return null;
+  let j; try { j = JSON.parse(m[0]); } catch { return null; }
+  if (!j || !Array.isArray(j.criteria)) return null;
+  const crit = c.criteria.map((k, i) => {
+    const g = j.criteria[i] || {};
+    return { name: k.name, max: k.max, got: Math.max(0, Math.min(k.max, Math.round(Number(g.got) || 0))), why: clean(g.why, 300) };
+  });
+  return { criteria: crit, points: crit.reduce((a, k) => a + k.got, 0), max: crit.reduce((a, k) => a + k.max, 0), comment: clean(j.comment, 700) };
+}
+
 /* ответ-заглушка: без ключа API, в тестах и при разработке (ASK_MOCK=1). Отвечает тем, что есть в задании, — так видно, что
    до ответа помощник не выдаёт ответ, а после — разбирает */
 export function mockAnswer(ctx, mode, question) {
   const c = cleanContext(ctx);
+  if (mode === 'grade') return JSON.stringify({ criteria: c.criteria.map((k, i) => ({ got: i === 0 ? k.max : 0, why: i === 0 ? 'Это есть в ответе.' : 'Этого в ответе пока нет.' })), comment: 'Начало верное. Добавьте то, что требуют остальные критерии.' });
+  if (mode === 'persona') return `Я ${c.author}. Когда я писал эти слова, я думал о том, как люди выбирают. (Вы спросили: «${cleanQuestion(question).slice(0, 80)}».)`;
+  if (mode === 'book') return `Здесь сказано вот что: ${c.text.slice(0, 160)}… Это значит, что ${c.chapter || 'в этой главе'} речь о главной идее темы.`;
   const first = (c.prompt.split(/(?<=[.?!])\s/)[0] || 'условие').slice(0, 160);
   if (mode === 'after') {
     return `${c.ok === false ? 'Давайте разберём, где рассуждение разошлось. ' : 'Да, так и есть. '}Правильный ответ: ${c.correct || 'смотрите разбор'}. ${c.explain ? c.explain.slice(0, 220) : ''}`.trim();

@@ -1077,6 +1077,15 @@ describe('«Слушай» можно пропустить с билета ур�
     expect(st.lessons.find((l) => l.id === next.id).open).toBe(true);
     expect(st.current.id).toBe(next.id);
     expect(st.complete).toBe(false);
+    // следующий юнит — только когда пройден и «Слушай» (пункт владельца 29.11, п. 7): всё остальное юнита пройдено — первый урок следующего закрыт
+    let all = s; unit.lessons.filter((l) => l.id !== listen.id).forEach((l) => { all = finishLesson(all, l.id, { xp: 10, accuracy: 100, now: at + 1 }); });
+    const order = pilotUnits().map((x) => x.id); const nextUnit = order[order.indexOf('supply-demand') + 1];
+    const stAll = pathState(all);
+    expect(stAll.find((x) => x.course.id === 'supply-demand')).toMatchObject({ complete: false, skippedLeft: listen.id });
+    expect(stAll.find((x) => x.course.id === 'supply-demand').current.id).toBe(listen.id);
+    if (nextUnit) expect(stAll.find((x) => x.course.id === nextUnit).lessons[0].open).toBe(false);
+    const doneAll = finishLesson(all, listen.id, { xp: 10, accuracy: 100, now: at + 3 });
+    if (nextUnit) expect(pathState(doneAll).find((x) => x.course.id === nextUnit).lessons[0].open).toBe(true);
     // отметка переживает слияние устройств; пройденный урок — уже не «пропущен»
     expect(mergeLearn(s, emptyLearn()).skipped[listen.id]).toBe(at + 1);
     s = finishLesson(s, listen.id, { xp: 10, accuracy: 100, now: at + 2 });

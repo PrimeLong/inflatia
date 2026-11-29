@@ -49,6 +49,9 @@ import { symbolsOf } from './textbook/symbols.js';
 import { inCrowns, sceneInCrowns } from './learn/money.js';
 import { ReportFlag, REPORT_CSS, exerciseContext, flatText } from './learn-report.jsx';
 import { loadAccount } from './account.jsx';
+import { buyAskPack } from './ask-pack.js';
+import { GradeBox, OPEN_CRITERIA } from './grade-box.jsx';
+import { VoiceButton, appendSpoken } from './voice-input.jsx';
 import { DsRoot, Button, IconButton, Card, Heading, AnswerBar, Sheet } from './ds.jsx';
 import { ArtStyle, Guilloche, Rosette, ProgressChart, InflaMeter, CoinShower, CountUp, useReducedMotion, useMedia } from './ds-art.jsx';
 import { placeOf, unitColor, DIAMOND_COLOR, dsThemeId } from './ds-tokens.js';
@@ -64,11 +67,8 @@ import { Zoomable } from './zoom-view.jsx';
 import { CSS, GuestSave, nextLevelText, bareTitle } from './learn.jsx';
 // «Спросить Инфлю» (src/learn-ask.jsx) — отдельным файлом: грузится на первом «Спросить»
 const AskPanel = React.lazy(() => import('./learn-ask.jsx'));
-/* подключён ли помощник (GET /api/ask → on): один запрос на запуск приложения. Не подключён, сбой, нет сети — кнопки
-   «Спросить» нет вовсе: не показываем то, что не работает */
-let askOnP = null;
-const askOn = () => (askOnP || (askOnP = fetch('/api/ask', { credentials: 'same-origin' })
-  .then((r) => (r.ok ? r.json() : {})).then((d) => !!d && d.on === true).catch(() => false)));
+// подключён ли помощник — src/ask-on.js
+import { askOn } from './ask-on.js';
 
 // ответы для e2e-тестов: только если тест сам включил флаг
 const testAnswer = (inst) => {
@@ -631,9 +631,13 @@ function ExerciseView({ inst, resp, setResp, locked, fb, ctx = noopCtx, onSubmit
       return (
         <div>
           <div className="ln-prompt ds-text tb-body"><Blocks blocks={inst.prompt} ctx={ctx} /></div>
-          <textarea className="ds-field" data-testid="open-answer" value={val} disabled={locked} rows={5} maxLength={600}
-            onChange={(e) => setResp(e.target.value)} aria-label="Ваш ответ" placeholder="Как бы вы поступили и почему? Пара предложений — своими словами."
-            style={{ width: '100%', fontSize: 16, lineHeight: 1.45, resize: 'vertical', minHeight: 120 }} />
+          <div style={{ position: 'relative' }}>
+            <textarea className="ds-field" data-testid="open-answer" value={val} disabled={locked} rows={5} maxLength={600}
+              onChange={(e) => setResp(e.target.value)} aria-label="Ваш ответ" placeholder="Как бы вы поступили и почему? Пара предложений — своими словами."
+              style={{ width: '100%', fontSize: 16, lineHeight: 1.45, resize: 'vertical', minHeight: 120, paddingRight: 50 }} />
+            {/* сказать, а не печатать (src/voice-input.jsx) */}
+            {!locked && <span style={{ position: 'absolute', right: 8, bottom: 10 }}><VoiceButton testid="open-voice" onText={(t) => setResp(appendSpoken(val, t).slice(0, 600))} /></span>}
+          </div>
           {!locked && val.trim().length < OPEN_MIN && <div className="ds-sub" style={{ fontSize: 13, marginTop: 4 }}>Ещё пару слов — и можно отвечать.</div>}
         </div>
       );
@@ -1125,6 +1129,10 @@ function Runner({ run, learn, update, onClose, onOpenBook, hidden, guest = false
         {inst.kind === 'open' && inst.explain && (
           <div className="tb-body" style={{ fontSize: 15, color: 'inherit' }} data-testid="open-review"><b>Разбор.</b> <Blocks blocks={inst.explain} ctx={noopCtx} /></div>
         )}
+        {/* свой ответ проверяет Инфля — баллы по критериям и что добавить (src/grade-box.jsx); без помощника — только разбор */}
+        {inst.kind === 'open' && !fb.skipped && typeof resp === 'string' && (
+          <GradeBox key={inst.uid} task={{ prompt: flatText(inst.prompt), criteria: inst.criteria || OPEN_CRITERIA, sample: flatText(inst.explain) }} work={resp} />
+        )}
         {GAME_KINDS.includes(inst.kind) && <div style={{ fontSize: 15 }} data-testid="game-result">{gameLine(inst, resp)}{!fb.ok && ` Для зачёта нужно: ${answerText(inst)}.`}</div>}
         {/* «не засчитано» читалось как «урок не засчитан» — а урок с игрой пройден в любом случае (docs/mechanics.md) */}
         {GAME_KINDS.includes(inst.kind) && !fb.ok && run.mode === 'lesson' && <div style={{ fontSize: 15, marginTop: 4 }} data-testid="game-lesson-note">Урок это не отменяет — он будет пройден, только без алмаза.</div>}
@@ -1381,7 +1389,7 @@ function Runner({ run, learn, update, onClose, onOpenBook, hidden, guest = false
           </div>
           {ask && askable && (
             <React.Suspense fallback={null}>
-              <AskPanel context={askContext(inst)} mode={fb && !fb.empty ? 'after' : 'before'} threadKey={inst.uid} onAsked={asked} onClose={() => setAsk(false)} origin={inflaRef} onDock={setAskDock} />
+              <AskPanel context={askContext(inst)} mode={fb && !fb.empty ? 'after' : 'before'} threadKey={inst.uid} onAsked={asked} onClose={() => setAsk(false)} origin={inflaRef} onDock={setAskDock} onBuy={() => buyAskPack({ learn, update })} />
             </React.Suspense>
           )}
         </>

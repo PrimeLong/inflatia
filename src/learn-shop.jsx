@@ -57,7 +57,7 @@ export function GardenLoading() {
 }
 const DustGame = React.lazy(() => import('./learn-dust.jsx'));
 import {
-  balance, rateOn, rateHistory, priceOf, crownsOn, inflationInfo, buy, setWear, outfitOf, deskOf, themeOf, FREEZE, BOOST, WARDROBE, OUTFIT_BY_ID, SLOT_LABEL, shopDay, boostActive, DEAL_OFF,
+  balance, rateOn, rateHistory, priceOf, crownsOn, inflationInfo, buy, setWear, outfitOf, deskOf, themeOf, FREEZE, BOOST, ASK_PACK, WARDROBE, OUTFIT_BY_ID, SLOT_LABEL, shopDay, boostActive, DEAL_OFF,
   policyInfo, takePolicy, cancelPolicy, PREMIUM, coinsWord, plural, hasClaim, PIGGY, piggyState, piggyPut, piggyTake, piggyAdd, topupRate, piggyValue, forgone, REAL_RATE, realCurve, weekRate,
   yearGrowth, rewardInfo,
 } from './learn/rewards.js';
@@ -65,6 +65,7 @@ import { Rag, PolishBottle, CleanLog } from './learn-rag.jsx';
 import { DUST, dustDone, dustItem, dustPerDay, CLOTH, hasCloth, buyCloth, clothReturn, clothPaybackDays, POLISH, hasPolish, buyPolish, polishReturn, polishPaybackDays,
   LOG, hasLog, buyLog, logReturn, logStreak, logKey, logPaybackDays } from './learn/dust.js';
 import { createPreview, PREVIEW } from './learn/record-preview.js';
+import { buyAskPack } from './ask-pack.js';
 import { dayOf, addDays, dayStart, ownedFreezes, rolloverLocal } from './textbook/learn-state.js';
 
 
@@ -179,7 +180,9 @@ const recordMusic = {
   pause: () => { const np = Audio.nowPlaying(); setMusicPaused({ id: np.id, offset: np.position }); Audio.setMusic(false); },
   resume: () => { setMusicPaused(null); Audio.setMusic(true); },
 };
-const preview = createPreview({ make: (url) => { const a = new window.Audio(url); a.preload = 'auto'; a.volume = 0.8; return a; }, music: recordMusic });
+// громкость фрагмента — как у музыки в проигрывателе: общая громкость × шина музыки (src/audio/engine.js, musicBus 0,55)
+const previewVolume = () => Math.max(0, Math.min(1, (Audio.opts.volume ?? 0.6) * 0.55));
+const preview = createPreview({ make: (url) => { const a = new window.Audio(url); a.preload = 'auto'; a.volume = previewVolume(); return a; }, music: recordMusic });
 function RecordDisc({ o }) {
   const snap = useSyncExternalStore(preview.subscribe, preview.get);
   const mine = snap.id === o.id;
@@ -190,7 +193,7 @@ function RecordDisc({ o }) {
   useEffect(() => () => preview.leave(o.id), [o.id]);
   useEffect(() => {
     if (!on) { setLeft(PREVIEW_SECONDS); return undefined; }
-    const tick = () => setLeft(Math.max(0, PREVIEW_SECONDS - (Date.now() - snap.startedAt) / 1000));
+    const tick = () => { setLeft(Math.max(0, PREVIEW_SECONDS - (Date.now() - snap.startedAt) / 1000)); preview.setVolume(previewVolume()); };
     tick(); const id = setInterval(tick, 250);
     return () => clearInterval(id);
   }, [on, snap.startedAt]);
@@ -215,7 +218,47 @@ function RecordDisc({ o }) {
     </>
   );
 }
+/* «10 вопросов Инфле» (src/learn/rewards.js, ASK_PACK): сначала сервер зачисляет пакет (api/ask.js, action: 'buy'), и только
+   потом списываются монеты — не ответил сервер, нет связи или помощник не подключён — монеты остаются у ученика */
+function AskPackCard({ learn, update, now, day, onMsg }) {
+  const [st, setSt] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const account = loadAccount();
+  const refresh = () => {
+    if (!account) return;
+    fetch('/api/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify({ token: account.token, action: 'status' }) })
+      .then((r) => (r.ok ? r.json() : null)).then((d) => { if (d) setSt(d); }).catch(() => {});
+  };
+  useEffect(refresh, []); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!st || !st.on) return null;
+  const price = priceOf(ASK_PACK.id, day);
+  const doBuyPack = async () => {
+    if (busy) return;
+    setBusy(true);
+    const r = await buyAskPack({ learn, update, now });
+    setBusy(false);
+    Audio.play(r.ok ? 'register' : 'down');
+    if (r.ok) setSt((x) => ({ ...x, credits: r.credits }));
+    onMsg({ ok: r.ok, text: r.text });
+  };
+  return (
+    <Card style={{ margin: '0 0 16px' }} data-testid="shop-ask-pack">
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+        <Rosette size={54} opacity={0.5}><Mascot mood="hello" size={28} still react={false} /></Rosette>
+        <div style={{ flex: 1 }}>
+          <div style={{ fontWeight: 700 }}>{ASK_PACK.title}</div>
+          <div className="ds-sub" style={{ fontSize: 13, lineHeight: 1.35 }}>{ASK_PACK.text}</div>
+          <div className="ds-sub" style={{ fontSize: 12.5, marginTop: 4 }} data-testid="ask-pack-status">Сегодня бесплатных осталось: {st.left} из {st.perDay}{st.credits ? ` · купленных: ${st.credits}` : ''}</div>
+          <div className="rw-price">{price} <span style={{ fontWeight: 400 }}>мон.</span><small>{crownsOn(ASK_PACK.id, day)} кр.</small></div>
+        </div>
+        <Button small disabled={busy} onClick={doBuyPack} data-testid="buy-ask-pack">Купить</Button>
+      </div>
+    </Card>
+  );
+}
 function playRecord(o) {
+  // звучит фрагмент — передаём ему эстафету: он замолкает, а проигрыватель сразу играет поставленную пластинку
+  preview.handoff();
   Audio.prime(); Audio.play('paper');
   setMusicPaused(null); setLearnMusic(true);
   Audio.setMusic(true); Audio.setPlaylist('records'); Audio.playTrack(o.track);
@@ -696,6 +739,7 @@ export function ShopView({ learn, update, now = Date.now(), focus = null }) {
             <p className="sh-intro">Не вещи, а сделки: вклад под процент, страховка серии и двойной опыт.</p>
             {featureOpen(learn, 'piggy') ? <PiggyCard learn={learn} update={update} now={now} b={b} onMsg={setMsg} /> : <FeatureLocked id="piggy" learn={learn} compact />}
             <PolicyCard learn={learn} update={update} now={now} b={b} onMsg={setMsg} />
+            <AskPackCard learn={learn} update={update} now={now} day={day} onMsg={setMsg} />
             <Card style={{ margin: '0 0 16px' }} data-testid="shop-boost">
               <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                 <Rosette size={54} opacity={0.5}><Zap size={24} color="var(--ds-gold)" aria-hidden="true" /></Rosette>

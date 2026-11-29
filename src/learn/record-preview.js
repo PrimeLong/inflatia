@@ -49,5 +49,10 @@ export function createPreview({ make, music, seconds = PREVIEW.seconds, timeoutM
   }
   // пластинка ушла с экрана: её фрагмент — стоп
   const leave = (id) => { if (cur && cur.id === id) stop(); };
-  return { play, stop, leave, get: () => snap, subscribe: (f) => { subs.add(f); return () => subs.delete(f); } };
+  /* «Поставить» во время фрагмента: фрагмент замолкает, а проигрыватель НЕ возобновляется со старой пьесы — дальше играет
+     поставленная пластинка (пункт владельца 29.11, п. 6: «включить предпрослушивание и нажать „Поставить“ — играют две песни») */
+  const handoff = () => { drop(); held = false; set({ id: null, status: 'idle', startedAt: 0, failed: null }); };
+  // громкость фрагмента — за громкостью проигрывателя, и меняется вместе с ней (п. 6: «громкость предпросмотра не подчиняется проигрывателю»)
+  const setVolume = (v) => { if (cur) { try { cur.a.volume = Math.max(0, Math.min(1, v)); } catch { /* не поддерживается */ } } };
+  return { play, stop, leave, handoff, setVolume, get: () => snap, subscribe: (f) => { subs.add(f); return () => subs.delete(f); } };
 }

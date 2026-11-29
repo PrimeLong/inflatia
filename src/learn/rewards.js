@@ -145,6 +145,10 @@ export function policyInfo(s, now = Date.now()) {
   };
 }
 export const BOOST = { id: 'boost', title: 'Двойной опыт', crowns: 40, minutes: 30, text: 'Полчаса после покупки уроки дают вдвое больше опыта.' };
+/* «Вопросы Инфле» (пункт владельца 29.11, п. 4: «конкретное ограничение запросов и их покупка в магазине»): бесплатных — 15 в день
+   (api/ask.js, ASK_FREE_PER_DAY), пакет — ещё 10, тратится после бесплатных и не сгорает до конца дня. Сервер зачисляет пакет
+   сам (api/ask.js, action: 'buy'), монеты списываются здесь — только когда сервер ответил «зачислено» (src/learn-shop.jsx) */
+export const ASK_PACK = { id: 'ask-pack', title: '10 вопросов Инфле', crowns: 35, size: 10, text: 'Когда бесплатные 15 вопросов на сегодня кончились, Инфля ответит ещё на 10 — в уроке, учебнике и «Чтении».' };
 export const OUTFITS = [
   { id: 'cap', slot: 'head', title: 'Кепка торговца', crowns: 25 },
   { id: 'beret', slot: 'head', title: 'Берет гравёра', crowns: 35 },
@@ -215,7 +219,7 @@ export const WARDROBE = OUTFITS.filter((o) => !LESSON_SLOTS.includes(o.slot));
 export const SLOT_LABEL = { head: 'Голова', face: 'Лицо', neck: 'Шея', hand: 'В руке', frame: 'Рамка' };
 export const SHOWCASE_SIZE = 6;
 export const DEAL_OFF = 0.3;
-const itemOf = (id) => (id === FREEZE.id ? FREEZE : id === BOOST.id ? BOOST : OUTFIT_BY_ID[id]);
+const itemOf = (id) => (id === FREEZE.id ? FREEZE : id === BOOST.id ? BOOST : id === ASK_PACK.id ? ASK_PACK : OUTFIT_BY_ID[id]);
 /* Витрина дня: порядок обычных вещей задаёт дата (у всех учеников один), купленные до
    сегодняшнего дня пропускаются; скидка дня — на первую вещь витрины. Купленное сегодня
    остаётся на своём месте («Надеть»): витрина и скидка дня от покупки не меняются, только
@@ -276,7 +280,7 @@ export function buy(s, id, now = Date.now()) {
   const price = priceOf(id, day, s);
   if (id === FREEZE.id) return { s, ok: false, reason: 'Страховка серии теперь — полис с еженедельным взносом: оформите его в лавке' };
   if (id === BOOST.id && boostActive(s, now)) return { s, ok: false, reason: 'Двойной опыт уже действует' };
-  const outfit = id !== FREEZE.id && id !== BOOST.id;
+  const outfit = id !== FREEZE.id && id !== BOOST.id && id !== ASK_PACK.id;
   if (outfit && (s.owned || {})[id]) return { s, ok: false, reason: 'Уже куплено' };
   if (outfit && item.reward) return { s, ok: false, reason: 'Эту рамку не купить: она — награда за 13 тыкв на Хеллоуин' };
   if (outfit && item.season && !halloweenOn(day)) return { s, ok: false, reason: 'Хеллоуинские вещи продаются только на Хеллоуин — с 16 октября по 2 ноября' };
@@ -285,6 +289,7 @@ export function buy(s, id, now = Date.now()) {
   if (balance(s) < price) return { s, ok: false, reason: `Не хватает ${price - balance(s)} ${coinsWord(price - balance(s))}` };
   let t = { ...s, spent: { ...s.spent, [day]: ((s.spent || {})[day] || 0) + price } };
   if (id === BOOST.id) t = { ...t, boost: now + BOOST.minutes * 60000 };
+  else if (id === ASK_PACK.id) { /* вопросы зачисляет сервер — здесь только монеты */ }
   else t = { ...t, owned: { ...t.owned, [id]: now }, wear: { ...t.wear, [item.slot]: id, at: now } };
   return { s: t, ok: true, price };
 }

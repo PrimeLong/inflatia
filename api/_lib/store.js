@@ -213,6 +213,27 @@ export async function setRace(race) {
 
 /* Счётчик попыток в окне ttl секунд (лимит регистраций и восстановлений с одного
    адреса). Возвращает число попыток в текущем окне, включая эту. */
+/* БАЛАНС: купленные вопросы Инфле (api/ask.js). Пополняется покупкой в лавке, тратится, когда бесплатные на сегодня кончились.
+   Живёт год с последнего пополнения. take — снять одну единицу, если есть: ушли в минус — вернуть и сказать «нет» */
+const BAL_TTL = 400 * 86400;
+export async function balanceGet(key) {
+  if (redis) { const v = await redis.get(`bal:${key}`); return Math.max(0, Number(v) || 0); }
+  const cur = mem.get(`bal:${key}`); return cur ? cur.n : 0;
+}
+export async function balanceAdd(key, n) {
+  if (redis) { const v = await redis.incrby(`bal:${key}`, n); await redis.expire(`bal:${key}`, BAL_TTL); return v; }
+  const cur = mem.get(`bal:${key}`) || { n: 0 }; cur.n += n; mem.set(`bal:${key}`, cur); return cur.n;
+}
+export async function balanceTake(key) {
+  if (redis) {
+    const v = await redis.incrby(`bal:${key}`, -1);
+    if (v < 0) { await redis.incrby(`bal:${key}`, 1); return false; }
+    return true;
+  }
+  const cur = mem.get(`bal:${key}`);
+  if (!cur || cur.n <= 0) return false;
+  cur.n -= 1; return true;
+}
 // вернуть одну отметку счётчика hit (вопрос к Инфле не получил ответа — дневной предел его не считает)
 export async function unhit(key) {
   if (redis) { const n = await redis.incrby(`hit:${key}`, -1); return Math.max(0, n); }
