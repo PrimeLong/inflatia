@@ -2,9 +2,9 @@
 (.github/workflows/classics.yml): Wikimedia Commons ограничивает адреса облачных серверов, а у раннера свой адрес.
 
 Для каждой записи из music/classics-pick.json — точное имя файла на Commons (file) или поиск (search + слова, которые
-должны быть в названии все — must, или хоть одно — must_any). Берётся только запись, у которой и музыка, и исполнение — общественное достояние: лицензия
-«Public domain» с исполнителем Musopen (записи, которые музыканты Musopen отдали в общественное достояние по всему миру)
-или CC0. Оцифровки старых пластинок (European Archive) — мимо: они свободны по сроку прав на запись не везде.
+должны быть в названии все — must, или хоть одно — must_any). Берётся только запись, у которой и музыка, и исполнение — общественное достояние: на странице
+файла — шаблон, по которому исполнитель сам отдал запись всем (PD-author, PD-self, cc-zero, Cc-pd; так у записей Musopen).
+Старые записи с пометкой «Public domain» по сроку (PD-US, PD-old, European Archive) — мимо: свободны не во всех странах.
 С --check — только напечатать шаблоны лицензии и исполнителя со страниц уже взятых записей (music/CLASSICS.md).
 
 Подошла — скачивается оригинал, перекодируется в public/music/<track>.mp3 (128 кбит/с, громкость −16 LUFS, длиннее
@@ -41,26 +41,33 @@ def strip(h):
 
 
 def infos(titles):
-    d = api(action='query', titles='|'.join(titles), prop='imageinfo', iiprop='url|size|extmetadata')
+    d = api(action='query', titles='|'.join(titles), prop='imageinfo|revisions', iiprop='url|size|extmetadata', rvprop='content', rvslots='main')
     out = {}
     for p in d['query']['pages'].values():
         ii = (p.get('imageinfo') or [{}])[0]
         em = ii.get('extmetadata', {})
+        wiki = (p.get('revisions') or [{}])[0].get('slots', {}).get('main', {}).get('*', '')
         out[p['title']] = {'url': ii.get('url'), 'license': strip(em.get('LicenseShortName', {}).get('value')),
                            'artist': strip(em.get('Artist', {}).get('value'))[:160], 'credit': strip(em.get('Credit', {}).get('value'))[:160],
-                           'desc': strip(em.get('ImageDescription', {}).get('value'))[:300]}
+                           'desc': strip(em.get('ImageDescription', {}).get('value'))[:300], 'wiki': wiki}
     return out
+
+
+# права на САМУ запись: исполнитель отдал её всем — {{PD-author}}, {{PD-self}}, {{cc-zero}}, {{Cc-pd}} (в том числе внутри
+# {{self|…}} и {{Copyright information|recording=…}}). «Public domain» без такого шаблона (PD-US, PD-old, PDMark) — мимо:
+# так помечают старые записи, свободные по сроку прав не во всех странах.
+RELEASED = re.compile(r'\{\{\s*(PD-author|PD-self|cc-zero|cc0|cc-pd)\b|\{\{\s*self\s*\|[^}]*\b(cc-zero|cc0|pd-self)\b', re.I)
 
 
 def free(title, i):
     lic = i['license'].lower()
-    if lic == 'cc0' or lic.startswith('cc0'):
-        return True
-    text = f"{title} {i['artist']} {i['credit']} {i['desc']}".lower()
-    # European Archive — оцифровки старых пластинок: свободны по сроку прав на запись в Европе, но не везде
-    if 'european archive' in text:
+    if not (lic.startswith('public domain') or lic.startswith('cc0')):
         return False
-    return lic == 'public domain' and 'musopen' in text
+    text = f"{title} {i['artist']} {i['credit']} {i['desc']} {i['wiki']}".lower()
+    # European Archive — оцифровки старых пластинок: свободны по сроку прав на запись в Европе, но не везде
+    if 'european archive' in text or re.search(r'\{\{\s*pd-us\b', i['wiki'], re.I) and not RELEASED.search(i['wiki']):
+        return False
+    return bool(RELEASED.search(i['wiki']))
 
 
 def pick_file(it):
@@ -108,7 +115,8 @@ def check(md):
         for p in d['query']['pages'].values():
             text = ((p.get('revisions') or [{}])[0].get('slots', {}).get('main', {}).get('*', ''))
             keep = [l.strip()[:300] for l in text.split('\n') if re.search(r'\{\{\s*(PD|CC|Cc-|cc-|self|Musopen|LicenseReview)|perform|musopen|european archive|source\s*=|author\s*=|artist\s*=', l, re.I)]
-            print(f"== {p['title']}")
+            ok = bool(RELEASED.search(text)) and 'european archive' not in text.lower()
+            print(f"== {'ЗАПИСЬ СВОБОДНА' if ok else 'НЕТ ШАБЛОНА ОТКАЗА ОТ ПРАВ НА ЗАПИСЬ'}: {p['title']}")
             for l in keep[:14]:
                 print('   ', l)
 
