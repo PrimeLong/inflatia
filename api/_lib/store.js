@@ -319,7 +319,8 @@ export async function dropLeagueNames() {
    истекают через полгода. */
 const lastDays = (n) => Array.from({ length: n }, (_, k) => new Date(Date.now() - k * 86400000).toISOString().slice(0, 10));
 export async function deleteUserData({ login, playerId }) {
-  const keys = [`user:${login}`, `card:${login}`, ...(playerId ? [`profile:${playerId}`, `solo:${playerId}`, `tycoon:${playerId}`] : [])];
+  // и купленные вопросы Инфле (баланс askcred, api/ask.js): удалённый логин не передаёт их тому, кто займёт его потом
+  const keys = [`user:${login}`, `card:${login}`, `bal:askcred:${login}`, ...(playerId ? [`profile:${playerId}`, `solo:${playerId}`, `tycoon:${playerId}`] : [])];
   if (redis) {
     await redis.del(...keys);
     await redis.hdel('records:tycoon', login);

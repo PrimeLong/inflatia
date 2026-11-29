@@ -235,6 +235,11 @@ describe('спросить Инфлю: лимит и покупка вопрос
     expect((await call(askHandler, { body: { token, action: 'buy', pack: 10, at: at + 9 } })).status).toBe(429);
     expect((await call(askHandler, { body: { token, action: 'buy', pack: 7, at: at + 10 } })).status).toBe(400);
     expect((await call(askHandler, { body: { token, action: 'status' } })).data.credits).toBe(50);
+    // удалили аккаунт — купленные вопросы удалены вместе с ним (логин займут — баланс не достанется)
+    const login = (await call(accountHandler, { body: { action: 'me', token } })).data.profile.login;
+    const store = await import('../_lib/store.js');
+    await store.deleteUserData({ login });
+    expect(await store.balanceGet(`askcred:${login}`)).toBe(0);
   });
   it('бесплатные кончились, а купленные есть — вопрос проходит и списывает купленный', async () => {
     fake();
