@@ -96,6 +96,15 @@ describe('отчёт для владельцев', () => {
     const rq = await ev({ action: 'report', session: reg.data.token });
     expect(rq.data.lessons.find((x) => x.id === 'zz-l1')).toMatchObject({ quit: 5, quitStep: 5, quitAtStep: 3 });
     expect(typeof r2.data.reports.fresh).toBe('number');
+    // выгрузка: все упражнения с ответами — и редкие, которых нет в «самых трудных»
+    expect(r2.data.exercises).toBeUndefined();
+    const rf = await ev({ action: 'report', session: reg.data.token, full: true });
+    expect(rf.status).toBe(200);
+    expect(rf.data.exercises.map((x) => x.id)).toEqual(expect.arrayContaining(['hard-one', 'easy-one', 'rare-one']));
+    expect(rf.data.exercises.find((x) => x.id === 'rare-one')).toMatchObject({ total: 1, correct: 0 });
+    expect(rf.data.lessons.find((x) => x.id === 'zz-l1')).toBeTruthy();
+    // в выгрузке нет ни логинов, ни имён
+    expect(JSON.stringify(rf.data)).not.toContain(owner);
     delete process.env.OWNER_LOGINS;
   });
 });
