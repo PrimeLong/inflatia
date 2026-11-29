@@ -642,17 +642,23 @@ export default function DrawLesson({ id, learn, update, onClose, gem = false }) 
         {/* шапка как у урока: «✕», полоса прогресса по шагам, молния «верно подряд» и Инфля (learn-special.jsx) */}
         <SpecialHead closeLabel="Закрыть" closeTestid="draw-close" onClose={() => { Audio.play('paper'); onClose(); }} run={run}
           total={n} answers={run.log.slice(0, n)}
-          onBack={phase !== 'done' && !full && (peeking ? viewI > 0 : i > 0) ? peekBack : null} onForward={peeking ? peekForward : null} >
+          onBack={phase !== 'done' && !full && (peeking ? viewI > 0 : i > 0) ? peekBack : null} onForward={peeking ? peekForward : null}
+          /* разговор с Инфлей о шаге: что построить и как — подсказка, без готовых точек */
+          ask={phase === 'done' || !t ? null : () => ({ key: `draw:${id}:${i}${gem ? ':gem' : ''}`, mode: 'before', context: {
+            kind: 'Нарисуй сам', lesson: d.title, prompt: `${d.intro ? `${d.intro} ` : ''}Шаг ${i + 1} из ${n}: ${t.text}`.replace(/\*\*/g, '').slice(0, 1500),
+            explain: `${t.hint || ''} ${t.done || ''}`.replace(/\*\*/g, '').trim().slice(0, 1500),
+          } })} >
+        </SpecialHead>
+      </div>
+      {/* вид урока и флажок — под шапкой, уходят с прокруткой, как в обычном уроке */}
         <SpecialLabel kind="Нарисуй сам" title={d.title} gem={gem} gemTestid="draw-gem-tag">
-          <ReportFlag withText text="Ошибка?" reasons={EXPLAIN_REASONS} sub="Что не так в задании? Шаг, его текст и устройство приложатся сами." context={() => ({
+          <ReportFlag reasons={EXPLAIN_REASONS} sub="Что не так в задании? Шаг, его текст и устройство приложатся сами." context={() => ({
             screen: 'draw', lesson: id, unit: d.unitId, kind: 'draw',
             step: (phase === 'done' ? 'итог' : `шаг ${i + 1} из ${n}`) + (gem ? ' (алмаз)' : ''),
             prompt: (phase === 'done' ? d.title : t.text).replace(/\*\*/g, '').slice(0, 1500),
             answer: answer ? JSON.stringify(answer).slice(0, 300) : '',
           })} />
         </SpecialLabel>
-        </SpecialHead>
-      </div>
       <SpecialDesk learn={learn} />
       {phase === 'task' && (
         <div className="gl-page">

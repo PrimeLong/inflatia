@@ -60,7 +60,10 @@ export const GRADE_CSS = `
 
 /* task — { id, prompt, criteria, sample, test, no, text }; work — ответ ученика. Проверка запускается сама, когда блок
    появился (ответ отправлен); onGrade(grade) — результат (урок может его записать); onUsed() — задание сегодня уже проверено */
-export function GradeBox({ task, work, onGrade = null, onUsed = null, testid = 'grade-box' }) {
+/* onPhase(phase) — что с проверкой: 'off' (помощника нет — сверка сама), 'wait', 'done', 'used', 'error': учебник прячет
+   самопроверку, пока Инфля проверяет и когда проверила (пункт владельца 29.11, вечер: «кнопка „ваше объяснение говорит о том
+   же“ появилась ещё до проверки — я бы всё равно мог поставить свою оценку») */
+export function GradeBox({ task, work, onGrade = null, onUsed = null, onPhase = null, testid = 'grade-box' }) {
   const [on, setOn] = useState(false);
   const [st, setSt] = useState(() => (gradedToday(task.id) ? { phase: 'used', text: USED_TEXT } : { phase: 'wait' }));
   const started = useRef(false);
@@ -78,11 +81,14 @@ export function GradeBox({ task, work, onGrade = null, onUsed = null, testid = '
       setSt({ phase: 'error', text: d.error || 'Не получилось проверить', retry: r.status >= 500 || (r.status === 429 && !d.again) });
     } catch { setSt({ phase: 'error', text: 'Нет связи — проверка не прошла', retry: true }); }
   };
+  const phaseCb = useRef(onPhase); phaseCb.current = onPhase;
+  useEffect(() => { if (on && phaseCb.current) phaseCb.current(st.phase); }, [on, st.phase]);
   useEffect(() => {
-    if (!loadAccount() || !String(work || '').trim()) return undefined;
+    if (!loadAccount() || !String(work || '').trim()) { if (phaseCb.current) phaseCb.current('off'); return undefined; }
     let live = true;
     askOn().then((v) => {
-      if (!live || !v) return;
+      if (!live) return;
+      if (!v) { if (phaseCb.current) phaseCb.current('off'); return; }
       setOn(true);
       if (gradedToday(task.id)) { if (onUsed) onUsed(); return; }
       if (!started.current) { started.current = true; run(); }

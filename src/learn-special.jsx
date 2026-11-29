@@ -10,7 +10,9 @@
        как «Выбор ответа» в уроке;
      useSpecialResume — продолжить с того места, где вышли (сутки, на этом устройстве, как урок); «Продолжить» — кнопкой
        в карточке урока, как у обычного урока, без полосы «Продолжаем…» внутри. */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { askState, preloadAsk } from './ask-on.js';
+import { loadAccount } from './account.jsx';
 import { X, Music } from 'lucide-react';
 import { DsRoot, IconButton } from './ds.jsx';
 import { InflaMeter, ProgressChart, useMedia } from './ds-art.jsx';
@@ -35,18 +37,24 @@ const CSS = `
   .sp-top { position: sticky; top: 0; z-index: 3; padding-bottom: 8px; background: var(--ds-paper); }
   .sk-on .sp-top { background: linear-gradient(to bottom, color-mix(in srgb, var(--ds-paper) 78%, transparent) 60%, transparent); }
   .sp-top .ln-head { padding-bottom: 6px; }
+  /* Инфля в шапке особого урока — касанием открывает разговор, как в обычном уроке */
+  .sp-ask { position: relative; display: inline-grid; place-items: center; padding: 0; margin: 0; border: 0; background: none; color: inherit; cursor: pointer; border-radius: 50%; transition: transform .15s; }
+  @media (hover: hover) { .sp-ask:hover { transform: translateY(-2px) scale(1.06); } }
+  .sp-ask:active { transform: scale(.92); }
+  .sp-ask:focus-visible { outline: 2px solid var(--ds-sel-rule, var(--u)); outline-offset: 3px; }
+  .sp-ask.gone { visibility: hidden; }
   /* черновик в особом уроке: шапка сплошная только в колонке урока, по бокам — прозрачная. Раньше она была сплошной во
      всю ширину, и точки полей черновика обрывались о её край — горизонтальная полоса посреди экрана (жалоба mwx01b79,
      draw-prices: «половина экрана полоса, такого нет в обычном уроке») */
   .gl[data-sketch] .sp-top { background: transparent; }
-  .gl[data-sketch] .sp-top > .ln-head, .gl[data-sketch] .sp-top > .sp-label { background: var(--ds-paper); }
+  .gl[data-sketch] .sp-top > .ln-head, .gl[data-sketch] .sp-label { background: var(--ds-paper); }
   /* Инфля серии — прямо в шапке, как в уроке (обёртка с высотой 40 px поджимала её к верхнему краю — пункт владельца 21.11, п. 2) */
   .sp-run { display: contents; }
   /* на ПК шапка и строка вида урока — того же размера, что у урока: урок увеличивается целиком (src/learn.jsx), а шапка
      особых уроков оставалась мелкой (пункт владельца 21.11, п. 2: «в особенных уроках шапка меньше») */
-  @media (min-width: 1000px) and (min-height: 836px) { .sp-top .ln-head, .sp-top .sp-label { zoom: 1.1; } }
-  @media (min-width: 1200px) and (min-height: 912px) { .sp-top .ln-head, .sp-top .sp-label { zoom: 1.2; } }
-  @media (min-width: 1400px) and (min-height: 1003px) { .sp-top .ln-head, .sp-top .sp-label { zoom: 1.32; } }
+  @media (min-width: 1000px) and (min-height: 836px) { .sp-top .ln-head, .sp-label { zoom: 1.1; } }
+  @media (min-width: 1200px) and (min-height: 912px) { .sp-top .ln-head, .sp-label { zoom: 1.2; } }
+  @media (min-width: 1400px) and (min-height: 1003px) { .sp-top .ln-head, .sp-label { zoom: 1.32; } }
   /* вид урока над заданием — как «Выбор ответа» в уроке */
   .sp-label { max-width: 592px; margin: 6px auto 0; padding: 0 14px; display: flex; align-items: center; gap: 8px; }
   .sp-label > span.ln-kind { margin: 0; }
@@ -117,7 +125,22 @@ export function useAnswerRun(start = 0, startLog = [], onAnswer = null) {
    шагов), молния «верно подряд» и Инфля. Без серии (подсказка из урока — peek) — только «✕» и полоса */
 /* onBack / onForward — на шаг назад и обратно касанием полосы прогресса, как в уроке (пункт владельца 22.11, п. 7: «в особых
    уроках нельзя вернуться»); прошлый шаг открывается для просмотра, ответ на нём уже не меняется */
-export function SpecialHead({ closeLabel = 'Выйти из урока', closeTestid, onClose, answers = [], total, run = null, children = null, onBack = null, onForward = null }) {
+/* ask() — о чём сейчас разговор с Инфлей: { key, mode: 'before' | 'after' | 'book', context } или null (пункт владельца 29.11,
+   вечер: «нейросеть работает только в самых обычных уроках — ни в „Чтении“, нигде»). Помощник подключён — Инфля в шапке
+   касанием открывает разговор (src/learn-ask.jsx), как в уроке; нет — Инфля обычная */
+const AskPanel = React.lazy(() => import('./learn-ask.jsx'));
+export function SpecialHead({ closeLabel = 'Выйти из урока', closeTestid, onClose, answers = [], total, run = null, children = null, onBack = null, onForward = null, ask = null }) {
+  const [askOk, setAskOk] = useState(false);
+  const [open, setOpen] = useState(false);
+  const from = useRef(null);
+  useEffect(() => {
+    if (!ask || !loadAccount()) return undefined;
+    let live = true;
+    askState().then((st) => { if (live) { setAskOk(st.on); if (st.on) preloadAsk(); } });
+    return () => { live = false; };
+  }, [!!ask]); // eslint-disable-line react-hooks/exhaustive-deps
+  const talk = open && ask ? ask() : null;
+  const can = askOk && !!ask && !!run;
   /* особый урок — слой поверх страницы, как урок: страница под ним не прокручивается и не показывает свой ползунок —
      на ПК их было два рядом (жалоба 21.11, draw-budget: «почему тут два скролл-ползунка») */
   useEffect(() => {
@@ -127,18 +150,31 @@ export function SpecialHead({ closeLabel = 'Выйти из урока', closeTe
     return () => { els.forEach((el, k) => { el.style.overflow = was[k]; }); };
   }, []);
   return (
+    <>
     <div className="sp-top" data-testid="special-head">
       <style>{CSS}</style>
       <div className="ln-head">
         <IconButton label={closeLabel} icon={X} data-testid={closeTestid} data-nav="back" onClick={onClose} />
         <ProgressChart answers={answers} total={total} testid="special-progress" onBack={onBack} onForward={onForward} />
         {run && <StreakFlame n={run.n} plus={false} />}
-        {run && <span className="sp-run" data-testid="special-run" data-n={run.n} aria-label={`Верных ответов подряд: ${run.n}`}><InflaMeter streak={run.n} mood={run.mood} size={34} /></span>}
+        {run && (can ? (
+          <button type="button" ref={from} className={`sp-ask${open ? ' gone' : ''}`} data-testid="ask-open" aria-label="Спросить Инфлю" aria-haspopup="dialog" aria-expanded={open}
+            onClick={() => { if (ask()) setOpen(true); }}>
+            <span className="sp-run" data-testid="special-run" data-n={run.n} aria-label={`Верных ответов подряд: ${run.n}`}><InflaMeter streak={run.n} mood={run.mood} size={34} /></span>
+          </button>
+        ) : <span className="sp-run" data-testid="special-run" data-n={run.n} aria-label={`Верных ответов подряд: ${run.n}`}><InflaMeter streak={run.n} mood={run.mood} size={34} /></span>)}
         {run && <AudioControls wave learn icon={Music} label="Музыка" testid="lesson-music" className="ln-music" />}
       </div>
-      {/* вид урока и флажок — в том же блоке шапки, одной полосой, а не второй плашкой (жалоба ученика 16.11, вечер) */}
-      {children}
+      {talk && (
+        <React.Suspense fallback={null}>
+          <AskPanel key={talk.key} context={talk.context} mode={talk.mode} threadKey={talk.key} origin={from} onClose={() => setOpen(false)} />
+        </React.Suspense>
+      )}
     </div>
+    {/* вид урока и флажок — над заданием, вместе с ним уходят при прокрутке, как «Выбор ответа» в уроке: не в липкой шапке
+        второй полосой (пункт владельца 29.11, вечер: «в особых уроках огромная полоска сверху — в обычных такого нет») */}
+    {children}
+    </>
   );
 }
 // над заданием: вид урока и название («ЧТЕНИЕ · НАУКА О ВЫБОРЕ»), отметка «алмаз» и флажок «Сообщить об ошибке» справа

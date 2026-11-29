@@ -181,6 +181,38 @@ const shuffled = (list) => list.map((o, k) => ({ ...o, k, r: Math.random() })).s
 const ASK_LABEL = { mark: 'Найдите в цитате', choice: 'Вопрос', agree: 'Согласился бы автор?', gap: 'Пропуск в цитате', order: 'По порядку', open: 'Своими словами' };
 const WAIT_LABEL = { mark: 'Коснитесь слов в цитате', choice: 'Выберите ответ', gap: 'Выберите пропущенное', agree: 'Ответьте на все утверждения', order: 'Соберите по порядку', open: 'Ответьте своими словами' };
 export const waitLabel = (ask) => WAIT_LABEL[ask.kind] || 'Выберите ответ';
+/* разговор с Инфлей о странице «Чтения» (src/learn-special.jsx, SpecialHead ask): цитата, автор и вопрос; до ответа — подсказка
+   без ответа, после — разбор. «Чья это мысль?» — подсказка без имён: как вспомнить, кто так думал */
+const optText = (o) => (o && typeof o === 'object' ? o.text : o) || '';
+export function readCorrect(ask) {
+  if (!ask) return '';
+  if (ask.kind === 'choice') return optText((ask.options || []).find((o) => o.ok));
+  if (ask.kind === 'gap') return ask.gap;
+  if (ask.kind === 'mark') return ask.mark;
+  if (ask.kind === 'agree') return ask.items.map((it) => `${it.text} — ${it.ok ? 'да' : 'нет'}`).join('; ');
+  if (ask.kind === 'order') return ask.parts.map((t, k) => `${k + 1}) ${t}`).join(' ');
+  if (ask.kind === 'open') return ask.sample || '';
+  return '';
+}
+export function readingAsk(r, page, ask, answered, { idx, gem, done, whoStage, who }) {
+  if (done || !page) return null;
+  if (whoStage) {
+    return { key: `read:${r.id}:who`, mode: 'before', context: { kind: 'Чтение: «Чья это мысль?»', lesson: r.title,
+      prompt: `Узнайте автора по мысли. ${who.map((it) => `«${it.quote}»`).join(' ')}`.slice(0, 1500), options: [...new Set(who.flatMap((it) => it.options || []))].slice(0, 8) } };
+  }
+  const ok = answered ? !!answered.ok : null;
+  return {
+    key: `read:${r.id}:${idx}${gem ? ':gem' : ''}`, mode: answered ? 'after' : 'before',
+    context: {
+      kind: `Чтение${gem ? ' на алмаз' : ''}`, lesson: r.title,
+      prompt: `${page.author}, «${page.book}», ${page.year}. Цитата: «${page.quote}». ${page.before ? `Перед этим: ${page.before} ` : ''}Вопрос: ${ask.prompt || ''}`.slice(0, 1500),
+      options: ask.kind === 'choice' || ask.kind === 'gap' ? (ask.options || []).map(optText).filter(Boolean) : ask.kind === 'order' ? ask.parts : [],
+      correct: readCorrect(ask), explain: `${page.context || ''} ${ask.explain || ''}`.trim(),
+      answer: answered ? (ask.kind === 'open' ? answered.text || '' : ask.kind === 'agree' ? (answered.picks || []).map((v) => (v ? 'да' : 'нет')).join(', ') : ask.kind === 'order' ? (answered.order || []).map((k) => ask.parts[k]).join(' → ') : ask.kind === 'gap' ? optText((ask.options || [])[answered.pick]) : ask.kind === 'choice' ? optText((ask.options || [])[answered.pick]) : '') : '',
+      ok,
+    },
+  };
+}
 
 function Page({ p, i, n, answered, onAnswer, gem = false, onFull, onTalk }) {
   const ask = pageAsk(p, gem);
@@ -559,10 +591,10 @@ export default function ReadingView({ id, learn, update, onClose, gem = false })
       <SpecialHead closeLabel="Закрыть чтение" closeTestid="reading-close" onClose={() => { Audio.play('paper'); onClose(); }} run={run}
         total={r.pages.length + (gem ? 1 : 0)}
         answers={[...answers.filter(Boolean).map((a) => !!a.ok), ...(whoDone ? [who.every((it) => picks[it.k] === it.answer)] : [])]}
-        onBack={canBack ? back : null} >
+        onBack={canBack ? back : null} ask={() => readingAsk(r, page, ask, answered, { idx, gem, done, whoStage, who })} >
       <SpecialLabel kind="Чтение" title={r.title} gem={gem} gemTestid="reading-gem-tag">
         {/* «Сообщить об ошибке» — подборка, страница, вопрос и ответ уходят в жалобу */}
-        <ReportFlag withText text="Ошибка?" reasons={EXPLAIN_REASONS} sub="Что не так в чтении? Цитата, вопрос и устройство приложатся сами." context={() => ({
+        <ReportFlag reasons={EXPLAIN_REASONS} sub="Что не так в чтении? Цитата, вопрос и устройство приложатся сами." context={() => ({
           screen: 'reading', lesson: r.id, unit: r.unitId, kind: 'read',
           step: done ? 'полка' : whoStage ? 'алмаз: «Кто это сказал?»' : `страница ${idx + 1} из ${r.pages.length}: ${page.author}, ${page.book}${gem ? ' (алмаз)' : ''}`,
           prompt: done ? r.title : `${page.quote} — ${ask.prompt}`.slice(0, 1500),

@@ -1506,3 +1506,30 @@ test('учебник: «верно или неверно» — объяснен�
   expect(sent[0].context.criteria.map((c) => c.name).join(' ')).toContain('сдвиг кривой спроса вправо');
   expect(errors).toEqual([]);
 });
+
+// пункт владельца 29.11, вечер: «кнопка „ваше объяснение говорит о том же?“ появилась ещё до проверки — я бы всё равно мог
+// поставить свою оценку»: пока Инфля проверяет и когда проверила — самопроверки нет, решает оценка
+test('учебник: «верно или неверно» — пока Инфля проверяет, самопроверки нет; неполное объяснение — не засчитано', async ({ page }) => {
+  const { errors } = await openApp(page);
+  await page.route('**/api/ask', async (route) => {
+    if (route.request().method() !== 'POST') return route.fulfill({ status: 200, contentType: 'application/json', body: '{"on":true,"free":15}' });
+    const b = route.request().postDataJSON();
+    if (b.action === 'status') return route.fulfill({ status: 200, contentType: 'application/json', body: '{"on":true,"free":15,"left":15,"credits":0}' });
+    await new Promise((r) => setTimeout(r, 800));
+    const crit = b.context.criteria.map((c, i) => ({ name: c.name, max: c.max, got: i === 0 ? c.max : 0, why: '' }));
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ grade: { points: 1, max: crit.length, criteria: crit, comment: 'Добавьте про сдвиг кривой.' }, left: 15, credits: 0 }) });
+  });
+  await openBook(page);
+  await page.getByTestId('textbook').getByRole('button', { name: /Спрос и предложение/ }).click();
+  const ch = page.getByTestId('chapter');
+  await ch.locator('[data-testid="tb-level-group"][data-level="Семинарский уровень"]').getByRole('button').first().click();
+  const tf = ch.locator('[data-problem="sd-tf-law"]');
+  await tf.getByTestId('tb-why').fill('цены выросли, вот и всё');
+  await tf.getByRole('button', { name: 'Неверно', exact: true }).click();
+  await expect(tf.getByTestId('tb-ai-wait')).toBeVisible();
+  await expect(tf.getByRole('button', { name: 'Совпало', exact: true })).toHaveCount(0);
+  await expect(tf.getByTestId('tb-grade')).toHaveAttribute('data-phase', 'done');
+  await expect(tf.getByTestId('tb-verdict')).toContainText('объяснение неполное');
+  await expect(tf.getByRole('button', { name: 'Совпало', exact: true })).toHaveCount(0);
+  expect(errors).toEqual([]);
+});

@@ -91,7 +91,8 @@ test('«Чтение» — урок на дороге юнита: после у�
   const reading = page.getByTestId('reading');
   await expect(reading).toBeVisible();
   // «Ошибка?» — в шапке чтения
-  await expect(reading.getByTestId('report-flag')).toContainText('Ошибка?');
+  // флажок — значком, как в обычном уроке (единый вид уроков, пункт владельца 29.11, вечер)
+  await expect(reading.getByTestId('report-flag')).toBeVisible();
   for (let k = 1; k <= 3; k += 1) {
     const p = reading.getByTestId('reading-page');
     await expect(p).toHaveAttribute('data-page', String(k));
@@ -714,7 +715,7 @@ test('«Разбор графика» — остановка на дороге �
   await expect(g.locator('[data-testid=graph-el][data-el="axes"]')).toHaveAttribute('data-on', 'true');
   await expect(g.getByTestId('graph-back')).toBeDisabled();
   // пожаловаться на разбор — кнопкой «Ошибка?» в шапке; причины — про объяснение и график, а не про ответ
-  await expect(g.getByTestId('report-flag')).toContainText('Ошибка?');
+  await expect(g.getByTestId('report-flag')).toBeVisible();
   await g.getByTestId('report-flag').click();
   await expect(page.getByTestId('report-sheet')).toContainText('Ошибка в формуле или на графике');
   await expect(page.getByTestId('report-sheet')).not.toContainText('Мой ответ должен быть засчитан');

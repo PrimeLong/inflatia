@@ -26,7 +26,7 @@ import { gateGuard } from './_lib/gate.js';
 import { userBySession } from './_lib/accounts.js';
 import { hit, unhit, balanceGet, balanceAdd, balanceTake } from './_lib/store.js';
 import { isRude } from '../src/lib/moderation.js';
-import { askerOn, askModel } from './_lib/asker.js';
+import { askerOn, askModel, ASK_GRADE_TOKENS } from './_lib/asker.js';
 import { ASK_MODES, askSystem, gradeSystem, parseGrade, cleanContext, cleanHistory, cleanQuestion, cleanWork } from './_lib/ask-prompt.js';
 
 export const ASK_FREE_TOTAL = 15;
@@ -137,7 +137,8 @@ async function handleRequest(req, res) {
   }
   let out;
   try {
-    out = await askModel({ system: grading ? gradeSystem(ctx) : askSystem(ctx, mode), messages, ctx, mode, question: grading ? '' : messages[messages.length - 1].content });
+    out = await askModel({ system: grading ? gradeSystem(ctx) : askSystem(ctx, mode), messages, ctx, mode, question: grading ? '' : messages[messages.length - 1].content,
+      ...(grading ? { maxTokens: ASK_GRADE_TOKENS, accept: (t) => !!parseGrade(t, ctx) } : {}) });
   } catch (err) {
     // в журнал — вид, код, модель и начало ответа сервиса; ни вопроса, ни ключа
     console.error('ask model error:', err && err.kind, err && err.status, err && err.model, err && err.note);
