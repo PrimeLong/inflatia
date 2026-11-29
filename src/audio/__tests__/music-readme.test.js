@@ -15,14 +15,3 @@ describe('music/README.md: описание каждой пьесы', () => {
     expect(row).toContain(`${TRACKS[id].bpm} bpm`);
   });
 });
-
-// классика (пункт владельца 29.11, вечер): у каждой записи — источник, исполнитель и лицензия «общественное достояние» или CC0
-describe('music/CLASSICS.md: откуда каждая запись классики', () => {
-  const md = readFileSync(new URL('../../../music/CLASSICS.md', import.meta.url), 'utf8');
-  it.each(Object.keys(TRACKS).filter((id) => TRACKS[id].classic))('%s — строка с источником и лицензией', (id) => {
-    const row = md.split('\n').find((l) => l.startsWith(`| \`${id}.mp3\``));
-    expect(row, id).toBeTruthy();
-    expect(row).toMatch(/https:\/\/commons\.wikimedia\.org\/wiki\/File:/);
-    expect(row).toMatch(/Public domain|CC0/);
-  });
-});

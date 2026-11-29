@@ -1,0 +1,35 @@
+# Классика из общественного достояния (src/audio/classics.js, music/CLASSICS.md): Wikimedia Commons ограничивает
+# адреса облачных серверов, поэтому записи скачиваются здесь. Запускается, когда меняется список выбора
+# (music/classics-pick.json) или сам скрипт, — и вручную. Скрипт берёт только записи, у которых и музыка, и исполнение —
+# общественное достояние (Musopen) или CC0, перекодирует их и отмечает готовыми; результат — коммит в ту же ветку.
+name: Classics
+
+on:
+  push:
+    branches: ['claude/**']
+    paths: [music/classics-pick.json, scripts/fetch-classics.py]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: classics-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - run: python3 scripts/fetch-classics.py
+      - name: Commit recordings
+        run: |
+          git add -A public/music src/audio/classics.js music/CLASSICS.md
+          if git diff --cached --quiet; then echo "нечего добавить"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Классика: записи из общественного достояния (Wikimedia Commons, Musopen)"
+          git push
