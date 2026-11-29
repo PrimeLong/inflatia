@@ -9,9 +9,10 @@
    Нет любой из трёх — помощник выключен (askerOn() — false) и кнопки в уроке нет. ASK_MOCK=1 — заглушка для тестов и
    разработки: отвечает по тексту задания и в сеть не ходит.
 
-   Сервис бывает занят (пункт владельца 29.11: «очень часто — задумалась слишком надолго»; в журнале — 429 от сервиса):
-   занят (429), сбой у него (5xx) или ответа нет дольше 25 с — тот же вопрос повторяется ещё до двух раз с паузой (сколько
-   просит сервис в Retry-After, но не дольше 8 с), потом — следующей модели из списка. Всё вместе — не дольше 50 с (функция
+   Сервис бывает занят (пункт владельца 29.11: «очень часто — задумалась слишком надолго»; в журнале — 429 от Polza:
+   «превышен лимит запросов к провайдеру, выберите другую модель»): занята (429) — сразу следующая модель из списка, а у
+   последней — ещё до двух повторов с паузой (сколько просит сервис в Retry-After, но не дольше 8 с); сбой у сервиса (5xx)
+   или пустой ответ — повторы с паузой, потом следующая модель; нет ответа 25 с — следующая модель. Всё вместе — не дольше 50 с (функция
    Vercel живёт 60). Неверный ключ или кончились деньги (401, 402, 403) — сразу ошибка: другая модель не поможет. В журнал —
    вид ошибки, код, модель и начало текста ошибки сервиса; вопросов и ключа там нет.
 
@@ -97,7 +98,8 @@ export async function askModel({ system, messages, ctx, mode, question }) {
   if (!c.models.length) throw askError('model', 0, '', 'no allowed model');
   const deadline = Date.now() + ASK_BUDGET_MS;
   let last = null; let tries = 0;
-  for (const model of c.models) {
+  for (const [mi, model] of c.models.entries()) {
+    const more = mi < c.models.length - 1;
     for (let k = 0; k <= RETRY_PAUSE.length; k += 1) {
       const left = deadline - Date.now();
       if (left < 4000) throw last || askError('timeout', 0, model, 'no time left');
@@ -108,8 +110,9 @@ export async function askModel({ system, messages, ctx, mode, question }) {
       } catch (err) {
         last = err;
         if (err.kind === 'auth' || err.kind === 'balance') throw err;
-        // модель не та или долго молчала — сразу к следующей; занят или сбой — пауза и ещё раз
-        if (err.kind === 'model' || err.kind === 'timeout' || k === RETRY_PAUSE.length) break;
+        /* модель не та или долго молчала — сразу к следующей. Занята (429: «превышен лимит запросов к провайдеру — выберите
+           другую модель») — тоже сразу к следующей, если она есть; у последней — пауза и ещё раз. Сбой — пауза и ещё раз */
+        if (err.kind === 'model' || err.kind === 'timeout' || (err.kind === 'busy' && more) || k === RETRY_PAUSE.length) break;
         const pause = Math.min(8000, err.wait != null ? err.wait : RETRY_PAUSE[k], deadline - Date.now() - 5000);
         if (pause > 0) await doSleep(pause);
       }
