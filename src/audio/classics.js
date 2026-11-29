@@ -11,7 +11,7 @@ export const CLASSICS = [
   { track: 'cl-beethoven5', ready: true, composer: 'Людвиг ван Бетховен', name: 'Симфония № 5 — I. Allegro con brio', year: 1808, base: 'anthem' },
   { track: 'cl-moonlight', ready: true, composer: 'Людвиг ван Бетховен', name: '«Лунная соната» — I. Adagio sostenuto', year: 1801, base: 'ledger' },
   { track: 'cl-mozart40', ready: true, composer: 'Вольфганг Амадей Моцарт', name: 'Симфония № 40 — I. Molto allegro', year: 1788, base: 'cabinet' },
-  { track: 'cl-nachtmusik', ready: false, composer: 'Вольфганг Амадей Моцарт', name: '«Маленькая ночная серенада» — I. Allegro', year: 1787, base: 'promenade' },
+  { track: 'cl-nachtmusik', ready: true, composer: 'Вольфганг Амадей Моцарт', name: '«Маленькая ночная серенада» — I. Allegro', year: 1787, base: 'promenade' },
   { track: 'cl-chopin-nocturne', ready: true, composer: 'Фредерик Шопен', name: 'Ноктюрн ми-бемоль мажор, op. 9 № 2', year: 1832, base: 'ledger' },
   { track: 'cl-chopin-raindrop', ready: true, composer: 'Фредерик Шопен', name: 'Прелюдия «Капли дождя»', year: 1839, base: 'ledger' },
   { track: 'cl-grieg-morning', ready: true, composer: 'Эдвард Григ', name: '«Утро» из «Пер Гюнта»', year: 1875, base: 'dawn' },
