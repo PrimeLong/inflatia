@@ -1,6 +1,6 @@
 // «Спросить Инфлю» (src/learn-ask.jsx, api/ask.js; пункты владельца 29.11): вход — касание Инфли в шапке урока. Сервер подменён: ответы — заготовки, в сеть не ходим.
 import { test, expect } from '@playwright/test';
-import { openApp, startLesson, answerExercise, withTestFlag, installHooks } from './helpers.js';
+import { openApp, startLesson, answerExercise, withTestFlag, installHooks, shopTab } from './helpers.js';
 
 installHooks();
 
@@ -20,6 +20,8 @@ test('«Спросить Инфлю»: до ответа — подсказка 
   await page.route('**/api/ask', async (route) => {
     if (route.request().method() !== 'POST') return route.fulfill({ status: 200, contentType: 'application/json', body: '{"on":true,"perDay":40}' });
     const body = route.request().postDataJSON();
+    // остаток вопросов при открытии разговора — не вопрос
+    if (body.action === 'status') return route.fulfill({ status: 200, contentType: 'application/json', body: '{"on":true,"perDay":40,"left":40,"credits":0}' });
     sent.push(body);
     await new Promise((r) => setTimeout(r, 400));
     const answer = body.mode === 'before' ? 'Давайте без готового ответа: что здесь ограничено?' : 'Да, так и есть: выбор — это отказ от другого.';
@@ -228,5 +230,113 @@ test('«Спросить Инфлю»: карточку двигают и рас
     await page.mouse.move(at.x, hb2.y + taller.height - 60, { steps: 10 }); await page.mouse.up();
     await expect(panel).toHaveCount(0);
   }
+  expect(errors).toEqual([]);
+});
+
+// письменный ответ в «Слушай» («Звонок в эфир») проверяет Инфля по критериям (пункт владельца 29.11, п. 9)
+test('«Слушай»: звонок в эфир — свой ответ, Инфля ставит баллы по критериям и пишет, что добавить', async ({ page }) => {
+  await withTestFlag(page);
+  const { errors } = await openApp(page, '/', '{}', { tab: 'path' });
+  const sent = [];
+  await page.route('**/api/ask', async (route) => {
+    if (route.request().method() !== 'POST') return route.fulfill({ status: 200, contentType: 'application/json', body: '{"on":true,"perDay":15}' });
+    const b = route.request().postDataJSON();
+    sent.push(b);
+    await new Promise((r) => setTimeout(r, 300));
+    const crit = b.context.criteria.map((c, i) => ({ name: c.name, max: c.max, got: i < 2 ? c.max : 0, why: i === 2 ? 'Не названо, от чего отказываются.' : '' }));
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ grade: { points: 2, max: 3, criteria: crit, comment: 'Главное сказано; добавьте, от чего придётся отказаться.' }, left: 14, credits: 0 }) });
+  });
+  await expect(async () => {
+    await page.evaluate(() => window.dispatchEvent(new CustomEvent('inflatia:test-run', { detail: { lessonId: 'sc-radio', only: ['sc-radio-air-q'] } })));
+    await expect(page.getByTestId('ex')).toBeVisible({ timeout: 1500 });
+  }).toPass({ timeout: 15000 });
+  const ex = page.getByTestId('ex');
+  await expect(ex).toHaveAttribute('data-kind', 'open');
+  await expect(ex).toContainText('бесплатный билет');
+  await ex.getByRole('textbox', { name: 'Ваш ответ' }).fill('Билет бесплатный, но за него платят временем в очереди.');
+  await page.getByRole('button', { name: 'Ответить', exact: true }).click();
+  const grade = page.getByTestId('grade-box');
+  await expect(grade).toHaveAttribute('data-phase', 'done');
+  await expect(grade.getByTestId('grade-score')).toContainText('2');
+  await expect(grade.getByTestId('grade-score')).toContainText('из 3');
+  await expect(grade.getByTestId('grade-comment')).toContainText('от чего придётся отказаться');
+  await expect(page.getByTestId('open-review')).toContainText('альтернативная стоимость');
+  expect(sent).toHaveLength(1);
+  expect(sent[0]).toMatchObject({ action: 'grade', work: 'Билет бесплатный, но за него платят временем в очереди.' });
+  expect(sent[0].context.criteria).toHaveLength(3);
+  expect(sent[0].context.sample).toContain('альтернативная стоимость');
+  expect(errors).toEqual([]);
+});
+
+// предел вопросов: счётчик в шапке, кончились — карточка «купить 10 вопросов» прямо в разговоре; пакет — и в лавке
+test('«Спросить Инфлю»: счётчик вопросов, кончились — купить 10 за монеты, не выходя из урока', async ({ page }) => {
+  await withTestFlag(page);
+  await page.addInitScript(() => {
+    if (localStorage.getItem('ems-textbook-v1')) return;
+    const at = Date.now() - 86400000;
+    localStorage.setItem('ems-textbook-v1', JSON.stringify({ learn: { lessons: { 'sc-i1': { at, runs: 1, best: 90 }, 'sc-i1b': { at, runs: 1, best: 90 } }, coins: { '2026-01-01': 500 } } }));
+  });
+  const { errors } = await openApp(page, '/', '{}', { tab: 'path' });
+  const state = { left: 1, credits: 0, bought: [] };
+  await page.route('**/api/ask', async (route) => {
+    if (route.request().method() !== 'POST') return route.fulfill({ status: 200, contentType: 'application/json', body: '{"on":true,"perDay":15}' });
+    const b = route.request().postDataJSON();
+    const json = (status, o) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(o) });
+    if (b.action === 'status') return json(200, { on: true, perDay: 15, left: state.left, credits: state.credits });
+    if (b.action === 'buy') { state.bought.push(b); state.credits += 10; return json(200, { credits: state.credits }); }
+    if (state.left > 0) { state.left -= 1; return json(200, { answer: 'Подумайте, что ограничено.', left: state.left, credits: state.credits, mode: b.mode }); }
+    if (state.credits > 0) { state.credits -= 1; return json(200, { answer: 'Ещё подсказка: время — тоже ресурс.', left: 0, credits: state.credits, mode: b.mode }); }
+    return json(429, { error: 'Бесплатные вопросы на сегодня закончились', left: 0, credits: 0, out: true });
+  });
+  await startLesson(page, 'sc-l1');
+  await page.getByTestId('ask-open').click();
+  const panel = page.getByTestId('ask-panel');
+  await expect(panel.getByTestId('ask-left')).toHaveAttribute('aria-label', 'Осталось вопросов сегодня: 1');
+  await panel.getByTestId('ask-chip').first().click();
+  await expect(panel.locator('[data-testid=ask-msg][data-role=assistant]')).toContainText('ограничено');
+  await expect(panel.getByTestId('ask-left')).toHaveAttribute('aria-label', 'Осталось вопросов сегодня: 0');
+  // следующий — сервер отказал: карточка с покупкой
+  await panel.getByTestId('ask-input').fill('А ещё подсказку?');
+  await panel.getByTestId('ask-input').press('Enter');
+  const out = panel.getByTestId('ask-out');
+  await expect(out).toBeVisible();
+  await out.getByTestId('ask-buy').click();
+  await expect(panel.getByTestId('ask-buy-result')).toContainText('+10 вопросов');
+  expect(state.bought).toHaveLength(1);
+  expect(state.bought[0]).toMatchObject({ action: 'buy', pack: 10 });
+  // монеты списаны один раз
+  const spent = await page.evaluate(() => Object.values(JSON.parse(localStorage.getItem('ems-textbook-v1')).learn.spent || {}).length);
+  expect(spent).toBeGreaterThanOrEqual(1);
+  await panel.getByTestId('ask-input').fill('Теперь можно?');
+  await panel.getByTestId('ask-input').press('Enter');
+  await expect(panel.locator('[data-testid=ask-msg][data-role=assistant]').last()).toContainText('время — тоже ресурс');
+  await panel.getByTestId('ask-close').click();
+  expect(errors).toEqual([]);
+});
+
+test('лавка, «Полезное»: «10 вопросов Инфле» — остаток на сегодня, покупка за монеты зачисляет пакет на сервере', async ({ page }) => {
+  await page.addInitScript(() => {
+    if (localStorage.getItem('ems-textbook-v1')) return;
+    const at = Date.now() - 86400000;
+    localStorage.setItem('ems-textbook-v1', JSON.stringify({ learn: { lessons: { 'sc-i1': { at, runs: 1, best: 90 }, 'sc-i1b': { at, runs: 1, best: 90 } }, coins: { '2026-01-01': 500 } } }));
+  });
+  const { errors } = await openApp(page, '/', '{}', { tab: 'shop' });
+  const state = { credits: 0, bought: 0 };
+  await page.route('**/api/ask', async (route) => {
+    if (route.request().method() !== 'POST') return route.fulfill({ status: 200, contentType: 'application/json', body: '{"on":true,"perDay":15}' });
+    const b = route.request().postDataJSON();
+    if (b.action === 'buy') { state.bought += 1; state.credits += 10; }
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ on: true, perDay: 15, left: 7, credits: state.credits }) });
+  });
+  await shopTab(page, 'useful');
+  const card = page.getByTestId('shop-ask-pack');
+  await expect(card.getByTestId('ask-pack-status')).toHaveText('Сегодня бесплатных осталось: 7 из 15');
+  const before = await page.evaluate(() => JSON.parse(localStorage.getItem('ems-textbook-v1')).learn.spent || {});
+  await card.getByTestId('buy-ask-pack').click();
+  await expect(card.getByTestId('ask-pack-status')).toContainText('купленных: 10');
+  expect(state.bought).toBe(1);
+  const after = await page.evaluate(() => JSON.parse(localStorage.getItem('ems-textbook-v1')).learn.spent || {});
+  const sum = (o) => Object.values(o).reduce((a, x) => a + x, 0);
+  expect(sum(after) - sum(before)).toBeGreaterThan(0);
   expect(errors).toEqual([]);
 });

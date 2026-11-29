@@ -1472,3 +1472,36 @@ test('плоскость: колёсико посреди перетаскива
   await page.mouse.up();
   expect(errors).toEqual([]);
 });
+
+// «верно или неверно» в учебнике: объяснение сверяет Инфля (пункт владельца 29.11, п. 9) — все пункты на месте,
+// задача засчитана сама; критерии — ключевые пункты задачи
+test('учебник: «верно или неверно» — объяснение проверяет Инфля по ключевым пунктам', async ({ page }) => {
+  const { errors } = await openApp(page);
+  const sent = [];
+  await page.route('**/api/ask', async (route) => {
+    if (route.request().method() !== 'POST') return route.fulfill({ status: 200, contentType: 'application/json', body: '{"on":true,"perDay":15}' });
+    const b = route.request().postDataJSON();
+    sent.push(b);
+    const crit = b.context.criteria.map((c) => ({ name: c.name, max: c.max, got: c.max, why: '' }));
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ grade: { points: crit.length, max: crit.length, criteria: crit, comment: 'Всё по делу: вы назвали сдвиг кривой.' }, left: 14, credits: 0 }) });
+  });
+  await openBook(page);
+  await page.getByTestId('textbook').getByRole('button', { name: /Спрос и предложение/ }).click();
+  const ch = page.getByTestId('chapter');
+  await ch.locator('[data-testid="tb-level-group"][data-level="Семинарский уровень"]').getByRole('button').first().click();
+  const tf = ch.locator('[data-problem="sd-tf-law"]');
+  await tf.getByTestId('tb-why').fill('сдвинулась сама кривая спроса вправо');
+  await tf.getByRole('button', { name: 'Неверно', exact: true }).click();
+  const grade = tf.getByTestId('tb-grade');
+  await expect(grade).toHaveAttribute('data-phase', 'done');
+  await expect(grade.getByTestId('grade-comment')).toContainText('сдвиг кривой');
+  await expect(tf.getByTestId('tb-verdict')).toContainText('Засчитано: Инфля сверила объяснение');
+  // самопроверки больше нет — решение уже принято
+  await expect(tf.getByRole('button', { name: 'Совпало', exact: true })).toHaveCount(0);
+  expect(sent).toHaveLength(1);
+  expect(sent[0]).toMatchObject({ action: 'grade', work: 'сдвинулась сама кривая спроса вправо' });
+  expect(sent[0].context.prompt).toContain('Утверждение: «');
+  expect(sent[0].context.criteria.length).toBeGreaterThanOrEqual(1);
+  expect(sent[0].context.criteria.map((c) => c.name).join(' ')).toContain('сдвиг кривой спроса вправо');
+  expect(errors).toEqual([]);
+});

@@ -633,7 +633,7 @@ function ExerciseView({ inst, resp, setResp, locked, fb, ctx = noopCtx, onSubmit
           <div className="ln-prompt ds-text tb-body"><Blocks blocks={inst.prompt} ctx={ctx} /></div>
           <div style={{ position: 'relative' }}>
             <textarea className="ds-field" data-testid="open-answer" value={val} disabled={locked} rows={5} maxLength={600}
-              onChange={(e) => setResp(e.target.value)} aria-label="Ваш ответ" placeholder="Как бы вы поступили и почему? Пара предложений — своими словами."
+              onChange={(e) => setResp(e.target.value)} aria-label="Ваш ответ" placeholder="Своими словами — пара предложений. Можно сказать голосом."
               style={{ width: '100%', fontSize: 16, lineHeight: 1.45, resize: 'vertical', minHeight: 120, paddingRight: 50 }} />
             {/* сказать, а не печатать (src/voice-input.jsx) */}
             {!locked && <span style={{ position: 'absolute', right: 8, bottom: 10 }}><VoiceButton testid="open-voice" onText={(t) => setResp(appendSpoken(val, t).slice(0, 600))} /></span>}

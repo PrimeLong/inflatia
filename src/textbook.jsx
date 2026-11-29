@@ -32,6 +32,9 @@ import { afterBookAnswer, dropFromReview } from './textbook/review-sync.js';
 import { EXAMS, examSet, examTemplates, examResult, mixedSet, mixedChapters, weakTopics, journalWeeks, journalSummary } from './textbook/check.js';
 import { CircularFlow, BalanceSheets } from './textbook-diagrams.jsx';
 import { CalcPad } from './calc-pad.jsx';
+import { GradeBox } from './grade-box.jsx';
+import { VoiceButton, appendSpoken } from './voice-input.jsx';
+import { plain as plainNodes } from './textbook/sections.js';
 import { formulaSymbols } from './textbook/symbols.js';
 import { plural } from './lib/plural.js';
 import { markTerms } from './learn/terms.js';
@@ -1062,14 +1065,20 @@ function NumberProblem({ block, no, ctx, from }) {
 
 /* «Верно или неверно, объясните». Сначала пишется объяснение, потом выбор. Неверный выбор —
    сразу на повторение. Верный — объяснение сверяется с ключевыми пунктами разбора, и
-   засчитывается задача, только если объяснение с ними совпало. */
+   засчитывается задача, только если объяснение с ними совпало. Помощник подключён — объяснение сверяет Инфля
+   (пункт владельца 29.11, п. 9: «проверка письменных заданий, которые в учебнике»): все пункты — задача засчитана сама,
+   не все — её оценка и комментарий, а решает, как раньше, ученик. Объяснение можно сказать голосом (п. 10). */
 const MIN_WHY = 12;
+const blocksText = (blocks) => (blocks || []).map((b) => (b.inline ? plainNodes(b.inline) : b.items ? b.items.map(plainNodes).join('; ') : '')).filter(Boolean).join(' ');
 function TrueFalseProblem({ block, no, ctx, from }) {
   const [why, setWhy] = useState('');
   const [stage, setStage] = useState('write'); // write → check → done
   const [verdict, setVerdict] = useState(null);
   const [saw, setSaw] = useState(false);
   const [sure, setSure] = useState(null);
+  const [right, setRight] = useState(false);
+  // стадия для ответа Инфли: он приходит позже, ученик мог уже сам нажать «Совпало» или «Не совпало»
+  const stageRef = useRef(stage); stageRef.current = stage;
   const ready = why.replace(/\s+/g, '').length >= MIN_WHY;
   const finish = (ok, text) => {
     Audio.play(ok ? 'stamp' : 'tick');
@@ -1083,15 +1092,18 @@ function TrueFalseProblem({ block, no, ctx, from }) {
       setVerdict((vd) => ({ ...vd, traps: (block.traps || []).filter((tr) => tr.value === v) }));
       return;
     }
-    setStage('check');
+    setStage('check'); setRight(true);
     setVerdict({ ok: true, text: `Выбор верный: утверждение ${block.answer ? 'верно' : 'неверно'}. Теперь сверьте объяснение.` });
   };
   return (
     <ProblemFrame block={block} no={no} ctx={ctx} from={from} verdict={verdict} answerText={block.answer ? 'утверждение верно' : 'утверждение неверно'}
       onSolutionOpen={() => { if (stage === 'write') setSaw(true); }} given={why}>
-      <textarea value={why} onChange={(e) => setWhy(e.target.value)} rows={2} aria-label={`Объяснение к задаче ${no}`} disabled={stage !== 'write'}
-        placeholder="Почему? Одна-две фразы"
-        className="tb-input" style={{ width: '100%', fontSize: 14.5, resize: 'vertical', marginBottom: 8, fontFamily: 'inherit' }} />
+      <div style={{ position: 'relative' }}>
+        <textarea value={why} onChange={(e) => setWhy(e.target.value)} rows={2} aria-label={`Объяснение к задаче ${no}`} disabled={stage !== 'write'}
+          placeholder="Почему? Одна-две фразы — можно сказать голосом" data-testid="tb-why"
+          className="tb-input" style={{ width: '100%', fontSize: 14.5, resize: 'vertical', marginBottom: 8, fontFamily: 'inherit', paddingRight: 48 }} />
+        {stage === 'write' && <span style={{ position: 'absolute', right: 6, top: 6 }}><VoiceButton testid="tb-voice" onText={(t) => setWhy((x) => appendSpoken(x, t).slice(0, 600))} /></span>}
+      </div>
       {stage === 'write' && (
         <div className="tb-check-row" style={{ marginTop: 4 }}>
           <button type="button" className="ems-btn primary" style={{ padding: '7px 16px', fontSize: 13 }} disabled={!ready} onClick={() => pick(true)}>Верно</button>
@@ -1106,9 +1118,15 @@ function TrueFalseProblem({ block, no, ctx, from }) {
           <ul style={{ margin: '0 0 8px', paddingLeft: 18, fontSize: 13, lineHeight: 1.55 }}>
             {block.points.map((pt, k) => <li key={k}><Inline nodes={pt} ctx={ctx} /></li>)}
           </ul>
+          {right && (
+            <GradeBox testid="tb-grade" work={why}
+              task={{ prompt: `Верно ли утверждение? Объясните. Утверждение: «${blocksText(block.statement)}». Верный ответ: утверждение ${block.answer ? 'верно' : 'неверно'}.`,
+                criteria: block.points.map((pt) => ({ name: plainNodes(pt).slice(0, 200), max: 1 })), sample: blocksText(block.solution).slice(0, 900) }}
+              onGrade={(g) => { if (g.max > 0 && g.points === g.max && stageRef.current === 'check') finish(true, 'Засчитано: Инфля сверила объяснение — все ключевые пункты на месте'); }} />
+          )}
           {stage === 'check' && (
             <>
-              <div style={{ fontSize: 13, marginBottom: 8 }}>Ваше объяснение говорит о том же?</div>
+              <div style={{ fontSize: 13, margin: '8px 0' }}>Ваше объяснение говорит о том же?</div>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 8 }}>
                 <button type="button" className="ems-btn primary" style={{ padding: '6px 14px', fontSize: 13 }}
                   onClick={() => finish(true, 'Засчитано: и выбор, и объяснение')}>Совпало</button>
