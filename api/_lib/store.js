@@ -213,6 +213,13 @@ export async function setRace(race) {
 
 /* Счётчик попыток в окне ttl секунд (лимит регистраций и восстановлений с одного
    адреса). Возвращает число попыток в текущем окне, включая эту. */
+// вернуть одну отметку счётчика hit (вопрос к Инфле не получил ответа — дневной предел его не считает)
+export async function unhit(key) {
+  if (redis) { const n = await redis.incrby(`hit:${key}`, -1); return Math.max(0, n); }
+  const cur = mem.get(`hit:${key}`);
+  if (cur && cur.n > 0) cur.n -= 1;
+  return cur ? cur.n : 0;
+}
 export async function hit(key, ttlSeconds) {
   if (redis) {
     const n = await redis.incr(`hit:${key}`);

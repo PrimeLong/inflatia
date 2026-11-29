@@ -833,13 +833,16 @@ function Runner({ run, learn, update, onClose, onOpenBook, hidden, guest = false
     // только с аккаунтом: вошли одним ключом сайта — сервер всё равно не ответит (401)
     if (guest || !loadAccount()) return undefined;
     let live = true;
-    askOn().then((v) => { if (live) setAskOk(v); });
+    // подключён — код разговора загружаем заранее: первое касание Инфли открывает его без задержки
+    askOn().then((v) => { if (live) setAskOk(v); if (v) import('./learn-ask.jsx').catch(() => {}); });
     return () => { live = false; };
   }, [guest]);
   const askable = askOk && !guest && ['lesson', 'practice', 'fix'].includes(run.mode) && !!cur && !GAME_KINDS.includes(cur.kind) && cur.kind !== 'open';
   useEffect(() => { setAsk(false); }, [cur && cur.uid]);
   const asked = (m) => { if (m === 'before' && orig) acc.current.hinted[orig] = true; };
   const inflaRef = useRef(null);
+  // карточку разговора унесли с места справа (ПК) — урок не сдвигаем
+  const [askDock, setAskDock] = useState(true);
   // ни разу не спрашивали — Инфля один раз «зовёт» кольцом в начале урока (ems-ask-seen)
   const [askSeen, setAskSeen] = useState(() => { try { return !!localStorage.getItem('ems-ask-seen'); } catch { return true; } });
   const openAsk = () => {
@@ -1159,7 +1162,7 @@ function Runner({ run, learn, update, onClose, onOpenBook, hidden, guest = false
   };
 
   return (
-    <DsRoot theme={skin ? skinTheme(skin) : dsThemeId()} accent={color} className={`ln-overlay${skin ? ' sk-on' : ''}${ask && askable ? ' asking' : ''}`} data-testid="lesson" data-mode={run.mode} data-diamond={diamond ? 'true' : undefined} role="dialog" aria-label={title}
+    <DsRoot theme={skin ? skinTheme(skin) : dsThemeId()} accent={color} className={`ln-overlay${skin ? ' sk-on' : ''}${ask && askable && askDock ? ' asking' : ''}`} data-testid="lesson" data-mode={run.mode} data-diamond={diamond ? 'true' : undefined} role="dialog" aria-label={title}
       data-peek={peek && prevShot && stage !== 'done' ? 'true' : undefined} data-skin={skin ? skin.key : undefined} style={{ ...(skin ? skinVars(skin) : null), display: hidden ? 'none' : undefined }}>
       <ArtStyle /><style>{CSS + PLAY_CSS + FEED_CSS + REPORT_CSS + MODEL_CSS + DOMINO_CSS + (sketch ? SKETCH_CSS : '') + (skin ? SKIN_CSS : '')}</style>
       {skin && <LessonSkin id={skin.id} />}
@@ -1357,7 +1360,7 @@ function Runner({ run, learn, update, onClose, onOpenBook, hidden, guest = false
           </div>
           {ask && askable && (
             <React.Suspense fallback={null}>
-              <AskPanel context={askContext(inst)} mode={fb && !fb.empty ? 'after' : 'before'} threadKey={inst.uid} onAsked={asked} onClose={() => setAsk(false)} origin={inflaRef} />
+              <AskPanel context={askContext(inst)} mode={fb && !fb.empty ? 'after' : 'before'} threadKey={inst.uid} onAsked={asked} onClose={() => setAsk(false)} origin={inflaRef} onDock={setAskDock} />
             </React.Suspense>
           )}
         </>

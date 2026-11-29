@@ -10,13 +10,22 @@
    Текст вопросов и ответов сервер не хранит и в журнал не пишет: в журнале — только вид ошибки. */
 import { gateGuard } from './_lib/gate.js';
 import { userBySession } from './_lib/accounts.js';
-import { hit } from './_lib/store.js';
+import { hit, unhit } from './_lib/store.js';
 import { isRude } from '../src/lib/moderation.js';
 import { askerOn, askModel } from './_lib/asker.js';
 import { ASK_MODES, askSystem, cleanContext, cleanHistory, cleanQuestion } from './_lib/ask-prompt.js';
 
 export const ASK_PER_DAY = 40;
 export const ASK_PER_MINUTE = 6;
+// что видит ученик, если нейросеть не ответила (вид ошибки — api/_lib/asker.js)
+export const MODEL_ERRORS = {
+  busy: 'Нейросеть сейчас перегружена — попробуйте через минуту',
+  timeout: 'Инфля задумалась слишком надолго — попробуйте ещё раз',
+  down: 'Не получилось связаться с нейросетью — попробуйте ещё раз',
+  auth: 'Помощник временно недоступен — владелец уже может это поправить',
+  balance: 'Помощник временно недоступен — владелец уже может это поправить',
+  model: 'Помощник временно недоступен — владелец уже может это поправить',
+};
 const dayKey = (now = Date.now()) => new Date(now).toISOString().slice(0, 10);
 
 async function handleRequest(req, res) {
@@ -32,7 +41,8 @@ async function handleRequest(req, res) {
   if (!question) return res.status(400).json({ error: 'Напишите вопрос' });
   if (isRude(question)) return res.status(400).json({ error: 'Давайте без грубых слов — Инфля так не отвечает' });
   if (await hit(`askm:${user.login}`, 60) > ASK_PER_MINUTE) return res.status(429).json({ error: 'Слишком быстро — подождите минуту' });
-  const used = await hit(`ask:${user.login}:${dayKey()}`, 86400 + 3600);
+  const dayHit = `ask:${user.login}:${dayKey()}`;
+  const used = await hit(dayHit, 86400 + 3600);
   if (used > ASK_PER_DAY) return res.status(429).json({ error: `На сегодня вопросов достаточно: ${ASK_PER_DAY} в день. Завтра — снова`, left: 0 });
   const ctx = cleanContext(body.context);
   const messages = [...cleanHistory(body.history), { role: 'user', content: question }];
@@ -42,9 +52,14 @@ async function handleRequest(req, res) {
   try {
     out = await askModel({ system: askSystem(ctx, mode), messages, ctx, mode, question });
   } catch (err) {
-    console.error('ask model error:', err && (err.status || err.name || 'error'));
-    return res.status(502).json({ error: 'Инфля задумалась слишком надолго — попробуйте ещё раз' });
+    // в журнал — вид, код, модель и начало ответа сервиса; ни вопроса, ни ключа
+    console.error('ask model error:', err && err.kind, err && err.status, err && err.model, err && err.note);
+    // без ответа вопрос не считается в дневной предел
+    await unhit(dayHit).catch(() => {});
+    const kind = err && err.kind;
+    return res.status(502).json({ error: MODEL_ERRORS[kind] || MODEL_ERRORS.down, kind: kind || 'down' });
   }
+  if (out.tries > 1) console.warn('ask answered after retries:', out.tries, out.model);
   const answer = out.refused || !out.text
     ? 'Об этом я лучше промолчу. Давайте вернёмся к заданию — спросите про условие или про идею урока.'
     : out.text;

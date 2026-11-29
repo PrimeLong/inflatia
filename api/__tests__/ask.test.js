@@ -3,7 +3,7 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import accountHandler from '../account.js';
 import askHandler, { ASK_PER_DAY, ASK_PER_MINUTE } from '../ask.js';
-import { setAskFetch, askerOn } from '../_lib/asker.js';
+import { setAskFetch, setAskSleep, askerOn } from '../_lib/asker.js';
 import { askSystem, cleanContext, cleanHistory, mockAnswer } from '../_lib/ask-prompt.js';
 
 let ipN = 0;
@@ -29,16 +29,24 @@ const saved = {};
 beforeEach(() => {
   VARS.forEach((k) => { saved[k] = process.env[k]; delete process.env[k]; });
   Object.assign(process.env, { ASK_API_KEY: 'synthetic-not-a-key', ASK_API_URL: 'https://llm.example.test/api/v1/', ASK_MODEL: 'deepseek/deepseek-chat' });
+  setAskSleep(() => Promise.resolve());
 });
 afterEach(() => {
-  setAskFetch(null);
+  setAskFetch(null); setAskSleep(null);
   VARS.forEach((k) => { if (saved[k] == null) delete process.env[k]; else process.env[k] = saved[k]; });
 });
 // подменённая модель: запоминает запрос (адрес, заголовки, тело), отвечает заданным
 const okReply = (text = 'Подумайте, чего стало меньше.', finish = 'stop') => ({ ok: true, status: 200, json: async () => ({ choices: [{ message: { role: 'assistant', content: text }, finish_reason: finish }] }) });
-const fake = (reply = okReply()) => {
-  const seen = [];
-  setAskFetch(async (url, init) => { seen.push({ url, headers: init.headers, body: JSON.parse(init.body) }); return typeof reply === 'function' ? reply() : reply; });
+const bad = (status, message = 'Provider returned error', retryAfter = null) => ({ ok: false, status, headers: { get: (h) => (h === 'retry-after' ? retryAfter : null) }, text: async () => JSON.stringify({ error: { message } }) });
+// replies — ответ или список ответов по очереди (последний повторяется)
+const fake = (replies = okReply()) => {
+  const seen = []; const list = Array.isArray(replies) ? replies : [replies];
+  setAskFetch(async (url, init) => {
+    const reply = list[Math.min(seen.length, list.length - 1)];
+    seen.push({ url, headers: init.headers, body: JSON.parse(init.body) });
+    if (reply instanceof Error) throw reply;
+    return typeof reply === 'function' ? reply() : reply;
+  });
   return seen;
 };
 
@@ -122,10 +130,58 @@ describe('спросить Инфлю: что уходит модели', () => 
     const r = await call(askHandler, { body: { token, question: 'Вопрос', context: CTX } });
     expect(r.status).toBe(200);
     expect(r.data.answer).toMatch(/вернёмся к заданию/);
-    fake({ ok: false, status: 402, json: async () => ({ error: 'no credits' }) });
-    expect((await call(askHandler, { body: { token, question: 'Вопрос 2', context: CTX } })).status).toBe(502);
-    setAskFetch(async () => { throw new TypeError('fetch failed'); });
-    expect((await call(askHandler, { body: { token, question: 'Вопрос 3', context: CTX } })).status).toBe(502);
+    fake(bad(402, 'Insufficient balance'));
+    const r2 = await call(askHandler, { body: { token, question: 'Вопрос 2', context: CTX } });
+    expect(r2.status).toBe(502);
+    expect(r2.data.kind).toBe('balance');
+    fake(new TypeError('fetch failed'));
+    const r3 = await call(askHandler, { body: { token, question: 'Вопрос 3', context: CTX } });
+    expect(r3.status).toBe(502);
+    expect(r3.data.kind).toBe('down');
+  });
+});
+
+describe('спросить Инфлю: сервис занят или сбоит', () => {
+  it('занят (429) — пауза и тот же вопрос ещё раз, с паузой из Retry-After', async () => {
+    const pauses = []; setAskSleep(async (ms) => { pauses.push(ms); });
+    const seen = fake([bad(429, 'Rate limit exceeded', '3'), okReply('Со второго раза.')]);
+    const token = await session();
+    const r = await call(askHandler, { body: { token, question: 'Что такое цена?', context: CTX } });
+    expect(r.status).toBe(200);
+    expect(r.data.answer).toBe('Со второго раза.');
+    expect(seen).toHaveLength(2);
+    expect(pauses).toEqual([3000]);
+  });
+  it('основная модель занята три раза подряд — отвечает запасная из ASK_MODEL', async () => {
+    process.env.ASK_MODEL = 'deepseek/deepseek-chat, qwen/qwen-plus';
+    const seen = fake([bad(429), bad(503), bad(429), okReply('Ответ запасной модели.')]);
+    const token = await session();
+    const r = await call(askHandler, { body: { token, question: 'Что такое цена?', context: CTX } });
+    expect(r.status).toBe(200);
+    expect(seen.map((x) => x.body.model)).toEqual(['deepseek/deepseek-chat', 'deepseek/deepseek-chat', 'deepseek/deepseek-chat', 'qwen/qwen-plus']);
+  });
+  it('нет такой модели (404) — сразу к запасной; пустой ответ — ещё раз', async () => {
+    process.env.ASK_MODEL = 'nope/model, deepseek/deepseek-chat';
+    const seen = fake([bad(404, 'Model not found'), okReply(''), okReply('Готово.')]);
+    const token = await session();
+    const r = await call(askHandler, { body: { token, question: 'Что такое цена?', context: CTX } });
+    expect(r.data.answer).toBe('Готово.');
+    expect(seen.map((x) => x.body.model)).toEqual(['nope/model', 'deepseek/deepseek-chat', 'deepseek/deepseek-chat']);
+  });
+  it('ключ не принят (401) — без повторов; занят до конца — «перегружена»; неотвеченный вопрос не тратит дневной предел', async () => {
+    let seen = fake(bad(401, 'Invalid API key'));
+    const token = await session();
+    const r = await call(askHandler, { body: { token, question: 'Вопрос 1', context: CTX } });
+    expect(r.data.kind).toBe('auth');
+    expect(seen).toHaveLength(1);
+    seen = fake(bad(429));
+    const busy = await call(askHandler, { body: { token, question: 'Вопрос 2', context: CTX } });
+    expect(busy.status).toBe(502);
+    expect(busy.data).toMatchObject({ kind: 'busy', error: expect.stringContaining('перегружена') });
+    expect(seen).toHaveLength(3);
+    fake(okReply('Наконец.'));
+    const ok = await call(askHandler, { body: { token, question: 'Вопрос 3', context: CTX } });
+    expect(ok.data.left).toBe(ASK_PER_DAY - 1);
   });
 });
 

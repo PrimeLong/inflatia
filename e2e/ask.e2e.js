@@ -128,3 +128,105 @@ test('«Спросить Инфлю»: отключили, пока урок о�
   await expect(panel.getByTestId('ask-retry')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+// подключённый помощник с мгновенным ответом — для тестов карточки
+const askOn = (page) => page.route('**/api/ask', (route) => (route.request().method() === 'GET'
+  ? route.fulfill({ status: 200, contentType: 'application/json', body: '{"on":true,"perDay":40}' })
+  : route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ answer: 'Подумайте, что ограничено.', left: 39, mode: 'before' }) })));
+
+test('«Спросить Инфлю»: открывается без мигания — карточка проявляется один раз, содержимое не гаснет', async ({ page }) => {
+  await withTestFlag(page);
+  await seed(page);
+  const { errors } = await openApp(page, '/', '{}', { tab: 'path' });
+  await askOn(page);
+  await startLesson(page, 'sc-l1');
+  // код разговора подгружен заранее
+  await expect.poll(() => page.evaluate(() => performance.getEntriesByType('resource').some((e) => /learn-ask/.test(e.name)))).toBe(true);
+  await page.evaluate(() => {
+    window.__op = [];
+    const t0 = performance.now();
+    const f = () => {
+      const c = document.querySelector('[data-testid=ask-panel] .ak-card'); const h = c && c.querySelector('.ak-head');
+      if (c) window.__op.push([+getComputedStyle(c).opacity, +getComputedStyle(h).opacity]);
+      if (performance.now() - t0 < 1500) requestAnimationFrame(f);
+    };
+    requestAnimationFrame(f);
+  });
+  await page.getByTestId('ask-open').click();
+  await page.waitForTimeout(1600);
+  const op = await page.evaluate(() => window.__op);
+  expect(op.length).toBeGreaterThan(5);
+  const full = op.findIndex(([c]) => c >= 0.99);
+  expect(full).toBeGreaterThanOrEqual(0);
+  // проявилась — и больше не гаснет; шапка не мигает отдельно от карточки
+  expect(op.slice(full).every(([c]) => c >= 0.99)).toBe(true);
+  expect(op.every(([, h]) => h >= 0.99)).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test('«Спросить Инфлю»: карточку двигают и растягивают — на ПК место помнится, двойной щелчок — обратно; на телефоне тянут высоту и смахивают вниз', async ({ page, isMobile }) => {
+  await withTestFlag(page);
+  await seed(page);
+  const { errors } = await openApp(page, '/', '{}', { tab: 'path' });
+  await askOn(page);
+  await startLesson(page, 'sc-l1');
+  const lesson = page.getByTestId('lesson');
+  await page.getByTestId('ask-open').click();
+  const panel = page.getByTestId('ask-panel');
+  const cardBox = () => panel.locator('section').boundingBox();
+  await page.waitForTimeout(800);
+  const head = page.getByTestId('ask-head');
+  const hb = await head.boundingBox();
+  const at = { x: hb.x + 90, y: hb.y + hb.height / 2 };
+  const before = await cardBox();
+  if (!isMobile) {
+    await expect(lesson).toHaveClass(/asking/);
+    // за шапку — в другое место; урок больше не сдвинут
+    await page.mouse.move(at.x, at.y); await page.mouse.down();
+    await page.mouse.move(at.x - 200, at.y + 60, { steps: 6 }); await page.mouse.move(at.x - 300, at.y + 100, { steps: 6 });
+    await page.mouse.up();
+    const moved = await cardBox();
+    expect(Math.round(moved.x)).toBe(Math.round(before.x - 300));
+    expect(Math.round(moved.y)).toBe(Math.round(before.y + 100));
+    await expect(lesson).not.toHaveClass(/asking/);
+    // за угол — больше
+    const se = await panel.getByTestId('ask-rz-se').boundingBox();
+    await page.mouse.move(se.x + se.width / 2, se.y + se.height / 2); await page.mouse.down();
+    await page.mouse.move(se.x + 40, se.y + 80, { steps: 5 }); await page.mouse.up();
+    const sized = await cardBox();
+    expect(sized.width).toBeGreaterThan(moved.width + 20);
+    expect(sized.height).toBeGreaterThan(moved.height + 40);
+    // за левый край — шире влево
+    const w = await panel.getByTestId('ask-rz-w').boundingBox();
+    await page.mouse.move(w.x + w.width / 2, w.y + w.height / 2); await page.mouse.down();
+    await page.mouse.move(w.x - 60, w.y + w.height / 2, { steps: 5 }); await page.mouse.up();
+    const wider = await cardBox();
+    expect(wider.x).toBeLessThan(sized.x - 40);
+    expect(Math.round(wider.x + wider.width)).toBe(Math.round(sized.x + sized.width));
+    // закрыли и открыли — на том же месте и того же размера
+    await panel.getByTestId('ask-close').click();
+    await expect(panel).toHaveCount(0);
+    await page.getByTestId('ask-open').click();
+    await page.waitForTimeout(800);
+    const again = await cardBox();
+    expect(Math.round(again.x)).toBe(Math.round(wider.x));
+    expect(Math.round(again.width)).toBe(Math.round(wider.width));
+    // двойной щелчок по шапке — обратно справа, урок снова сдвинут
+    await page.getByTestId('ask-head').dblclick({ position: { x: 90, y: hb.height / 2 } });
+    await expect.poll(async () => Math.round((await cardBox()).x)).toBe(Math.round(before.x));
+    await expect(lesson).toHaveClass(/asking/);
+  } else {
+    // вверх — выше
+    await page.mouse.move(at.x, at.y); await page.mouse.down();
+    await page.mouse.move(at.x, at.y - 160, { steps: 8 }); await page.mouse.up();
+    const taller = await cardBox();
+    expect(taller.height).toBeGreaterThan(before.height + 120);
+    expect(Math.round(taller.y + taller.height)).toBe(Math.round(before.y + before.height));
+    // вниз почти до конца — закрыть
+    const hb2 = await page.getByTestId('ask-head').boundingBox();
+    await page.mouse.move(at.x, hb2.y + hb2.height / 2); await page.mouse.down();
+    await page.mouse.move(at.x, hb2.y + taller.height - 60, { steps: 10 }); await page.mouse.up();
+    await expect(panel).toHaveCount(0);
+  }
+  expect(errors).toEqual([]);
+});
