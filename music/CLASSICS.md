@@ -1,6 +1,6 @@
 # Классика: откуда записи
 
-Микс «Классика» в проигрывателе обучения (src/audio/classics.js). Каждая запись — с Wikimedia Commons, и музыка, и само
+Микс «Классика» в проигрывателе обучения (src/audio/classics.js), 10 пьес. Каждая запись — с Wikimedia Commons, и музыка, и само
 исполнение — общественное достояние (или CC0): слушать и раздавать можно без ограничений. Файлы перекодированы в mp3
 128 кбит/с, громкость выровнена под остальные пьесы (ffmpeg loudnorm, −16 LUFS).
 
@@ -19,4 +19,4 @@
 | `cl-grieg-king.mp3` | Григ, «В пещере горного короля» | https://commons.wikimedia.org/wiki/File:Musopen_-_In_the_Hall_Of_The_Mountain_King.ogg | Public domain | Musopen Symphony (Чешский национальный симфонический оркестр, Kickstarter); запись — {{PD-author}} |
 | `cl-dvorak-new-world.mp3` | Дворжак, Симфония «Из Нового Света» — IV. Allegro con fuoco | https://commons.wikimedia.org/wiki/File:Antonin_Dvorak_-_symphony_no._9_in_e_minor_'from_the_new_world',_op._95_-_iv._allegro_con_fuoco.ogg | Public domain | Musopen (исполнитель на странице не назван); запись — {{PD-author/Musopen}} |
 | `cl-satie-gymnopedie.mp3` | Сати, Гимнопедия № 1 | https://commons.wikimedia.org/wiki/File:Erik_Satie_-_gymnopedies_-_la_1_ere._lent_et_douloureux.ogg | Public domain | Робин Альчиаторе (Robin Alciatore), Musopen; запись — {{PD-author}} |
-| `cl-vivaldi-spring.mp3` | Вивальди, «Весна» из «Времён года» | https://commons.wikimedia.org/wiki/File:Free_Tim_-_Vivaldos_Spring_from_the_Four_Seasons-Allegro.ogg | CC0 | Free Tim |
+| `cl-vivaldi-spring.mp3` | Вивальди, «Весна» из «Времён года» | https://commons.wikimedia.org/wiki/File:Free_Tim_-_Vivaldos_Spring_from_the_Four_Seasons-Allegro.ogg | CC0 | Free Tim (Free Music Archive); запись — {{cc0}} |
