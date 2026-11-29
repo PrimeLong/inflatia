@@ -60,7 +60,7 @@ export function StorageNotice() {
       <div ref={box} role="region" aria-label="Память браузера" data-testid="storage-notice" className="ems-storage-notice">
         <div className="ems-storage-notice-in">
           <div className="ems-storage-notice-text">
-            <b>Рекламных cookie нет.</b> Вход и прогресс хранятся в памяти браузера на этом устройстве, а cookie одна — пропуск закрытого сайта. Без рекламы и слежки.{' '}
+            <b>Рекламных cookie нет.</b> Вход и прогресс — в памяти браузера, своя cookie одна: пропуск закрытого сайта.{' '}
             <button type="button" className="ems-sn-more" data-testid="storage-notice-more" onClick={() => setMore(true)}>Подробнее</button>
           </div>
           <button type="button" className="ems-sn-ok" data-testid="storage-notice-ok" onClick={ok}>Понятно</button>
