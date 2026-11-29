@@ -1,12 +1,12 @@
 /* «СПРОСИТЬ ИНФЛЮ» — помощник в уроке (пункт владельца 29.11; промпт и режимы — api/_lib/ask-prompt.js, модель —
    api/_lib/asker.js, экран — src/learn-ask.jsx).
 
-   GET  /api/ask — { on, perDay }: подключён ли помощник (есть ключ API) и сколько вопросов в день.
+   GET  /api/ask — { on, perDay }: подключён ли помощник (ASK_API_KEY, ASK_API_URL, ASK_MODEL — api/_lib/asker.js) и сколько вопросов в день.
    POST /api/ask { token, mode: before|after, question, context, history } → { answer, left }.
      - закрытый сайт: без пропуска или аккаунта — 403 (api/_lib/gate.js);
      - только из аккаунта (сессия): так у каждого свой дневной лимит, и анонимно расходовать ключ нельзя;
      - не больше ASK_PER_DAY вопросов в сутки и ASK_PER_MINUTE в минуту на аккаунт;
-     - без ключа — 503 { off: true }: экран так и пишет, что помощник ещё не подключён.
+     - не подключён — 503 { off: true }: экран так и пишет, что помощник ещё не подключён.
    Текст вопросов и ответов сервер не хранит и в журнал не пишет: в журнале — только вид ошибки. */
 import { gateGuard } from './_lib/gate.js';
 import { userBySession } from './_lib/accounts.js';

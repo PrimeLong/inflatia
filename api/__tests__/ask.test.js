@@ -1,9 +1,9 @@
-/* «СПРОСИТЬ ИНФЛЮ» (api/ask.js; пункт владельца 29.11). Сеть не нужна: модель — подменённый клиент (setAskClient) или
-   заглушка ASK_MOCK. Ключа API в тестах нет — помощник «включается» синтетическим значением переменной. */
+/* «СПРОСИТЬ ИНФЛЮ» (api/ask.js; пункты владельца 29.11). Сеть не нужна: запрос к модели — подменённый fetch (setAskFetch)
+   или заглушка ASK_MOCK. Настоящего ключа в тестах нет — помощник «включается» синтетическими значениями переменных. */
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import accountHandler from '../account.js';
 import askHandler, { ASK_PER_DAY, ASK_PER_MINUTE } from '../ask.js';
-import { setAskClient } from '../_lib/asker.js';
+import { setAskFetch, askerOn } from '../_lib/asker.js';
 import { askSystem, cleanContext, cleanHistory, mockAnswer } from '../_lib/ask-prompt.js';
 
 let ipN = 0;
@@ -24,32 +24,52 @@ const session = async () => {
 };
 const CTX = { kind: 'choice', unit: 'Спрос и предложение', lesson: 'Практика', prompt: 'Клубники стало меньше. Что будет с ценой?', options: ['Вырастет', 'Упадёт'], correct: 'Вырастет', explain: 'Нехватка — цена растёт.' };
 
+const VARS = ['ASK_API_KEY', 'ASK_API_URL', 'ASK_MODEL', 'ASK_MOCK'];
 const saved = {};
-beforeEach(() => { saved.key = process.env.ANTHROPIC_API_KEY; saved.mock = process.env.ASK_MOCK; delete process.env.ASK_MOCK; process.env.ANTHROPIC_API_KEY = 'synthetic-not-a-key'; });
-afterEach(() => {
-  setAskClient(null);
-  if (saved.key == null) delete process.env.ANTHROPIC_API_KEY; else process.env.ANTHROPIC_API_KEY = saved.key;
-  if (saved.mock == null) delete process.env.ASK_MOCK; else process.env.ASK_MOCK = saved.mock;
+beforeEach(() => {
+  VARS.forEach((k) => { saved[k] = process.env[k]; delete process.env[k]; });
+  Object.assign(process.env, { ASK_API_KEY: 'synthetic-not-a-key', ASK_API_URL: 'https://llm.example.test/api/v1/', ASK_MODEL: 'deepseek/deepseek-chat' });
 });
-// подменённая модель: запоминает запрос, отвечает заданным
-const fake = (reply = { stop_reason: 'end_turn', content: [{ type: 'text', text: 'Подумайте, чего стало меньше.' }] }) => {
+afterEach(() => {
+  setAskFetch(null);
+  VARS.forEach((k) => { if (saved[k] == null) delete process.env[k]; else process.env[k] = saved[k]; });
+});
+// подменённая модель: запоминает запрос (адрес, заголовки, тело), отвечает заданным
+const okReply = (text = 'Подумайте, чего стало меньше.', finish = 'stop') => ({ ok: true, status: 200, json: async () => ({ choices: [{ message: { role: 'assistant', content: text }, finish_reason: finish }] }) });
+const fake = (reply = okReply()) => {
   const seen = [];
-  setAskClient({ beta: { messages: { create: async (p) => { seen.push(p); return reply; } } } });
+  setAskFetch(async (url, init) => { seen.push({ url, headers: init.headers, body: JSON.parse(init.body) }); return typeof reply === 'function' ? reply() : reply; });
   return seen;
 };
 
 describe('спросить Инфлю: доступ', () => {
-  it('GET говорит, подключён ли помощник; без ключа — выключен', async () => {
+  it('GET говорит, подключён ли помощник; без ключа, адреса или модели — выключен', async () => {
     expect((await call(askHandler, { method: 'GET' })).data).toEqual({ on: true, perDay: ASK_PER_DAY });
-    delete process.env.ANTHROPIC_API_KEY;
-    expect((await call(askHandler, { method: 'GET' })).data.on).toBe(false);
+    for (const k of ['ASK_API_KEY', 'ASK_API_URL', 'ASK_MODEL']) {
+      const v = process.env[k]; delete process.env[k];
+      expect((await call(askHandler, { method: 'GET' })).data.on).toBe(false);
+      process.env[k] = v;
+    }
+    process.env.ASK_API_URL = 'http://llm.example.test/api/v1';
+    expect(askerOn()).toBe(false);
+  });
+  it('модели Claude не включаются — ни напрямую, ни через агрегатор (правила Anthropic для России)', async () => {
+    for (const m of ['anthropic/claude-sonnet-4-5', 'claude-opus-5-5', 'Anthropic/Claude-3']) {
+      process.env.ASK_MODEL = m;
+      expect(askerOn()).toBe(false);
+    }
+    const seen = fake();
+    const token = await session();
+    const r = await call(askHandler, { body: { token, question: 'Что такое цена?', context: CTX } });
+    expect(r.status).toBe(503);
+    expect(seen).toHaveLength(0);
   });
   it('только из аккаунта; без ключа — 503 «не подключён»', async () => {
     fake();
     const anon = await call(askHandler, { body: { question: 'Что такое цена?', context: CTX } });
     expect(anon.status).toBe(401);
     const token = await session();
-    delete process.env.ANTHROPIC_API_KEY;
+    delete process.env.ASK_API_KEY;
     const off = await call(askHandler, { body: { token, question: 'Что такое цена?', context: CTX } });
     expect(off.status).toBe(503);
     expect(off.data.off).toBe(true);
@@ -70,40 +90,42 @@ describe('спросить Инфлю: доступ', () => {
 });
 
 describe('спросить Инфлю: что уходит модели', () => {
-  it('Claude Opus 5.5, короткий ответ, запасной путь при отказе; задание — в системном промпте', async () => {
+  it('формат OpenAI: адрес …/chat/completions, ключ в Bearer, модель из ASK_MODEL; задание — в системной реплике', async () => {
     const seen = fake();
     const token = await session();
     const r = await call(askHandler, { body: { token, mode: 'before', question: 'Какой ответ?', context: CTX } });
     expect(r.status).toBe(200);
     expect(r.data).toMatchObject({ answer: 'Подумайте, чего стало меньше.', left: ASK_PER_DAY - 1, mode: 'before' });
-    const p = seen[0];
-    expect(p.model).toBe('claude-opus-5-5');
-    expect(p.fallbacks).toBe('default');
-    expect(p.betas).toEqual(['server-side-fallback-2026-07-01']);
-    expect(p.output_config).toEqual({ effort: 'low' });
-    expect(p.thinking).toBeUndefined();
-    expect(p.system).toContain('Клубники стало меньше');
-    expect(p.system).toContain('Нельзя: называть правильный ответ');
-    expect(p.messages).toEqual([{ role: 'user', content: 'Какой ответ?' }]);
+    const { url, headers, body } = seen[0];
+    expect(url).toBe('https://llm.example.test/api/v1/chat/completions');
+    expect(headers.Authorization).toBe('Bearer synthetic-not-a-key');
+    expect(body.model).toBe('deepseek/deepseek-chat');
+    expect(body.max_tokens).toBeGreaterThan(0);
+    expect(body.messages[0].role).toBe('system');
+    expect(body.messages[0].content).toContain('Клубники стало меньше');
+    expect(body.messages[0].content).toContain('Нельзя: называть правильный ответ');
+    expect(body.messages.slice(1)).toEqual([{ role: 'user', content: 'Какой ответ?' }]);
   });
   it('после ответа — свой режим и ответ ученика; история — по очереди, с вопроса ученика', async () => {
     const seen = fake();
     const token = await session();
     const history = [{ role: 'assistant', text: 'лишнее начало' }, { role: 'user', text: 'Почему?' }, { role: 'assistant', text: 'Потому что…' }];
     await call(askHandler, { body: { token, mode: 'after', question: 'А если бы клубники стало больше?', context: { ...CTX, answer: 'Упадёт', ok: false }, history } });
-    const p = seen[0];
-    expect(p.system).toContain('режим «после ответа»');
-    expect(p.system).toContain('Ответ ученика: Упадёт (неверно)');
-    expect(p.messages.map((m) => m.role)).toEqual(['user', 'assistant', 'user']);
+    const { body } = seen[0];
+    expect(body.messages[0].content).toContain('режим «после ответа»');
+    expect(body.messages[0].content).toContain('Ответ ученика: Упадёт (неверно)');
+    expect(body.messages.slice(1).map((m) => m.role)).toEqual(['user', 'assistant', 'user']);
   });
-  it('отказ модели — спокойная фраза, а не ошибка; сбой — 502', async () => {
-    fake({ stop_reason: 'refusal', content: [] });
+  it('фильтр модели — спокойная фраза, а не ошибка; ответ не 2xx и обрыв сети — 502', async () => {
+    fake(okReply('', 'content_filter'));
     const token = await session();
     const r = await call(askHandler, { body: { token, question: 'Вопрос', context: CTX } });
     expect(r.status).toBe(200);
     expect(r.data.answer).toMatch(/вернёмся к заданию/);
-    setAskClient({ beta: { messages: { create: async () => { throw Object.assign(new Error('boom'), { status: 529 }); } } } });
+    fake({ ok: false, status: 402, json: async () => ({ error: 'no credits' }) });
     expect((await call(askHandler, { body: { token, question: 'Вопрос 2', context: CTX } })).status).toBe(502);
+    setAskFetch(async () => { throw new TypeError('fetch failed'); });
+    expect((await call(askHandler, { body: { token, question: 'Вопрос 3', context: CTX } })).status).toBe(502);
   });
 });
 
