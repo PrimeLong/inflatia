@@ -22,8 +22,9 @@ jobs:
   # Браузерные smoke-тесты: меню, одиночная партия, газета, карта, обучение,
   # сетевая партия — на ширине компьютера и телефона, главные сценарии в Safari (WebKit),
   # визуальные эталоны десяти экранов (playwright.config.js, e2e/visual.e2e.js).
+  # ubuntu-24.04, а не latest: на 26.04 Playwright 1.56 не ставит браузеры («does not support chromium on ubuntu26.04»)
   e2e:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
