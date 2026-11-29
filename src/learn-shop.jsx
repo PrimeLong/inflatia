@@ -248,7 +248,7 @@ function AskPackCard({ learn, update, now, day, onMsg }) {
         <div style={{ flex: 1 }}>
           <div style={{ fontWeight: 700 }}>{ASK_PACK.title}</div>
           <div className="ds-sub" style={{ fontSize: 13, lineHeight: 1.35 }}>{ASK_PACK.text}</div>
-          <div className="ds-sub" style={{ fontSize: 12.5, marginTop: 4 }} data-testid="ask-pack-status">Сегодня бесплатных осталось: {st.left} из {st.perDay}{st.credits ? ` · купленных: ${st.credits}` : ''}</div>
+          <div className="ds-sub" style={{ fontSize: 12.5, marginTop: 4 }} data-testid="ask-pack-status">Бесплатных осталось: {st.left} из {st.free || st.perDay}{st.credits ? ` · купленных: ${st.credits}` : ''}</div>
           <div className="rw-price">{price} <span style={{ fontWeight: 400 }}>мон.</span><small>{crownsOn(ASK_PACK.id, day)} кр.</small></div>
         </div>
         <Button small disabled={busy} onClick={doBuyPack} data-testid="buy-ask-pack">Купить</Button>

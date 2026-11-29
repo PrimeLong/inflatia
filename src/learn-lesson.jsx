@@ -50,7 +50,9 @@ import { inCrowns, sceneInCrowns } from './learn/money.js';
 import { ReportFlag, REPORT_CSS, exerciseContext, flatText } from './learn-report.jsx';
 import { loadAccount } from './account.jsx';
 import { buyAskPack } from './ask-pack.js';
-import { GradeBox, OPEN_CRITERIA } from './grade-box.jsx';
+import { GradeBox, OPEN_CRITERIA, gradedToday } from './grade-box.jsx';
+import { OPEN_ALTS, altId } from './learn/open-alts.js';
+import { parseBlocks } from './textbook/markdown.js';
 import { VoiceButton, appendSpoken } from './voice-input.jsx';
 import { DsRoot, Button, IconButton, Card, Heading, AnswerBar, Sheet } from './ds.jsx';
 import { ArtStyle, Guilloche, Rosette, ProgressChart, InflaMeter, CoinShower, CountUp, useReducedMotion, useMedia } from './ds-art.jsx';
@@ -68,7 +70,7 @@ import { CSS, GuestSave, nextLevelText, bareTitle } from './learn.jsx';
 // «Спросить Инфлю» (src/learn-ask.jsx) — отдельным файлом: грузится на первом «Спросить»
 const AskPanel = React.lazy(() => import('./learn-ask.jsx'));
 // подключён ли помощник — src/ask-on.js
-import { askOn } from './ask-on.js';
+import { askState } from './ask-on.js';
 
 // ответы для e2e-тестов: только если тест сам включил флаг
 const testAnswer = (inst) => {
@@ -716,7 +718,19 @@ const RACE_OFFER_KEY = 'ems-race-offer';
    примерка была отдельным макетом с одним вопросом и показывала тему не так, как урок. Примерка ничего не записывает:
    ни прогресса, ни ошибок, ни монет (src/learn.jsx отдаёт ей пустой update), а в конце — короткий итог без наград. */
 export const TRY_IDS = ['sc-e1-best', 'sc-e1-uni', 'lm-e2-point', 'sc-e1-sort'];
+/* письменное задание урока Инфля сегодня уже проверила — на Пути вместо него другое, на ту же тему (пункт владельца 29.11,
+   вечер; src/learn/open-alts.js). Проверены оба — остаётся исходное: проверки не будет, ученик сверится с разбором сам */
+function swapOpen(inst) {
+  if (!inst || inst.kind !== 'open' || !gradedToday(inst.id)) return inst;
+  const alt = OPEN_ALTS[inst.id];
+  if (!alt || gradedToday(altId(inst.id))) return inst;
+  return { ...inst, id: altId(inst.id), alt: inst.id, uid: `${inst.uid}~b`, context: null, prompt: parseBlocks(alt.prompt), explain: parseBlocks(alt.explain) };
+}
 function newPlan(run, learn) {
+  const p = basePlan(run, learn);
+  return { ...p, items: p.items.map(swapOpen) };
+}
+function basePlan(run, learn) {
   // только в тестах (window.__INFLATIA_TEST__, событие inflatia:test-run в src/learn.jsx): урок из названных заданий
   if (run.only && typeof window !== 'undefined' && window.__INFLATIA_TEST__) return { items: run.only.filter((id) => EXERCISES[id]).map((id) => instantiate(EXERCISES[id], Math.random)), cards: {} };
   // примерка темы из лавки: короткий настоящий урок из заданий разного вида (TRY_IDS)
@@ -855,20 +869,27 @@ function Runner({ run, learn, update, onClose, onOpenBook, hidden, guest = false
      как подсказка (acc.hinted): задание засчитается «с подсказкой» и вернётся в повторение; после ответа — без штрафа */
   const [ask, setAsk] = useState(false);
   const [askOk, setAskOk] = useState(false);
+  // почему помощника нет: off — не подключён на сервере, down — нет связи, noauth — нет аккаунта
+  const [askWhy, setAskWhy] = useState(null);
+  const [inflaSay, setInflaSay] = useState('');
+  const checkAsk = (fresh = false) => askState({ fresh }).then((st) => {
+    setAskOk(st.on); setAskWhy(st.on ? null : st.why);
+    // подключён — код разговора загружаем заранее: первое касание Инфли открывает его без задержки
+    if (st.on) import('./learn-ask.jsx').catch(() => {});
+    return st;
+  });
   useEffect(() => {
     // только с аккаунтом: вошли одним ключом сайта — сервер всё равно не ответит (401)
     if (guest || !loadAccount()) return undefined;
     let live = true;
-    // подключён — код разговора загружаем заранее: первое касание Инфли открывает его без задержки
-    askOn().then((v) => { if (live) setAskOk(v); if (v) import('./learn-ask.jsx').catch(() => {}); });
+    askState().then((st) => { if (!live) return; setAskOk(st.on); setAskWhy(st.on ? null : st.why); if (st.on) import('./learn-ask.jsx').catch(() => {}); });
     return () => { live = false; };
   }, [guest]);
+  useEffect(() => { if (!inflaSay) return undefined; const id = setTimeout(() => setInflaSay(''), 3600); return () => clearTimeout(id); }, [inflaSay]);
   const askable = askOk && !guest && ['lesson', 'practice', 'fix', 'exam'].includes(run.mode) && !!cur && !GAME_KINDS.includes(cur.kind) && cur.kind !== 'open';
   useEffect(() => { setAsk(false); }, [cur && cur.uid]);
   const asked = (m) => { if (m === 'before' && orig) acc.current.hinted[orig] = true; };
   const inflaRef = useRef(null);
-  // карточку разговора унесли с места справа (ПК) — урок не сдвигаем
-  const [askDock, setAskDock] = useState(true);
   // ни разу не спрашивали — Инфля один раз «зовёт» кольцом в начале урока (ems-ask-seen)
   const [askSeen, setAskSeen] = useState(() => { try { return !!localStorage.getItem('ems-ask-seen'); } catch { return true; } });
   const openAsk = () => {
@@ -1133,7 +1154,7 @@ function Runner({ run, learn, update, onClose, onOpenBook, hidden, guest = false
         )}
         {/* свой ответ проверяет Инфля — баллы по критериям и что добавить (src/grade-box.jsx); без помощника — только разбор */}
         {inst.kind === 'open' && !fb.skipped && typeof resp === 'string' && (
-          <GradeBox key={inst.uid} task={{ prompt: flatText(inst.prompt), criteria: inst.criteria || OPEN_CRITERIA, sample: flatText(inst.explain) }} work={resp} />
+          <GradeBox key={inst.uid} task={{ id: inst.id, prompt: flatText(inst.prompt), criteria: inst.criteria || OPEN_CRITERIA, sample: flatText(inst.explain) }} work={resp} />
         )}
         {GAME_KINDS.includes(inst.kind) && <div style={{ fontSize: 15 }} data-testid="game-result">{gameLine(inst, resp)}{!fb.ok && ` Для зачёта нужно: ${answerText(inst)}.`}</div>}
         {/* «не засчитано» читалось как «урок не засчитан» — а урок с игрой пройден в любом случае (docs/mechanics.md) */}
@@ -1193,7 +1214,7 @@ function Runner({ run, learn, update, onClose, onOpenBook, hidden, guest = false
   };
 
   return (
-    <DsRoot theme={skin ? skinTheme(skin) : dsThemeId()} accent={color} className={`ln-overlay${skin ? ' sk-on' : ''}${ask && askable && askDock ? ' asking' : ''}`} data-testid="lesson" data-mode={run.mode} data-diamond={diamond ? 'true' : undefined} role="dialog" aria-label={title}
+    <DsRoot theme={skin ? skinTheme(skin) : dsThemeId()} accent={color} className={`ln-overlay${skin ? ' sk-on' : ''}`} data-testid="lesson" data-mode={run.mode} data-diamond={diamond ? 'true' : undefined} role="dialog" aria-label={title}
       data-peek={peek && prevShot && stage !== 'done' ? 'true' : undefined} data-skin={skin ? skin.key : undefined} style={{ ...(skin ? skinVars(skin) : null), display: hidden ? 'none' : undefined }}>
       <ArtStyle /><style>{CSS + PLAY_CSS + FEED_CSS + REPORT_CSS + MODEL_CSS + DOMINO_CSS + (sketch ? SKETCH_CSS : '') + (skin ? SKIN_CSS : '')}</style>
       {skin && <LessonSkin id={skin.id} />}
@@ -1212,6 +1233,18 @@ function Runner({ run, learn, update, onClose, onOpenBook, hidden, guest = false
           <button type="button" ref={inflaRef} className={`ln-infla-ask${ask ? ' gone' : ''}${(fb && !fb.empty && !fb.ok) || !askSeen ? ' nudge' : ''}`} data-testid="ask-open"
             data-mode={fb && !fb.empty ? 'after' : 'before'} aria-label="Спросить Инфлю" aria-haspopup="dialog" aria-expanded={ask} onClick={openAsk}>
             <InflaMeter streak={run3} mood={fb && !fb.empty ? (fb.ok ? 'joy' : 'cheer') : 'hello'} size={34} />
+          </button>
+        ) : askWhy && askWhy !== 'noauth' && !guest ? (
+          /* помощник недоступен — касание не молчит: что не так, и ещё одна попытка дозваться */
+          <button type="button" className="ln-infla-ask" data-testid="ask-unavailable" data-why={askWhy} aria-label="Спросить Инфлю — помощник недоступен"
+            onClick={() => {
+              Audio.play('tick');
+              setInflaSay(askWhy === 'off' ? 'Нейросеть сейчас не подключена — спросить пока нельзя' : 'Не дозвалась до нейросети — пробую ещё раз…');
+              // дозвалась — сразу открываем разговор; нет — говорим, что не так
+              checkAsk(true).then((st) => { if (st.on) { setInflaSay(''); openAsk(); } else if (st.why === 'down') setInflaSay('Нет связи с нейросетью — попробуйте через минуту'); });
+            }}>
+            <InflaMeter streak={run3} mood={fb && !fb.empty ? (fb.ok ? 'joy' : 'cheer') : 'hello'} size={34} />
+            {inflaSay && <span className="ln-infla-say" role="status" data-testid="ask-unavailable-say">{inflaSay}</span>}
           </button>
         ) : <InflaMeter streak={run3} mood={fb && !fb.empty ? (fb.ok ? 'joy' : 'cheer') : 'hello'} size={34} />}
         {/* музыка прямо в уроке (пункт владельца 16.11: «в уроке нигде нет переключения музыки»): тот же проигрыватель */}
@@ -1391,7 +1424,7 @@ function Runner({ run, learn, update, onClose, onOpenBook, hidden, guest = false
           </div>
           {ask && askable && (
             <React.Suspense fallback={null}>
-              <AskPanel context={askContext(inst)} mode={fb && !fb.empty ? 'after' : 'before'} threadKey={inst.uid} onAsked={asked} onClose={() => setAsk(false)} origin={inflaRef} onDock={setAskDock} onBuy={() => buyAskPack({ learn, update })} />
+              <AskPanel context={askContext(inst)} mode={fb && !fb.empty ? 'after' : 'before'} threadKey={inst.uid} onAsked={asked} onClose={() => setAsk(false)} origin={inflaRef} onBuy={() => buyAskPack({ learn, update })} />
             </React.Suspense>
           )}
         </>

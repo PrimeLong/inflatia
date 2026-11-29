@@ -403,7 +403,7 @@ export default function AskPanel({ context, mode, threadKey, onAsked, onClose, o
     done.then(onClose, onClose);
   };
   const closeRef = useRef(close); closeRef.current = close;
-  // сколько вопросов осталось — сразу при открытии (бесплатные на сегодня и купленные)
+  // сколько вопросов осталось — сразу при открытии (бесплатные — 15 на аккаунт за всё время — и купленные)
   useEffect(() => {
     const account = loadAccount(); if (!account) return;
     fetch('/api/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify({ token: account.token, action: 'status' }) })
@@ -538,8 +538,8 @@ export default function AskPanel({ context, mode, threadKey, onAsked, onClose, o
           {face && face.sub && <span className="ak-tag after" data-testid="ask-face-sub">{face.sub}</span>}
           <span className="ak-sp" />
           {quota != null && (
-            <span className={`ak-quota${quota <= 3 ? ' low' : ''}`} data-testid="ask-left" title={`Бесплатных на сегодня: ${left}${credits ? `, купленных: ${credits}` : ''}`}
-              aria-label={`Осталось вопросов сегодня: ${left}${credits ? `, купленных: ${credits}` : ''}`}><i aria-hidden="true" />{quota}</span>
+            <span className={`ak-quota${quota <= 3 ? ' low' : ''}`} data-testid="ask-left" title={`Бесплатных осталось: ${left} из 15${credits ? `, купленных: ${credits}` : ''}`}
+              aria-label={`Осталось вопросов: ${left}${credits ? `, купленных: ${credits}` : ''}`}><i aria-hidden="true" />{quota}</span>
           )}
           <button type="button" className="ak-x" aria-label="Закрыть разговор" data-testid="ask-close" onClick={close}><X size={17} /></button>
         </header>
@@ -570,8 +570,8 @@ export default function AskPanel({ context, mode, threadKey, onAsked, onClose, o
           )}
           {out && (
             <div className="ak-out" role="status" data-testid="ask-out">
-              <b>Бесплатные вопросы на сегодня закончились</b>
-              <p>{onBuy ? 'Завтра снова будет 15. А сейчас можно купить ещё 10 — за монеты из лавки.' : 'Завтра снова будет 15. Ещё 10 вопросов — в лавке, во вкладке «Полезное».'}</p>
+              <b>Бесплатные вопросы закончились</b>
+              <p>{onBuy ? 'У аккаунта их 15 на всё время. Дальше Инфля отвечает за монеты: 10 вопросов — в лавке или прямо здесь.' : 'У аккаунта их 15 на всё время. Ещё 10 вопросов — за монеты в лавке, во вкладке «Полезное».'}</p>
               {onBuy && <button type="button" className="ak-buy" disabled={buying === 'busy'} onClick={buyMore} data-testid="ask-buy"><Mascot mood="hello" size={20} still react={false} />Купить 10 вопросов</button>}
             </div>
           )}

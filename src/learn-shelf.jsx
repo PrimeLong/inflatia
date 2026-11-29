@@ -9,7 +9,7 @@
    рамах: знакомые — в цвете, остальные — силуэтом; касание знакомого — карточка с главной идеей.
    Отдельный ленивый чанк: тексты книг не грузятся, пока профиль не открыт. */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { X, Lock, BookOpen, Lightbulb, Check, Play, Pause, RotateCcw, RotateCw, Volume1, Volume2, VolumeX, ArrowUp, ArrowLeft, ChevronRight } from 'lucide-react';
+import { X, Lock, BookOpen, Lightbulb, Check, Play, Pause, RotateCcw, RotateCw, Volume1, Volume2, VolumeX, ArrowUp, ArrowLeft, ChevronRight, MessageCircle } from 'lucide-react';
 import { Audio } from './MacroSimulator.jsx';
 import { Card, IconButton, Sheet, Button, TopBar } from './ds.jsx';
 import { shelfBooks, BOOK_BY_ID, wordsIn, bookReadAt, bookSpeech, speechSeconds, readLockSeconds } from './learn/shelf.js';
@@ -20,7 +20,11 @@ import { markBook, XP } from './textbook/learn-state.js';
 import { fullDate } from './learn/collections.js';
 import { galleryOf, PEOPLE } from './learn/people.js';
 import { UNIT_BY_ID } from './learn/course-core.js';
-import { READING_BY_UNIT } from './learn/reading.js';
+import { READING_BY_UNIT, readingAuthorId } from './learn/reading.js';
+import { cachedPhoto } from './learn/portraits.js';
+import { askState, preloadAsk } from './ask-on.js';
+import { loadAccount } from './account.jsx';
+import { buyAskPack } from './ask-pack.js';
 import { PEOPLE_BY_UNIT } from './learn/people.js';
 import { placeOf } from './ds-tokens.js';
 import { Portrait, PEOPLE_CSS, PhotoCredit } from './learn-people.jsx';
@@ -51,6 +55,15 @@ const CSS = `
   @keyframes lb-drop { from { transform: translateY(-16px); opacity: 0 } }
   @keyframes lb-pop { from { transform: scale(0); opacity: 0 } }
   .lb-end { margin-top: 30px; text-align: center; }
+  .lb-talk { margin: 34px 0 0; padding: 16px; border-radius: 20px; display: grid; grid-template-columns: auto 1fr; gap: 12px 14px; align-items: center;
+    background: color-mix(in srgb, var(--b) 8%, var(--ds-card)); border: 1px solid color-mix(in srgb, var(--b) 30%, var(--ds-rule2)); text-align: left; }
+  .lb-talk-face { width: 64px; height: 64px; border-radius: 50%; overflow: hidden; display: grid; place-items: center; background: var(--b); color: #fff;
+    font: 700 22px var(--ds-head); box-shadow: 0 0 0 3px var(--ds-card), 0 0 0 4px color-mix(in srgb, var(--b) 50%, transparent); }
+  .lb-talk-face img { width: 100%; height: 100%; object-fit: cover; filter: grayscale(.25) sepia(.15); }
+  .lb-talk-t b { display: block; font: 700 18px/1.25 var(--ds-head); margin-bottom: 3px; }
+  .lb-talk-t span { display: block; font: 14.5px/1.45 var(--ds-sans); color: var(--ds-ink2); }
+  .lb-talk-t .lb-talk-why { margin-top: 6px; color: var(--ds-ink3); font-size: 13.5px; }
+  .lb-talk > .ds-btn { grid-column: 1 / -1; justify-self: start; }
   .lb-stamp { display: inline-flex; align-items: center; gap: 8px; padding: 8px 18px; border: 2.5px solid var(--b); border-radius: 10px; color: var(--b); font: 700 15px var(--ds-sans); letter-spacing: .08em; text-transform: uppercase; transform: rotate(-3deg); }
   .ds-dark .lb-stamp { color: color-mix(in srgb, var(--b) 45%, #fff); border-color: color-mix(in srgb, var(--b) 45%, #fff); }
   .lb-wait { margin-top: 8px; font: 13px/1.4 var(--ds-sans); color: var(--ds-ink3); font-variant-numeric: tabular-nums; }
@@ -290,7 +303,68 @@ function useBookFont() {
   return [step, set];
 }
 
-export function Reader({ id, onClose, readAt = 0, onRead = null, passage = null }) {
+/* РАЗГОВОР С АВТОРОМ — в конце книги (пункт владельца 29.11: «как сделать книги интереснее — добавить разговор с автором
+   в конце»; вечер: «я просил в книге, а не в „Чтении“»). Нейросеть отвечает от имени автора книги (режим persona,
+   api/_lib/ask-prompt.js): о книге, о её мыслях и о том, как он объяснил бы это сегодня; о том, чего при нём не было, —
+   честно, что не застал. Помощник не подключён или нет аккаунта — блок есть, но объясняет, почему поговорить нельзя. */
+const AskPanel = React.lazy(() => import('./learn-ask.jsx'));
+const AUTHOR_YEARS = { 'Адам Смит': '1723–1790', 'Альфред Маршалл': '1842–1924', 'Бенджамин Франклин': '1706–1790', 'Давид Рикардо': '1772–1823',
+  'Джон Мейнард Кейнс': '1883–1946', 'Дэвид Юм': '1711–1776', 'Жан-Батист Сэй': '1767–1832', 'Уильям Стэнли Джевонс': '1835–1882', 'Фредерик Бастиа': '1801–1850' };
+const initialsOfName = (n) => n.split(/\s+/).filter(Boolean).map((w) => w[0]).filter((ch) => /[А-ЯЁA-Z]/.test(ch)).slice(0, 2).join('');
+export function bookAuthor(b) {
+  const pid = readingAuthorId(b.author, PEOPLE);
+  const person = PEOPLE.flatMap((g) => g.people).find((x) => x.id === pid);
+  const ph = pid ? cachedPhoto({ id: pid }) : null;
+  return { name: b.author, years: (person && person.years) || AUTHOR_YEARS[b.author] || '', photo: ph ? ph.file : null, initials: initialsOfName(b.author) };
+}
+// контекст для нейросети: книга и её мысли — заголовки отрывков, вопросы «подумайте» и начало каждого отрывка
+export function bookTalkContext(b, a) {
+  const gist = b.passages.map((p) => `«${p.title}»: ${String(p.text[0] || '').slice(0, 220)}${p.think ? ` (вопрос читателю: ${p.think})` : ''}`).join('\n');
+  return { author: a.name, years: a.years, book: `«${b.title}»`, year: String(b.year), quote: gist.slice(0, 2400), context: `Читатель дочитал вашу книгу «${b.title}» (${b.year}) в приложении «Инфляция» — отрывки в русском переводе, с сокращениями.` };
+}
+// «со Смитом», «с Кейнсом», «с Бастиа», «с Сэем»: фамилия в творительном падеже и предлог
+export function talkWith(name) {
+  const last = name.split(/\s+/).slice(-1)[0];
+  const tv = /[аоиеуэюя]$/i.test(last) ? last : /й$/.test(last) ? `${last.slice(0, -1)}ем` : `${last}ом`;
+  return `${/^[СсЗзШшЖжВв][^аеёиоуыэюяАЕЁИОУЫЭЮЯ]/.test(tv) ? 'со' : 'с'} ${tv}`;
+}
+const TALK_CHIPS_HINT = 'Спросите, что автор имел в виду, с кем спорил и как объяснил бы это сегодня.';
+function BookTalk({ b, onBuy }) {
+  const a = useMemo(() => bookAuthor(b), [b]);
+  const [st, setSt] = useState(null); // { on, why }
+  const [open, setOpen] = useState(false);
+  const from = useRef(null);
+  useEffect(() => { let live = true; askState().then((x) => { if (live) { setSt(x); if (x.on) preloadAsk(); } }); return () => { live = false; }; }, []);
+  const why = !st ? '' : st.on ? '' : st.why === 'noauth' || !loadAccount() ? 'Поговорить с автором можно из аккаунта — войдите в профиль.'
+    : st.why === 'off' ? 'Нейросеть сейчас не подключена — разговор с автором появится, когда её включат.' : 'Нет связи с нейросетью — попробуйте ещё раз.';
+  return (
+    <div className="lb-talk" data-testid="book-talk" data-on={st ? String(!!st.on) : undefined}>
+      <div className="lb-talk-face" aria-hidden="true">{a.photo ? <img src={a.photo} alt="" loading="lazy" decoding="async" /> : <span>{a.initials}</span>}</div>
+      <div className="lb-talk-t">
+        <b>Поговорить с автором</b>
+        <span>{a.name}{a.years ? ` · ${a.years}` : ''}. {TALK_CHIPS_HINT}</span>
+        {why && <span className="lb-talk-why" data-testid="book-talk-why">{why}</span>}
+      </div>
+      {/* недоступен — кнопка не мёртвая: касание спрашивает сервер ещё раз и, если получилось, сразу открывает разговор */}
+      <Button icon={MessageCircle} disabled={!st} data-testid="book-talk-open"
+        onClick={(e) => {
+          Audio.play('tick'); from.current = e.currentTarget;
+          if (st && st.on) { setOpen(true); return; }
+          askState({ fresh: true }).then((x) => { setSt(x); if (x.on) { preloadAsk(); setOpen(true); } });
+        }}>
+        {`Поговорить ${talkWith(a.name)}`}
+      </Button>
+      {open && (
+        <React.Suspense fallback={null}>
+          <AskPanel mode="persona" face={{ name: a.name, sub: a.years, photo: a.photo, initials: a.initials }} context={bookTalkContext(b, a)} threadKey={`book:${b.id}`}
+            origin={from} onClose={() => setOpen(false)} onBuy={onBuy} />
+        </React.Suspense>
+      )}
+    </div>
+  );
+}
+
+export function Reader({ id, onClose, readAt = 0, onRead = null, passage = null, onBuy = null }) {
   const b = BOOK_BY_ID[id];
   const [font, setFont] = useBookFont();
   const [fresh, setFresh] = useState(false);
@@ -384,7 +458,8 @@ export function Reader({ id, onClose, readAt = 0, onRead = null, passage = null 
           </section>
           );
         })}
-        {/* в конце — отметить книгу прочитанной: на полке у неё появится закладка */}
+        {/* в конце — разговор с автором книги и отметка «прочитано»: на полке у книги появится закладка */}
+        <BookTalk b={b} onBuy={onBuy} />
         <div className="lb-end" data-testid="book-end">
           {readAt ? (
             <>
@@ -536,7 +611,7 @@ export default function Library({ learn, update = null }) {
           </div>
         </Sheet>
       )}
-      {reading && <Reader id={reading} onClose={() => setReading(null)} readAt={bookReadAt(learn, reading)} onRead={markRead} />}
+      {reading && <Reader id={reading} onClose={() => setReading(null)} readAt={bookReadAt(learn, reading)} onRead={markRead} onBuy={update ? () => buyAskPack({ learn, update }) : null} />}
       {locked && (
         <Sheet label={locked.short} onClose={() => setLocked(null)} testid="shelf-locked">
           <div style={{ textAlign: 'center' }}>
@@ -572,7 +647,7 @@ export function BookOverlay({ id, passage = null, learn, update = null, onClose 
   return (
     <>
       <style>{CSS + MINI_CSS}</style>
-      <Reader id={id} passage={passage} onClose={onClose} readAt={bookReadAt(learn, id)} onRead={update ? (bid) => update((s) => markBook(s, bid)) : null} />
+      <Reader id={id} passage={passage} onClose={onClose} readAt={bookReadAt(learn, id)} onRead={update ? (bid) => update((s) => markBook(s, bid)) : null} onBuy={update ? () => buyAskPack({ learn, update }) : null} />
     </>
   );
 }

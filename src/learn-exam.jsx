@@ -15,7 +15,7 @@ import { placeOf } from './ds-tokens.js';
 import { useHistoryLayer } from './lib/route.js';
 import { UNITS, UNIT_BY_ID, examDrillIds, EXAM_DRILL_MAX, EXERCISES } from './learn/course.js';
 import { EXAM_WRITE, EXAM_WRITE_BY_ID, formOf, maxOf, writeNumbers, loadWrites, saveWrite, taskText } from './learn/exam-write.js';
-import { GradeBox } from './grade-box.jsx';
+import { GradeBox, gradedToday } from './grade-box.jsx';
 import { VoiceButton, appendSpoken } from './voice-input.jsx';
 import { askOn } from './ask-on.js';
 import { loadAccount } from './account.jsx';
@@ -113,13 +113,16 @@ function TableFigure({ table }) {
 }
 
 // одно письменное задание: условие, ответ (голосом тоже), проверка Инфлей или критерии с образцом
-function WriteTask({ t, onBack }) {
+function WriteTask({ t, onBack, onOther }) {
   const form = formOf(t); const max = maxOf(t);
   const [was] = useState(() => loadWrites()[t.id] || null);
   const [text, setText] = useState('');
   const [sent, setSent] = useState(null); // { text, n } — отправленный ответ; n — номер попытки (новая проверка)
   const [ai, setAi] = useState(null);
   const [best, setBest] = useState(was ? was.best : null);
+  // Инфля сегодня уже проверила это задание (пункт владельца 29.11, вечер): сверка — самому или другое задание этого номера
+  const [used, setUsed] = useState(() => gradedToday(t.id));
+  const other = onOther ? EXAM_WRITE.find((x) => x.test === t.test && x.no === t.no && x.id !== t.id && !gradedToday(x.id)) : null;
   useEffect(() => { let live = true; if (!loadAccount()) { setAi(false); return undefined; } askOn().then((v) => { if (live) setAi(!!v); }); return () => { live = false; }; }, []);
   const ready = text.trim().length >= 20;
   const send = () => { if (!ready) return; Audio.play('paper'); const w = text.trim(); setSent((s) => ({ text: w, n: s ? s.n + 1 : 1 })); saveWrite(t.id, { max, text: w }); };
@@ -145,24 +148,27 @@ function WriteTask({ t, onBack }) {
             <VoiceButton testid="exam-voice" onText={(ph) => setText((x) => appendSpoken(x, ph).slice(0, 3000))} />
           </div>
           <div className="xp-count">{text.trim().length < 20 ? 'Ещё пару слов — и можно отправлять' : `${text.trim().split(/\s+/).length} ${plural(text.trim().split(/\s+/).length, 'слово', 'слова', 'слов')}`}</div>
-          <Button wide icon={ClipboardCheck} disabled={!ready} onClick={send} data-testid="exam-send">{ai ? 'Отправить на проверку Инфле' : 'Ответить и сверить с образцом'}</Button>
+          {ai && used && <div className="xp-count" data-testid="exam-used-note">Это задание Инфля сегодня уже проверила — теперь сверьтесь с образцом сами{other ? ' или возьмите другое задание этого номера' : ''}.</div>}
+          <Button wide icon={ClipboardCheck} disabled={!ready} onClick={send} data-testid="exam-send">{ai && !used ? 'Отправить на проверку Инфле' : 'Ответить и сверить с образцом'}</Button>
         </>
       ) : (
         <>
           <Card style={{ whiteSpace: 'pre-wrap', font: '15px/1.5 var(--ds-sans)' }} data-testid="exam-sent">{sent.text}</Card>
           {ai && <GradeBox key={sent.n} testid="exam-grade" work={sent.text}
-            task={{ prompt: taskText(t), criteria: t.criteria, sample: t.sample, test: t.test, no: String(t.no) }}
-            onGrade={(g) => { const r = saveWrite(t.id, { points: g.points, max: g.max, text: sent.text }); setBest(r.best); }} />}
+            task={{ id: t.id, prompt: taskText(t), criteria: t.criteria, sample: t.sample, test: t.test, no: String(t.no) }}
+            onGrade={(g) => { const r = saveWrite(t.id, { points: g.points, max: g.max, text: sent.text }); setBest(r.best); }}
+            onUsed={() => setUsed(true)} />}
           {/* критерии — всегда после ответа: и с проверкой Инфли (видно, за что баллы), и без неё (сверить самому) */}
           <Card style={{ marginTop: 12 }} data-testid="exam-criteria">
             <b style={{ font: '700 15px var(--ds-sans)' }}>Критерии — как на экзамене</b>
             <ul className="xp-crit">{t.criteria.map((c, i) => <li key={i}><b>{c.max} б.</b><span>{c.name}</span></li>)}</ul>
           </Card>
-          <details className="xp-sample" open={ai === false} data-testid="exam-sample">
+          <details className="xp-sample" open={ai === false || used} data-testid="exam-sample">
             <summary>Образец ответа</summary>
             <p>{t.sample}</p>
           </details>
           <div style={{ display: 'flex', gap: 8, marginTop: 14, flexWrap: 'wrap' }}>
+            {ai && used && other && <Button icon={PenLine} onClick={() => onOther(other.id)} data-testid="exam-other">Другое задание № {t.no}</Button>}
             <Button variant="secondary" icon={RotateCcw} onClick={again} data-testid="exam-again">Написать заново</Button>
             <Button variant="ghost" onClick={onBack}>К заданиям</Button>
           </div>
@@ -190,7 +196,8 @@ export default function ExamPrepView({ learn, onStart, onBack }) {
     return (
       <div className="ln-wrap" data-testid="exam-prep">
         <style>{CSS}</style>
-        <WriteTask t={EXAM_WRITE_BY_ID[open]} onBack={() => { Audio.play('paper'); setOpen(null); setWrites(loadWrites()); window.scrollTo(0, 0); }} />
+        <WriteTask key={open} t={EXAM_WRITE_BY_ID[open]} onBack={() => { Audio.play('paper'); setOpen(null); setWrites(loadWrites()); window.scrollTo(0, 0); }}
+          onOther={(id) => { Audio.play('paper'); setOpen(id); window.scrollTo(0, 0); }} />
       </div>
     );
   }

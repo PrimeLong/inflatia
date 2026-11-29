@@ -1742,3 +1742,40 @@ test('«Чтение»: что автор говорит перед цитато
   await expect(panel).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+// разговор с автором — в конце книги полки (пункт владельца 29.11: «как сделать книги интереснее — разговор с автором в конце»)
+test('книга на полке: в конце — «Поговорить с автором», разговор от имени автора книги через нейросеть', async ({ page }) => {
+  await page.addInitScript(() => {
+    if (localStorage.getItem('ems-textbook-v1')) return;
+    const at = Date.now() - 86400000;
+    localStorage.setItem('ems-textbook-v1', JSON.stringify({ learn: { lessons: { 'sc-i1': { at, runs: 1, best: 90 }, 'sc-i1b': { at, runs: 1, best: 90 } }, met: { 'people-scarcity': at } } }));
+  });
+  const { errors } = await openApp(page, '/', '{}', { tab: 'path' });
+  const sent = [];
+  await page.route('**/api/ask', async (route) => {
+    if (route.request().method() !== 'POST') return route.fulfill({ status: 200, contentType: 'application/json', body: '{"on":true,"free":15,"perDay":15}' });
+    const b = route.request().postDataJSON();
+    if (b.action === 'status') return route.fulfill({ status: 200, contentType: 'application/json', body: '{"on":true,"free":15,"perDay":15,"left":15,"credits":0}' });
+    sent.push(b);
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ answer: 'Я писал о булавочной мастерской, чтобы показать силу разделения труда.', left: 14, credits: 0, mode: b.mode }) });
+  });
+  await openTab(page, 'profile');
+  const shelf = page.getByTestId('prof-shelf');
+  await shelf.scrollIntoViewIfNeeded();
+  await shelf.locator('[data-testid=shelf-book][data-book="smith-wealth"]').click();
+  const reader = page.getByTestId('book-reader');
+  await expect(reader).toBeVisible();
+  const talk = reader.getByTestId('book-talk');
+  await talk.scrollIntoViewIfNeeded();
+  await expect(talk).toHaveAttribute('data-on', 'true');
+  await expect(talk).toContainText('Поговорить с автором');
+  await talk.getByTestId('book-talk-open').click();
+  const panel = page.getByTestId('ask-panel');
+  await expect(panel).toHaveAttribute('data-mode', 'persona');
+  await panel.getByTestId('ask-chip').first().click();
+  await expect(panel.locator('[data-testid=ask-msg][data-role=assistant]')).toContainText('разделения труда');
+  expect(sent[0]).toMatchObject({ mode: 'persona' });
+  expect(sent[0].context.book).toContain('«');
+  expect(sent[0].context.quote.length).toBeGreaterThan(50);
+  expect(errors).toEqual([]);
+});
