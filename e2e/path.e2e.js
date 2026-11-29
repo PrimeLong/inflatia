@@ -358,6 +358,8 @@ test('путь: юнит «Спрос и предложение» — кажды
   await expect(page.getByTestId('word-tip')).toBeVisible();
   await expect(page.getByTestId('word-prev')).toHaveCount(0);
   // карточку тянут мышью: едет за курсором и наклоняется, сверху «Дальше»; отпустили — следующее слово
+  // въезд карточки (0,3 с) идёт анимацией transform — она перекрывает наклон; на загруженной машине тянуть раньше её конца
+  await word.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
   const wb = await word.boundingBox();
   await page.mouse.move(wb.x + wb.width / 2, wb.y + wb.height / 2);
   await page.mouse.down();

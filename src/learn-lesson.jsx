@@ -886,8 +886,18 @@ function Runner({ run, learn, update, onClose, onOpenBook, hidden, guest = false
     return () => { live = false; };
   }, [guest]);
   useEffect(() => { if (!inflaSay) return undefined; const id = setTimeout(() => setInflaSay(''), 3600); return () => clearTimeout(id); }, [inflaSay]);
-  const askable = askOk && !guest && ['lesson', 'practice', 'fix', 'exam'].includes(run.mode) && !!cur && !GAME_KINDS.includes(cur.kind) && cur.kind !== 'open';
-  useEffect(() => { setAsk(false); }, [cur && cur.uid]);
+  /* о чём разговор (пункт владельца 29.11, вечер: «нейросеть работает только в самых обычных уроках — ни в „Словах“, ни в
+     „Истории“, ни в мини-игре»): на карточке шага, слова, истории, эфира или итога — о ней (режим book, без штрафа «с
+     подсказкой»); на задании — о задании (до ответа — подсказка, после — разбор); в мини-игре — после её конца, о результате.
+     Раньше разговор открывался только на задании обычного урока: на карточке и в ленте «Истории» касание Инфли ничего не
+     открывало (панель рисовалась внутри экрана задания) */
+  const cardList = stage === 'card' && cur ? cardFor(cur) : null;
+  const cardNow = cardList ? cardList[Math.min(cardIdx, cardList.length - 1)] : null;
+  const gameOver = !!fb && !fb.empty;
+  const askTarget = cardNow ? 'card' : cur && (!GAME_KINDS.includes(cur.kind) || gameOver) ? 'ex' : null;
+  const askable = askOk && !guest && ['lesson', 'practice', 'fix', 'exam'].includes(run.mode) && !!askTarget;
+  // новое задание или следующая карточка — разговор о прежнем закрывается
+  useEffect(() => { setAsk(false); }, [cur && cur.uid, stage, cardIdx]);
   const asked = (m) => { if (m === 'before' && orig) acc.current.hinted[orig] = true; };
   const inflaRef = useRef(null);
   // ни разу не спрашивали — Инфля один раз «зовёт» кольцом в начале урока (ems-ask-seen)
@@ -1199,6 +1209,11 @@ function Runner({ run, learn, update, onClose, onOpenBook, hidden, guest = false
   ) : null;
   const unitId = lesson ? lesson.unitId : run.unitId;
   // задание для помощника: что видит ученик, верный ответ, разбор и (после ответа) его ответ — api/_lib/ask-prompt.js
+  // карточка шага: о чём она — для разговора в режиме book (как фрагмент учебника)
+  const cardAskContext = (c) => ({
+    kind: lesson ? LESSON_KIND[lesson.kind] || '' : '', unit: unitId ? placeOf(unitId).place : '', lesson: lesson ? lesson.title : title,
+    chapter: lesson ? lesson.title : title, text: `${c && c.title ? `${c.title}. ` : ''}${flatText(c && c.text)}`.slice(0, 2400),
+  });
   const askContext = (it) => {
     if (!it) return {};
     const answered = !!fb && !fb.empty; const r = respRef.current;
@@ -1231,7 +1246,7 @@ function Runner({ run, learn, update, onClose, onOpenBook, hidden, guest = false
             пока разговор открыт, она в нём, а в шапке её нет */}
         {askable ? (
           <button type="button" ref={inflaRef} className={`ln-infla-ask${ask ? ' gone' : ''}${(fb && !fb.empty && !fb.ok) || !askSeen ? ' nudge' : ''}`} data-testid="ask-open"
-            data-mode={fb && !fb.empty ? 'after' : 'before'} aria-label="Спросить Инфлю" aria-haspopup="dialog" aria-expanded={ask} onClick={openAsk}>
+            data-mode={askTarget === 'card' ? 'book' : fb && !fb.empty ? 'after' : 'before'} aria-label="Спросить Инфлю" aria-haspopup="dialog" aria-expanded={ask} onClick={openAsk}>
             <InflaMeter streak={run3} mood={fb && !fb.empty ? (fb.ok ? 'joy' : 'cheer') : 'hello'} size={34} />
           </button>
         ) : askWhy && askWhy !== 'noauth' && !guest ? (
@@ -1254,6 +1269,14 @@ function Runner({ run, learn, update, onClose, onOpenBook, hidden, guest = false
       {/* колыбель — на подставке сбоку (урок не сдвигается), гирлянда и мобиле — полосой под шапкой */}
       {desk && stage !== 'done' && (desk === 'desk-cradle' ? <><style>{CRADLE_CSS}</style><CradleStand id={desk} /></> : <div className="ln-desk" ref={deskRef}><DeskDecor id={desk} height={48} /></div>)}
 
+      {/* разговор с Инфлей — один на урок: о карточке на экране или о задании (askTarget) */}
+      {ask && askable && (
+        <React.Suspense fallback={null}>
+          {askTarget === 'card'
+            ? <AskPanel context={cardAskContext(cardNow)} mode="book" threadKey={`card:${cur.uid}:${cardIdx}:${cardNow.id || ''}`} onClose={() => setAsk(false)} origin={inflaRef} onBuy={() => buyAskPack({ learn, update })} />
+            : <AskPanel context={askContext(inst || cur)} mode={fb && !fb.empty ? 'after' : 'before'} threadKey={(inst || cur).uid} onAsked={asked} onClose={() => setAsk(false)} origin={inflaRef} onBuy={() => buyAskPack({ learn, update })} />}
+        </React.Suspense>
+      )}
       {asking && (
         <Sheet label="Выйти из урока?" onClose={() => setAsking(false)}>
           <div style={{ textAlign: 'center' }}>
@@ -1422,11 +1445,6 @@ function Runner({ run, learn, update, onClose, onOpenBook, hidden, guest = false
               </div>
             )}
           </div>
-          {ask && askable && (
-            <React.Suspense fallback={null}>
-              <AskPanel context={askContext(inst)} mode={fb && !fb.empty ? 'after' : 'before'} threadKey={inst.uid} onAsked={asked} onClose={() => setAsk(false)} origin={inflaRef} onBuy={() => buyAskPack({ learn, update })} />
-            </React.Suspense>
-          )}
         </>
       )}
 

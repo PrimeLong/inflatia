@@ -16,7 +16,7 @@
    Разговор о задании хранится, пока открыто приложение (ключ — карточка урока): закрыли и открыли — реплики на месте.
    Сервер: api/ask.js. Отдельный ленивый файл: до первого касания Инфли не грузится. */
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { X, ArrowUp, ArrowUpRight, Lightbulb, RotateCcw, Check, CornerDownRight } from 'lucide-react';
+import { X, ArrowUp, ArrowUpRight, Lightbulb, RotateCcw, Check, CornerDownRight, Volume2, Square, Sparkles, Copy } from 'lucide-react';
 import { Mascot } from './mascot.jsx';
 import { loadAccount } from './account.jsx';
 import { Audio } from './MacroSimulator.jsx';
@@ -161,9 +161,9 @@ const CSS = `
   .ak-sug:active:not(:disabled) { background: rgba(232, 188, 85, .12); }
   .ak-sug:disabled { opacity: .45; cursor: default; }
   @keyframes ak-row { from { opacity: 0; transform: translateY(10px); } }
-  /* разговор без пузырей */
-  .ak-q { display: flex; gap: 8px; margin: 10px 0 8px; font: 600 14.5px/1.45 var(--ds-sans); color: var(--ak-ink2); animation: ak-row .3s ease-out both; }
-  .ak-q::before { content: '›'; color: var(--ak-gold); font-weight: 700; }
+  /* вопрос ученика — пузырём справа, ответ Инфли — текстом слева, с действиями под ним (как в современных чатах) */
+  .ak-q { align-self: flex-end; max-width: 86%; margin: 12px 0 10px; padding: 9px 13px; border-radius: 18px 18px 6px 18px; font: 500 15px/1.45 var(--ds-sans); color: #FFF4DA;
+    background: linear-gradient(135deg, rgba(232, 188, 85, .26), rgba(232, 188, 85, .14)); box-shadow: inset 0 0 0 1px rgba(232, 188, 85, .3); overflow-wrap: anywhere; animation: ak-row .3s ease-out both; }
   .ak-a { margin: 0 0 6px; font: 16px/1.62 var(--ds-sans); color: var(--ak-ink); overflow-wrap: anywhere; }
   .ak-a.typing { white-space: pre-wrap; }
   .ak-a p { margin: 0 0 8px; } .ak-a p:last-child { margin-bottom: 0; }
@@ -222,6 +222,17 @@ const CSS = `
   .ak-form textarea { flex: 1; min-width: 0; resize: none; max-height: 110px; min-height: 38px; box-sizing: border-box; padding: 9px 8px; border: 0; background: none; outline: none;
     color: var(--ak-ink); font: 15.5px/1.35 var(--ds-sans); }
   .ak-form textarea::placeholder { color: var(--ak-ink3); }
+  /* поле — без своей квадратной обводки: фокус показывает скруглённая рамка всего поля (жалоба владельца 29.11, вечер) */
+  .ak-form textarea:focus, .ak-form textarea:focus-visible { outline: none !important; box-shadow: none !important; border: 0 !important; }
+  /* под ответом — действия: прослушать, проще, пример, скопировать */
+  .ak-ans { display: block; align-self: stretch; width: 100%; margin: 0 0 10px; }
+  .ak-acts { display: flex; flex-direction: row; flex-wrap: wrap; gap: 6px; width: 100%; margin: 6px 0 2px; animation: ak-row .3s ease-out both; }
+  .ak-acts button { display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 10px; border-radius: 999px; border: 0; cursor: pointer;
+    font: 600 12.5px var(--ds-sans); color: var(--ak-ink2); background: rgba(245, 236, 221, .06); box-shadow: inset 0 0 0 1px var(--ak-line); transition: background-color .15s, color .15s; }
+  .ak-acts button:hover:not(:disabled) { color: var(--ak-ink); background: rgba(232, 188, 85, .12); }
+  .ak-acts button.on { color: #3A2806; background: var(--ak-gold); box-shadow: none; }
+  .ak-acts button:disabled { opacity: .45; cursor: default; }
+  .ak-acts button:focus-visible { outline: 2px solid var(--ak-gold); outline-offset: 2px; }
   .ak-send { width: 38px; height: 38px; border-radius: 50%; border: 0; flex: none; display: grid; place-items: center; cursor: pointer; color: #3A2806;
     background: radial-gradient(circle at 35% 30%, #FFF1BC, #E3B544 58%, #A67C14); box-shadow: inset 0 0 0 1.5px #8E690F; transition: transform .12s, opacity .2s, filter .2s; }
   .ak-send:disabled { opacity: .28; filter: grayscale(.7); cursor: default; }
@@ -294,7 +305,40 @@ function Rich({ text }) {
     return <p key={i}>{lines.map((l, k) => <React.Fragment key={k}>{k > 0 && <br />}{inlineMd(l)}</React.Fragment>)}</p>;
   });
 }
-function Reply({ m, fresh, onDone }) {
+/* ПОД ОТВЕТОМ — что можно сделать с ним (пункт владельца 29.11, вечер: «поработать над дизайном нейросети — и функционала
+   нового»): прослушать голосом (озвучивает браузер, по-русски), попросить проще или пример — одним касанием, без набора, —
+   и скопировать. Озвучка — speechSynthesis: звук не уходит никуда, его делает само устройство */
+const canSpeak = () => typeof window !== 'undefined' && 'speechSynthesis' in window && typeof window.SpeechSynthesisUtterance === 'function';
+const plainOf = (t) => String(t || '').replace(/\*\*/g, '').replace(/^\s*[-•]\s+/gm, '').replace(/\$/g, '');
+function Actions({ m, last, onFollow, busy }) {
+  const [speaking, setSpeaking] = useState(false);
+  const [copied, setCopied] = useState(false);
+  useEffect(() => () => { if (speaking && canSpeak()) window.speechSynthesis.cancel(); }, [speaking]);
+  const speak = () => {
+    if (!canSpeak()) return;
+    const ss = window.speechSynthesis;
+    if (speaking) { ss.cancel(); setSpeaking(false); return; }
+    ss.cancel();
+    const u = new window.SpeechSynthesisUtterance(plainOf(m.text));
+    u.lang = 'ru-RU'; u.rate = 1.02;
+    const ru = ss.getVoices().find((v) => /^ru/i.test(v.lang)); if (ru) u.voice = ru;
+    u.onend = () => setSpeaking(false); u.onerror = () => setSpeaking(false);
+    setSpeaking(true); ss.speak(u);
+  };
+  const copy = () => {
+    const done = () => { setCopied(true); setTimeout(() => setCopied(false), 1600); };
+    try { navigator.clipboard.writeText(plainOf(m.text)).then(done, () => {}); } catch { /* нет буфера обмена */ }
+  };
+  return (
+    <div className="ak-acts" role="group" aria-label="Что сделать с ответом" data-testid="ask-actions">
+      {canSpeak() && <button type="button" className={speaking ? 'on' : ''} onClick={speak} data-testid="ask-speak" aria-pressed={speaking}>{speaking ? <Square size={13} aria-hidden="true" /> : <Volume2 size={14} aria-hidden="true" />}{speaking ? 'Стоп' : 'Прослушать'}</button>}
+      {last && <button type="button" disabled={busy} onClick={() => onFollow('Объясни проще, в двух-трёх предложениях')} data-testid="ask-simpler"><Sparkles size={14} aria-hidden="true" />Проще</button>}
+      {last && <button type="button" disabled={busy} onClick={() => onFollow('Приведи пример из жизни')} data-testid="ask-example"><Lightbulb size={14} aria-hidden="true" />Пример</button>}
+      <button type="button" onClick={copy} data-testid="ask-copy">{copied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}{copied ? 'Скопировано' : 'Копировать'}</button>
+    </div>
+  );
+}
+function Reply({ m, fresh, onDone, last = false, onFollow = null, busy = false }) {
   const [typing, setTyping] = useState(fresh);
   useEffect(() => {
     if (!fresh) return undefined;
@@ -302,7 +346,12 @@ function Reply({ m, fresh, onDone }) {
     return () => clearTimeout(t);
   }, [fresh]); // eslint-disable-line react-hooks/exhaustive-deps
   if (m.role === 'user') return <div className="ak-q" data-testid="ask-msg" data-role="user">{m.text}</div>;
-  return <div className={`ak-a${typing ? ' typing' : ''}`} data-testid="ask-msg" data-role="assistant">{typing ? <Words text={m.text.replace(/\*\*/g, '')} /> : <Rich text={m.text} />}</div>;
+  return (
+    <div className="ak-ans">
+      <div className={`ak-a${typing ? ' typing' : ''}`} data-testid="ask-msg" data-role="assistant">{typing ? <Words text={m.text.replace(/\*\*/g, '')} /> : <Rich text={m.text} />}</div>
+      {!typing && onFollow && <Actions m={m} last={last} onFollow={onFollow} busy={busy} />}
+    </div>
+  );
 }
 function Thinking() {
   const [k, setK] = useState(0);
@@ -545,7 +594,8 @@ export default function AskPanel({ context, mode, threadKey, onAsked, onClose, o
         </header>
         <div className="ak-log" ref={log} aria-live="polite">
           {ctxLine && <div className="ak-ctx" data-testid="ask-context" title={ctxLine}><CornerDownRight size={13} aria-hidden="true" /><span>{ctxLine}</span></div>}
-          {empty && (
+          {/* готовые вопросы — пока ученик сам не начал писать (пункт владельца 29.11, вечер) */}
+          {empty && !text.trim() && !live && (
             <div className="ak-sugs" role="group" aria-label="Готовые вопросы">
               {chips.map((c, i) => (
                 <button key={c} type="button" className="ak-sug" data-testid="ask-chip" style={{ animationDelay: `${200 + i * 55}ms` }} disabled={out} onClick={() => send(c)}>
@@ -557,7 +607,7 @@ export default function AskPanel({ context, mode, threadKey, onAsked, onClose, o
           {msgs.map((m, k) => (
             <React.Fragment key={k}>
               {k > 0 && msgs[k - 1].mode === 'before' && m.mode === 'after' && <Turn />}
-              <Reply m={m} fresh={k === fresh} />
+              <Reply m={m} fresh={k === fresh} last={k === msgs.length - 1} busy={busy || out} onFollow={(q) => send(q)} />
             </React.Fragment>
           ))}
           {mode === 'after' && msgs.length > 0 && msgs[msgs.length - 1].mode === 'before' && <Turn />}
@@ -578,7 +628,8 @@ export default function AskPanel({ context, mode, threadKey, onAsked, onClose, o
           {buying && buying !== 'busy' && <div className={buying.ok ? 'ak-q' : 'ak-err'} role="status" data-testid="ask-buy-result">{buying.text}</div>}
         </div>
         <div className="ak-foot">
-          {!empty && (
+          {/* после ответа — свои кнопки под ним («Проще», «Пример»); строка готовых вопросов — только пока пусто в поле */}
+          {!empty && !text.trim() && !live && msgs.length === 0 && (
             <div className="ak-chips" role="group" aria-label="Готовые вопросы">
               {chips.map((c, i) => <button key={c} type="button" className="ak-chip" style={{ animationDelay: `${i * 45}ms` }} disabled={busy || out} data-testid="ask-chip" onClick={() => send(c)}>{c}</button>)}
             </div>

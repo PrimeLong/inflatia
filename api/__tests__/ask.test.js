@@ -321,3 +321,30 @@ describe('спросить Инфлю: учебник, автор и прове�
   });
 });
 
+
+describe('проверка письменного: ответ модели разбирается надёжно', () => {
+  const ctx = { id: 'x', prompt: 'Задание', criteria: [{ name: 'К1', max: 1 }, { name: 'К2', max: 2 }] };
+  it('JSON в ```json, с «размышлениями» вокруг, оборванный на отзыве — оценка есть; баллов меньше, чем критериев, — нет', async () => {
+    const { parseGrade } = await import('../_lib/ask-prompt.js');
+    const { stripThink } = await import('../_lib/asker.js');
+    expect(parseGrade('```json\n{"criteria":[{"got":1,"why":"да"},{"got":2,"why":"оба"}],"comment":"Хорошо."}\n```', ctx)).toMatchObject({ points: 3, max: 3, comment: 'Хорошо.' });
+    expect(stripThink('<think>долго думаю…</think>{"criteria":[{"got":1},{"got":1}]}')).toBe('{"criteria":[{"got":1},{"got":1}]}');
+    const cut = parseGrade('Вот оценка: {"criteria":[{"got":1,"why":"Названо."},{"got":1,"why":"Один пример"}],"comment":"Хорошее нача', ctx);
+    expect(cut).toMatchObject({ points: 2, max: 3 });
+    expect(cut.criteria[1]).toMatchObject({ got: 1, why: 'Один пример' });
+    expect(cut.comment).toBe('Хорошее нача');
+    expect(parseGrade('{"criteria":[{"got":1,"why":"Наз', ctx)).toBeNull();
+  });
+  it('ответ не разобрался — следующая модель из ASK_MODEL; у последней — ещё попытка', async () => {
+    process.env.ASK_MODEL = 'qwen/a, deepseek/b';
+    let n = 0;
+    const seen = [];
+    setAskFetch(async (url, opts) => { n += 1; const body = JSON.parse(opts.body); seen.push(body.model); expect(body.max_tokens).toBeGreaterThan(1000);
+      return n === 1 ? okReply('Не могу оценить') : okReply('{"criteria":[{"got":1},{"got":2}],"comment":"Да."}'); });
+    const token = await session();
+    const r = await call(askHandler, { body: { token, action: 'grade', context: ctx, work: 'Ответ ученика' } });
+    expect(r.status).toBe(200);
+    expect(r.data.grade.points).toBe(3);
+    expect(seen).toEqual(['qwen/a', 'deepseek/b']);
+  });
+});

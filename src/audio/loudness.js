@@ -1,6 +1,10 @@
 /* Поправки громкости пьес в дБ — сгенерировано scripts/loudness.mjs (npm run loudness -- --write).
    Не править руками: перезапустить скрипт после изменения аранжировки. Цель -31 дБ полной шкалы. */
 export const TRACK_GAIN_DB = {
+  // классика (src/audio/classics.js): записи уже выровнены при перекодировании (scripts/fetch-classics.py, −16 LUFS, как у
+  // остальных записанных пьес) — поправки нет
+  'cl-beethoven5': 0, 'cl-moonlight': 0, 'cl-mozart40': 0, 'cl-chopin-nocturne': 0, 'cl-chopin-raindrop': 0,
+  'cl-grieg-morning': 0, 'cl-grieg-king': 0, 'cl-dvorak-new-world': 0, 'cl-satie-gymnopedie': 0, 'cl-vivaldi-spring': 0,
   // пластинка лавки: синтез — запасной, громкость как у «cabinet»
   velnights: 1,
   // пластинка лавки: синтез — запасной, громкость как у «fullhouse»

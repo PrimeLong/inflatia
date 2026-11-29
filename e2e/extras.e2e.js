@@ -35,8 +35,9 @@ test('особые уроки как обычный: тема и украшен�
   await expect(head.locator('.ln-head')).toHaveCount(1);
   await expect(head.getByTestId('special-progress')).toContainText('0/3');
   await expect(head.locator('.ln-head')).not.toContainText('Чтение');
-  // вид урока — в том же блоке шапки, одной полосой (жалоба ученика 16.11: «сверху две какие-то плашки»)
-  await expect(head.getByTestId('special-label')).toHaveCount(1);
+  // вид урока — не в липкой шапке, а под ней, уходит с прокруткой, как «Выбор ответа» в уроке (пункт владельца 29.11, вечер:
+  // «в особых уроках огромная полоска сверху — в обычных такого нет»)
+  await expect(head.getByTestId('special-label')).toHaveCount(0);
   await expect(head.getByTestId('lesson-streak')).toHaveCount(0);
   await expect(page.getByTestId('reading').getByTestId('special-label')).toContainText('Чтение · ');
   // серия верных ответов с Инфлей в шапке
@@ -91,7 +92,8 @@ test('«Чтение» — урок на дороге юнита: после у�
   const reading = page.getByTestId('reading');
   await expect(reading).toBeVisible();
   // «Ошибка?» — в шапке чтения
-  await expect(reading.getByTestId('report-flag')).toContainText('Ошибка?');
+  // флажок — значком, как в обычном уроке (единый вид уроков, пункт владельца 29.11, вечер)
+  await expect(reading.getByTestId('report-flag')).toBeVisible();
   for (let k = 1; k <= 3; k += 1) {
     const p = reading.getByTestId('reading-page');
     await expect(p).toHaveAttribute('data-page', String(k));
@@ -714,7 +716,7 @@ test('«Разбор графика» — остановка на дороге �
   await expect(g.locator('[data-testid=graph-el][data-el="axes"]')).toHaveAttribute('data-on', 'true');
   await expect(g.getByTestId('graph-back')).toBeDisabled();
   // пожаловаться на разбор — кнопкой «Ошибка?» в шапке; причины — про объяснение и график, а не про ответ
-  await expect(g.getByTestId('report-flag')).toContainText('Ошибка?');
+  await expect(g.getByTestId('report-flag')).toBeVisible();
   await g.getByTestId('report-flag').click();
   await expect(page.getByTestId('report-sheet')).toContainText('Ошибка в формуле или на графике');
   await expect(page.getByTestId('report-sheet')).not.toContainText('Мой ответ должен быть засчитан');

@@ -376,7 +376,17 @@ export default function PeopleView({ id, learn, update, onClose, gem = false }) 
       <SpecialHead closeLabel="Закрыть" closeTestid="people-close" onClose={() => { Audio.play('paper'); onClose(); }} run={run}
         total={g.people.length + (gem ? 1 : 0)}
         answers={[...g.people.map((_, i) => firstOk.current[i]).filter((v) => v !== undefined), ...(whoDone ? [who.every((it) => whoPicks[it.k] === it.answer)] : [])]}
-        onBack={!finished && (whoStage || k > 0) ? back : null} >
+        onBack={!finished && (whoStage || k > 0) ? back : null}
+        /* разговор с Инфлей о человеке на экране и о вопросе: до ответа — подсказка, после — разбор */
+        ask={() => (finished ? null : whoStage
+          ? { key: `people:${id}:who`, mode: 'before', context: { kind: 'Персоналии: «Чья это идея?»', lesson: g.title, prompt: `Чья это идея? ${who.map((it) => it.idea).join(' / ')}`.slice(0, 1500), options: g.people.map((x) => x.name) } }
+          : { key: `people:${id}:${k}${gem ? ':gem' : ''}`, mode: choice != null ? 'after' : 'before', context: {
+            kind: 'Персоналии', lesson: g.title,
+            prompt: `${p.name} (${p.years}), ${p.role}. ${p.lead || ''} ${(p.story || []).join(' ')} Главная мысль: ${p.idea || ''} Вопрос: ${p.ask.prompt}`.slice(0, 1500),
+            options: p.ask.options.map((o) => o.text), correct: (p.ask.options.find((o) => o.ok) || {}).text || '',
+            explain: (p.ask.options.filter((o) => o.why).map((o) => `«${o.text}» — ${o.why}`).join(' ')).slice(0, 1500),
+            answer: choice != null ? order[k][choice].text : '', ok: choice != null ? !!order[k][choice].ok : null,
+          } })} >
       <SpecialLabel kind="Персоналии" title={g.title} gem={gem} gemTestid="people-gem-tag">
         {/* «Сообщить об ошибке» — как в любом уроке: человек, вопрос и выбранный ответ уходят в жалобу */}
         <ReportFlag context={() => ({

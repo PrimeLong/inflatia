@@ -23,6 +23,10 @@ import { mockAnswer } from './ask-prompt.js';
 export const askMock = () => process.env.ASK_MOCK === '1';
 const env = (k) => String(process.env[k] || '').trim();
 export const ASK_MAX_TOKENS = 500;
+// проверка письменного: баллы и пояснение по каждому критерию и отзыв — в 500 токенов не помещались, и JSON обрывался
+export const ASK_GRADE_TOKENS = 1400;
+// «размышления» моделей, которые думают вслух (<think>…</think>), — не ответ
+export const stripThink = (t) => String(t || '').replace(/<think>[\s\S]*?(<\/think>|$)/gi, '').trim();
 export const ASK_ATTEMPT_MS = 25000;
 export const ASK_BUDGET_MS = 50000;
 const RETRY_PAUSE = [1200, 2600];
@@ -60,7 +64,7 @@ const errNote = async (r) => {
 };
 
 // один запрос к одной модели → { text, refused } или исключение askError
-async function once(c, model, system, messages, ms) {
+async function once(c, model, system, messages, ms, maxTokens = ASK_MAX_TOKENS) {
   const ctl = new AbortController();
   const t = setTimeout(() => ctl.abort(), ms);
   let r;
@@ -68,7 +72,7 @@ async function once(c, model, system, messages, ms) {
     r = await (doFetch || fetch)(`${c.url}/chat/completions`, {
       method: 'POST', signal: ctl.signal,
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${c.key}` },
-      body: JSON.stringify({ model, max_tokens: ASK_MAX_TOKENS, temperature: 0.4, messages: [{ role: 'system', content: system }, ...messages] }),
+      body: JSON.stringify({ model, max_tokens: maxTokens, temperature: 0.4, messages: [{ role: 'system', content: system }, ...messages] }),
     });
     if (!r.ok) {
       const e = askError(kindOf(r.status), r.status, model, await errNote(r));
@@ -80,7 +84,7 @@ async function once(c, model, system, messages, ms) {
     const choice = (data && data.choices && data.choices[0]) || {};
     if (choice.finish_reason === 'content_filter') return { text: '', refused: true };
     const content = choice.message && choice.message.content;
-    const text = (Array.isArray(content) ? content.map((p) => (p && p.text) || '').join('') : String(content || '')).trim();
+    const text = stripThink(Array.isArray(content) ? content.map((p) => (p && p.text) || '').join('') : String(content || ''));
     // пустой ответ без фильтра — сбой у сервиса: попробуем ещё раз
     if (!text) throw askError('down', 200, model, 'empty answer');
     return { text, refused: false };
@@ -92,7 +96,9 @@ async function once(c, model, system, messages, ms) {
 }
 
 // → { text, refused, tries, model }; все попытки не удались — исключение askError последней попытки
-export async function askModel({ system, messages, ctx, mode, question }) {
+/* accept(text) — ответ годится (проверка письменного: из него разбирается оценка); не годится — следующая модель, у
+   последней — ещё одна попытка. maxTokens — предел ответа */
+export async function askModel({ system, messages, ctx, mode, question, accept = null, maxTokens = ASK_MAX_TOKENS }) {
   if (askMock()) return { text: mockAnswer(ctx, mode, question), refused: false, tries: 1 };
   const c = askConfig();
   if (!c.models.length) throw askError('model', 0, '', 'no allowed model');
@@ -105,7 +111,12 @@ export async function askModel({ system, messages, ctx, mode, question }) {
       if (left < 4000) throw last || askError('timeout', 0, model, 'no time left');
       tries += 1;
       try {
-        const out = await once(c, model, system, messages, Math.min(ASK_ATTEMPT_MS, left - 1000));
+        const out = await once(c, model, system, messages, Math.min(ASK_ATTEMPT_MS, left - 1000), maxTokens);
+        if (accept && !out.refused && !accept(out.text)) {
+          // в журнал — только модель и длина ответа, не текст
+          console.warn('ask answer not accepted:', model, out.text.length);
+          throw askError(more ? 'model' : 'down', 200, model, 'unparsable answer');
+        }
         return { ...out, tries, model };
       } catch (err) {
         last = err;

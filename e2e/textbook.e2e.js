@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import katex from 'katex';
 import { parseChapter, collectBlocks } from '../src/textbook/markdown.js';
 import { TRACKS } from '../src/audio/tracks.js';
+import { CLASSICS_READY, composerShort } from '../src/audio/classics.js';
 import {
   openApp, openTab, openTasks, openBook, bookBack, toToc, expectNoSidewaysScroll, testWav, fulfillRange, withTestFlag, showUnit, installHooks, pathNode, startLesson,
 } from './helpers.js';
@@ -60,6 +61,35 @@ test('музыка: у пьесы есть запись в public/music — иг
   await expect(panel.getByTestId('music-row')).toHaveCount(0);
   await panel.locator('[data-testid=music-mood][data-mood="calm"]').click();
   await expect(panel.locator('[data-testid=music-row] .mp-rec[title="запись"]').first()).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+// пункт владельца 29.11, вечер: «добавь классической музыки — общественное достояние, без копирайта» — микс «Классика»
+test('микс «Классика»: плитка в проигрывателе обучения, в списке — готовые записи с композитором, играет запись', async ({ page }) => {
+  expect(CLASSICS_READY.length).toBeGreaterThan(0);
+  await withTestFlag(page);
+  await page.addInitScript((ids) => { window.__INFLATIA_MUSIC_FILES__ = ids; }, Object.keys(TRACKS));
+  const asked = [];
+  const wav = testWav(8);
+  await page.route('**/music/*.mp3', (route) => { asked.push(new URL(route.request().url()).pathname); return fulfillRange(route, wav, 'audio/wav'); });
+  const { errors } = await openApp(page);
+  await openBook(page);
+  await page.getByTestId('textbook').getByRole('button', { name: /Спрос и предложение/ }).click();
+  await page.getByTestId('tb-reader-bar').getByTestId('music-btn').click();
+  const panel = page.getByTestId('music-panel');
+  await expect(panel).toBeVisible();
+  if ((await panel.getByTestId('music-toggle').textContent()) !== 'вкл') await panel.getByTestId('music-toggle').click();
+  const tile = panel.locator('[data-testid=music-mood][data-mood="classics"]');
+  await expect(tile).toContainText('Классика');
+  await tile.click();
+  const rows = panel.getByTestId('music-row');
+  await expect(rows).toHaveCount(CLASSICS_READY.length);
+  for (const c of CLASSICS_READY.slice(0, 3)) await expect(panel).toContainText(composerShort(c));
+  const now = panel.getByTestId('music-now');
+  await expect.poll(async () => (await now.getAttribute('data-track')) || '', { timeout: 15000 }).toMatch(/^cl-/);
+  await expect(now).toHaveAttribute('data-file', 'true', { timeout: 15000 });
+  const id = await now.getAttribute('data-track');
+  await expect.poll(() => asked.includes(`/music/${id}.mp3`), { timeout: 10000 }).toBe(true);
   expect(errors).toEqual([]);
 });
 
@@ -1504,5 +1534,32 @@ test('учебник: «верно или неверно» — объяснен�
   expect(sent[0].context.prompt).toContain('Утверждение: «');
   expect(sent[0].context.criteria.length).toBeGreaterThanOrEqual(1);
   expect(sent[0].context.criteria.map((c) => c.name).join(' ')).toContain('сдвиг кривой спроса вправо');
+  expect(errors).toEqual([]);
+});
+
+// пункт владельца 29.11, вечер: «кнопка „ваше объяснение говорит о том же?“ появилась ещё до проверки — я бы всё равно мог
+// поставить свою оценку»: пока Инфля проверяет и когда проверила — самопроверки нет, решает оценка
+test('учебник: «верно или неверно» — пока Инфля проверяет, самопроверки нет; неполное объяснение — не засчитано', async ({ page }) => {
+  const { errors } = await openApp(page);
+  await page.route('**/api/ask', async (route) => {
+    if (route.request().method() !== 'POST') return route.fulfill({ status: 200, contentType: 'application/json', body: '{"on":true,"free":15}' });
+    const b = route.request().postDataJSON();
+    if (b.action === 'status') return route.fulfill({ status: 200, contentType: 'application/json', body: '{"on":true,"free":15,"left":15,"credits":0}' });
+    await new Promise((r) => setTimeout(r, 800));
+    const crit = b.context.criteria.map((c, i) => ({ name: c.name, max: c.max, got: i === 0 ? c.max : 0, why: '' }));
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ grade: { points: 1, max: crit.length, criteria: crit, comment: 'Добавьте про сдвиг кривой.' }, left: 15, credits: 0 }) });
+  });
+  await openBook(page);
+  await page.getByTestId('textbook').getByRole('button', { name: /Спрос и предложение/ }).click();
+  const ch = page.getByTestId('chapter');
+  await ch.locator('[data-testid="tb-level-group"][data-level="Семинарский уровень"]').getByRole('button').first().click();
+  const tf = ch.locator('[data-problem="sd-tf-law"]');
+  await tf.getByTestId('tb-why').fill('цены выросли, вот и всё');
+  await tf.getByRole('button', { name: 'Неверно', exact: true }).click();
+  await expect(tf.getByTestId('tb-ai-wait')).toBeVisible();
+  await expect(tf.getByRole('button', { name: 'Совпало', exact: true })).toHaveCount(0);
+  await expect(tf.getByTestId('tb-grade')).toHaveAttribute('data-phase', 'done');
+  await expect(tf.getByTestId('tb-verdict')).toContainText('объяснение неполное');
+  await expect(tf.getByRole('button', { name: 'Совпало', exact: true })).toHaveCount(0);
   expect(errors).toEqual([]);
 });

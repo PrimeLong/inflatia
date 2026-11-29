@@ -1077,6 +1077,8 @@ function TrueFalseProblem({ block, no, ctx, from }) {
   const [saw, setSaw] = useState(false);
   const [sure, setSure] = useState(null);
   const [right, setRight] = useState(false);
+  // проверка Инфли: null — ещё не знаем, 'off' — помощника нет, 'wait' / 'done' / 'used' / 'error' — от GradeBox
+  const [ai, setAi] = useState(null);
   // стадия для ответа Инфли: он приходит позже, ученик мог уже сам нажать «Совпало» или «Не совпало»
   const stageRef = useRef(stage); stageRef.current = stage;
   const ready = why.replace(/\s+/g, '').length >= MIN_WHY;
@@ -1122,9 +1124,17 @@ function TrueFalseProblem({ block, no, ctx, from }) {
             <GradeBox testid="tb-grade" work={why}
               task={{ id: `tb:${block.id}`, prompt: `Верно ли утверждение? Объясните. Утверждение: «${blocksText(block.statement)}». Верный ответ: утверждение ${block.answer ? 'верно' : 'неверно'}.`,
                 criteria: block.points.map((pt) => ({ name: plainNodes(pt).slice(0, 200), max: 1 })), sample: blocksText(block.solution).slice(0, 900) }}
-              onGrade={(g) => { if (g.max > 0 && g.points === g.max && stageRef.current === 'check') finish(true, 'Засчитано: Инфля сверила объяснение — все ключевые пункты на месте'); }} />
+              onPhase={setAi}
+              onGrade={(g) => {
+                if (stageRef.current !== 'check') return;
+                // решает Инфля: все пункты на месте — засчитано, нет — задача вернётся на повторение
+                if (g.max > 0 && g.points === g.max) finish(true, 'Засчитано: Инфля сверила объяснение — все ключевые пункты на месте');
+                else finish(false, `Выбор верный, но объяснение неполное: Инфля поставила ${g.points} из ${g.max}. Задача вернётся на повторение через два дня.`);
+              }} />
           )}
-          {stage === 'check' && (
+          {stage === 'check' && ai === 'wait' && <div style={{ fontSize: 13, margin: '8px 0', color: COLOR.muted }} data-testid="tb-ai-wait">Объяснение проверяет Инфля — решит она.</div>}
+          {/* самопроверка — только когда Инфли нет, она сегодня уже проверяла эту задачу или проверка не удалась */}
+          {stage === 'check' && (ai === 'off' || ai === 'used' || ai === 'error') && (
             <>
               <div style={{ fontSize: 13, margin: '8px 0' }}>Ваше объяснение говорит о том же?</div>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 8 }}>

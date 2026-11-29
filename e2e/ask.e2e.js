@@ -432,3 +432,141 @@ test('лавка, «Полезное»: «10 вопросов Инфле» — �
   expect(sum(after) - sum(before)).toBeGreaterThan(0);
   expect(errors).toEqual([]);
 });
+
+// мок помощника для тестов ниже: status — подключён, вопрос — ответ, проверка — оценка
+const askMock = (page, { sent = [], grade = null } = {}) => page.route('**/api/ask', async (route) => {
+  if (route.request().method() !== 'POST') return route.fulfill({ status: 200, contentType: 'application/json', body: '{"on":true,"free":15}' });
+  const b = route.request().postDataJSON();
+  if (b.action === 'status') return route.fulfill({ status: 200, contentType: 'application/json', body: '{"on":true,"free":15,"left":15,"credits":0}' });
+  sent.push(b);
+  if (b.action === 'grade') {
+    await new Promise((r) => setTimeout(r, 400));
+    const g = grade || ((crit) => crit.map((c) => ({ name: c.name, max: c.max, got: c.max, why: '' })));
+    const crit = g(b.context.criteria);
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ grade: { criteria: crit, points: crit.reduce((a, c) => a + c.got, 0), max: crit.reduce((a, c) => a + c.max, 0), comment: 'Отзыв.' }, left: 15, credits: 0 }) });
+  }
+  return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ answer: `Ответ про: ${(b.question || '').slice(0, 40)}`, left: 14, credits: 0, mode: b.mode }) });
+});
+
+// пункт владельца 29.11, вечер: «нейросеть работает только в самых обычных уроках — ни в „Словах“, ни в „Истории“»
+test('«Спросить Инфлю»: на карточке шага и в ленте «Истории» — разговор о том, что на экране, без отметки «с подсказкой»', async ({ page }) => {
+  await withTestFlag(page);
+  await page.addInitScript(() => {
+    if (localStorage.getItem('ems-textbook-v1')) return;
+    const at = Date.now() - 86400000;
+    const ids = ['sc-i1', 'sc-i1b', 'sc-l1', 'sc-l2', 'sc-i2', 'sc-l3', 'sc-w', 'sc-l4', 'sc-l5', 'sc-l6'];
+    localStorage.setItem('ems-textbook-v1', JSON.stringify({ learn: { lessons: Object.fromEntries(ids.map((id) => [id, { at, runs: 1, best: 90 }])) } }));
+  });
+  const { errors } = await openApp(page, '/', '{}', { tab: 'path' });
+  const sent = [];
+  await askMock(page, { sent });
+  // «Знакомство»: первая карточка — шаг урока
+  await startLesson(page, 'sc-i2');
+  await expect(page.getByTestId('lesson-card')).toBeVisible();
+  const open = page.getByTestId('ask-open');
+  await expect(open).toHaveAttribute('data-mode', 'book');
+  await open.click();
+  const panel = page.getByTestId('ask-panel');
+  await expect(panel).toHaveAttribute('data-mode', 'book');
+  await panel.getByTestId('ask-chip').first().click();
+  await expect(panel.locator('[data-testid=ask-msg][data-role=assistant]')).toContainText('Ответ про');
+  expect(sent[0]).toMatchObject({ mode: 'book' });
+  expect(sent[0].context.text.length).toBeGreaterThan(30);
+  await panel.getByTestId('ask-close').click();
+  await page.getByTestId('lesson').getByRole('button', { name: 'Выйти из урока' }).click();
+  const quit = page.getByRole('button', { name: 'Выйти', exact: true }); if (await quit.isVisible().catch(() => false)) await quit.click();
+  await expect(page.getByTestId('lesson')).toHaveCount(0);
+  // «История» — лента героев: разговор открывается и здесь
+  await startLesson(page, 'sc-s1');
+  await page.getByTestId('ask-open').click();
+  await expect(page.getByTestId('ask-panel')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('«Спросить Инфлю» в «Чтении»: Инфля в шапке открывает разговор о цитате; полоса вида урока не липнет к шапке', async ({ page }) => {
+  await page.addInitScript(() => {
+    if (localStorage.getItem('ems-textbook-v1')) return;
+    const at = Date.now() - 86400000;
+    const ids = ['sc-i1', 'sc-i1b', 'sc-l1', 'sc-l2', 'sc-i2', 'sc-l3', 'sc-w', 'sc-l4', 'sc-l5'];
+    localStorage.setItem('ems-textbook-v1', JSON.stringify({ learn: { lessons: Object.fromEntries(ids.map((id) => [id, { at, runs: 1, best: 90 }])) } }));
+  });
+  const { errors } = await openApp(page, '/', '{}', { tab: 'path' });
+  const sent = [];
+  await askMock(page, { sent });
+  const card = page.locator('[data-testid=path-extra][data-id="read-choice"]');
+  await card.scrollIntoViewIfNeeded(); await card.click();
+  await page.getByTestId('extra-sheet').getByTestId('extra-start').click();
+  const reading = page.getByTestId('reading');
+  await expect(reading).toBeVisible();
+  // вид урока — не внутри липкой шапки
+  await expect(reading.getByTestId('special-head').getByTestId('special-label')).toHaveCount(0);
+  await expect(reading.getByTestId('special-label')).toBeVisible();
+  await reading.getByTestId('ask-open').click();
+  const panel = page.getByTestId('ask-panel');
+  await expect(panel).toHaveAttribute('data-mode', 'before');
+  await panel.getByTestId('ask-chip').first().click();
+  await expect(panel.locator('[data-testid=ask-msg][data-role=assistant]')).toBeVisible();
+  expect(sent[0].context.prompt).toContain('Цитата:');
+  expect(errors).toEqual([]);
+});
+
+test('«Спросить Инфлю»: начали писать — готовые вопросы исчезают; под ответом — «Проще», «Пример», «Копировать»', async ({ page }) => {
+  await withTestFlag(page);
+  await seed(page);
+  const { errors } = await openApp(page, '/', '{}', { tab: 'path' });
+  const sent = [];
+  await askMock(page, { sent });
+  await startLesson(page, 'sc-l1');
+  await page.getByTestId('ask-open').click();
+  const panel = page.getByTestId('ask-panel');
+  await expect(panel.getByTestId('ask-chip').first()).toBeVisible();
+  await panel.getByTestId('ask-input').fill('Мой вопрос');
+  await expect(panel.getByTestId('ask-chip')).toHaveCount(0);
+  await panel.getByTestId('ask-input').press('Enter');
+  await expect(panel.getByTestId('ask-actions')).toBeVisible();
+  await expect(panel.getByTestId('ask-chip')).toHaveCount(0);
+  await panel.getByTestId('ask-simpler').click();
+  await expect.poll(() => sent.length).toBe(2);
+  expect(sent[1].question).toContain('проще');
+  await expect(panel.getByTestId('ask-copy').first()).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+// голос (пункт владельца 29.11, вечер): слушаем, сколько говорят, паузы не останавливают; «Готово» — закончить
+test('голосовой ввод: полоса «Слушаю» с тем, что слышно; пауза не останавливает запись; «Готово» — стоп, текст в поле', async ({ page }) => {
+  await withTestFlag(page);
+  await seed(page);
+  await page.addInitScript(() => {
+    // распознавание речи браузера подменено: фразы «говорятся» вызовом window.__say, сеанс браузер «закрывает» __pause
+    class FakeRec {
+      constructor() { window.__rec = this; window.__recStarts = (window.__recStarts || 0) + 1; }
+      start() { this.on = true; }
+      stop() { this.on = false; setTimeout(() => this.onend && this.onend(), 0); }
+      abort() { this.on = false; }
+    }
+    window.SpeechRecognition = FakeRec; window.webkitSpeechRecognition = FakeRec;
+    const ev = (t, fin) => ({ resultIndex: 0, results: [Object.assign([{ transcript: t }], { isFinal: fin })] });
+    window.__say = (t, fin = true) => window.__rec.onresult(ev(t, fin));
+    window.__pause = () => window.__rec.onend();
+  });
+  const { errors } = await openApp(page, '/', '{}', { tab: 'path' });
+  await askMock(page);
+  await startLesson(page, 'sc-l1');
+  await page.getByTestId('ask-open').click();
+  const panel = page.getByTestId('ask-panel');
+  await panel.getByTestId('ask-voice').click();
+  const bar = page.getByTestId('ask-voice-bar');
+  await expect(bar).toContainText('Слушаю');
+  await page.evaluate(() => window.__say('почему угол', false));
+  await expect(page.getByTestId('ask-voice-heard')).toContainText('почему угол');
+  await page.evaluate(() => window.__say('почему угол ограничен'));
+  // браузер сам закрыл сеанс (пауза) — запись идёт дальше: новый сеанс, полоса на месте
+  await page.evaluate(() => window.__pause());
+  await expect(bar).toBeVisible();
+  expect(await page.evaluate(() => window.__recStarts)).toBe(2);
+  await page.evaluate(() => window.__say('и что он теряет'));
+  await page.getByTestId('ask-voice-done').click();
+  await expect(bar).toHaveCount(0);
+  await expect(panel.getByTestId('ask-input')).toHaveValue('Почему угол ограничен и что он теряет');
+  expect(errors).toEqual([]);
+});

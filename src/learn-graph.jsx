@@ -185,18 +185,27 @@ export default function GraphLesson({ id, learn, update, onClose, peek = false, 
       <SpecialHead closeLabel="Закрыть" closeTestid="graph-close" onClose={() => { Audio.play('paper'); onClose(); }} run={peek ? null : run}
         total={n + 1}
         answers={[...Array.from({ length: phase === 'tour' ? k : n }, (_, i) => !czMiss.current.has(i)), ...(firstOk.current != null ? [firstOk.current] : [])]}
-        onBack={phase !== 'done' && !(phase === 'tour' && k === 0) ? back : null} >
+        onBack={phase !== 'done' && !(phase === 'tour' && k === 0) ? back : null}
+        /* разговор с Инфлей о шаге разбора или о вопросе к графику: шаг — как фрагмент учебника, вопрос — подсказка/разбор */
+        ask={peek || phase === 'done' ? null : () => (phase === 'tour'
+          ? { key: `graph:${id}:${k}${gem ? ':gem' : ''}`, mode: 'book', context: { chapter: `Разбор графика: ${g.title}`, text: `Шаг ${k + 1} из ${n}. ${g.steps[k].text}`.replace(/\*\*/g, '').slice(0, 2400) } }
+          : { key: `graph:${id}:quiz${gem ? ':gem' : ''}`, mode: picked != null ? 'after' : 'before', context: {
+            kind: 'Разбор графика', lesson: g.title, prompt: g.quiz.q.replace(/\*\*/g, ''), options: g.quiz.options.map((o) => o.text),
+            correct: (g.quiz.options.find((o) => o.ok) || {}).text || '', explain: g.steps.map((st) => st.text).join(' ').replace(/\*\*/g, '').slice(0, 1500),
+            answer: picked != null ? order[picked].text : '', ok: picked != null ? !!order[picked].ok : null,
+          } })} >
+      </SpecialHead>
+      </div>
+      {/* вид урока и флажок — под шапкой, уходят с прокруткой, как в обычном уроке */}
       <SpecialLabel kind="Разбор графика" title={g.title} gem={gem} gemTestid="graph-gem-tag">
         {/* «Сообщить об ошибке»: шаг (или вопрос) и его текст уходят в жалобу */}
-        <ReportFlag withText text="Ошибка?" reasons={EXPLAIN_REASONS} sub="Что не так в разборе? Шаг, его текст и устройство приложатся сами." context={() => ({
+        <ReportFlag reasons={EXPLAIN_REASONS} sub="Что не так в разборе? Шаг, его текст и устройство приложатся сами." context={() => ({
           screen: 'graph', lesson: id, unit: g.unitId, kind: 'graph',
           step: (phase === 'tour' ? `шаг ${k + 1} из ${n}` : phase === 'quiz' ? 'вопрос' : 'итог') + (gem ? ' (алмаз)' : ''),
           prompt: (phase === 'tour' ? g.steps[k].text : `${g.quiz.q} — ${g.quiz.options.map((o) => o.text).join(' / ')}`).replace(/\*\*/g, '').slice(0, 1500),
           answer: phase === 'quiz' && picked != null ? order[picked].text : '',
         })} />
       </SpecialLabel>
-      </SpecialHead>
-      </div>
       {!peek && <SpecialDesk learn={learn} />}
       {phase === 'tour' && (
         <div className="gl-page">

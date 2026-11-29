@@ -1,0 +1,12 @@
+[
+ {"track": "cl-beethoven5", "title": "Бетховен, Симфония № 5 — I. Allegro con brio", "file": "File:Ludwig van Beethoven - symphony no. 5 in c minor, op. 67 - i. allegro con brio.ogg", "search": "Beethoven Symphony No. 5 Allegro con brio Musopen", "must": ["5"]},
+ {"track": "cl-moonlight", "title": "Бетховен, «Лунная соната» — I. Adagio sostenuto", "file": "File:Ludwig van Beethoven - sonata no. 14 in c sharp minor 'moonlight', op. 27 no. 2 - i. adagio sostenuto.ogg", "search": "Beethoven Moonlight Sonata Adagio sostenuto Musopen", "must": ["moonlight"]},
+ {"track": "cl-mozart40", "title": "Моцарт, Симфония № 40 — I. Molto allegro", "file": "File:Mozart - Symphony No. 40 in G minor, K550 - I. Molto allegro (Musopen Symphony).flac", "search": "Mozart Symphony No. 40 Molto allegro Musopen", "must": ["40"]},
+ {"track": "cl-chopin-nocturne", "title": "Шопен, Ноктюрн ми-бемоль мажор, op. 9 № 2", "search": "Chopin Nocturne Op. 9 No. 2 Musopen", "must": ["nocturne", "9"]},
+ {"track": "cl-chopin-raindrop", "title": "Шопен, Прелюдия «Капли дождя», op. 28 № 15", "search": "Chopin Prelude Op. 28 No. 15 Musopen", "must": ["prelude", "15"]},
+ {"track": "cl-grieg-morning", "title": "Григ, «Утро» из «Пер Гюнта»", "search": "Grieg Peer Gynt Morning Mood Musopen", "must": ["morning"]},
+ {"track": "cl-grieg-king", "title": "Григ, «В пещере горного короля»", "search": "Grieg In the Hall of the Mountain King Musopen", "must": ["mountain"]},
+ {"track": "cl-dvorak-new-world", "title": "Дворжак, Симфония «Из Нового Света» — IV. Allegro con fuoco", "search": "Dvorak Symphony No. 9 New World Allegro con fuoco Musopen", "must": ["9"]},
+ {"track": "cl-satie-gymnopedie", "title": "Сати, Гимнопедия № 1", "search": "Satie Gymnopédie No. 1 Musopen", "must": ["gymnop"]},
+ {"track": "cl-vivaldi-spring", "title": "Вивальди, «Весна» из «Времён года»", "search": ["Vivaldi Spring", "Vivaldi Four Seasons Spring", "La primavera Vivaldi"], "must_any": ["spring", "primavera"]}
+]

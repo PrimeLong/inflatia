@@ -111,20 +111,31 @@ ${c.text ? `Текст к заданию:\n${c.text}\n` : ''}Критерии (�
 ${c.criteria.map((k, i) => `К${i + 1}. ${k.name} — до ${k.max}`).join('\n')}
 ${c.sample ? `Образец верного ответа (другие верные формулировки тоже засчитываются): ${c.sample}\n` : ''}
 Проверяй только то, что написал ученик; не додумывай за него. Ошибки в экономике — снижают балл, мелкие опечатки — нет.
-Верни ТОЛЬКО JSON без пояснений вокруг: {"criteria":[{"got":число,"why":"одна фраза"}],"comment":"2–3 предложения на «вы»: что получилось и что добавить, чтобы получить больше"} — в criteria столько элементов и в том же порядке, сколько критериев (${c.criteria.length}). Максимум — ${max}.`;
+Верни ТОЛЬКО JSON, без Markdown и без текста вокруг, сразу с «{»: {"criteria":[{"got":число,"why":"одна короткая фраза, до 12 слов"}],"comment":"2–3 коротких предложения на «вы», до 45 слов: что получилось и что добавить, чтобы получить больше"} — в criteria столько элементов и в том же порядке, сколько критериев (${c.criteria.length}). Максимум — ${max}.`;
 }
 // разбор ответа модели на проверку: баллы — целые, в пределах критерия; что-то пошло не так — null
 export function parseGrade(text, ctx) {
   const c = cleanContext(ctx);
-  const m = String(text || '').match(/\{[\s\S]*\}/);
-  if (!m) return null;
-  let j; try { j = JSON.parse(m[0]); } catch { return null; }
-  if (!j || !Array.isArray(j.criteria)) return null;
-  const crit = c.criteria.map((k, i) => {
-    const g = j.criteria[i] || {};
-    return { name: k.name, max: k.max, got: Math.max(0, Math.min(k.max, Math.round(Number(g.got) || 0))), why: clean(g.why, 300) };
-  });
-  return { criteria: crit, points: crit.reduce((a, k) => a + k.got, 0), max: crit.reduce((a, k) => a + k.max, 0), comment: clean(j.comment, 700) };
+  const raw = String(text || '').replace(/```(?:json)?/gi, '');
+  const build = (gots, whys, comment) => {
+    const crit = c.criteria.map((k, i) => ({ name: k.name, max: k.max, got: Math.max(0, Math.min(k.max, Math.round(Number(gots[i]) || 0))), why: clean(whys[i] || '', 300) }));
+    return { criteria: crit, points: crit.reduce((a, k) => a + k.got, 0), max: crit.reduce((a, k) => a + k.max, 0), comment: clean(comment || '', 700) };
+  };
+  // как просили: JSON целиком
+  const from = raw.indexOf('{'); const to = raw.lastIndexOf('}');
+  if (from >= 0 && to > from) {
+    try {
+      const j = JSON.parse(raw.slice(from, to + 1));
+      if (j && Array.isArray(j.criteria) && j.criteria.length) return build(j.criteria.map((g) => g && g.got), j.criteria.map((g) => g && g.why), j.comment);
+    } catch { /* ниже — по частям */ }
+  }
+  /* JSON оборвался или с лишним текстом вокруг: баллы — по порядку из "got": N, пояснения и отзыв — если успели. Баллов
+     меньше, чем критериев, — оценки нет (502: ученик отправит ещё раз, предел не тратится) */
+  const gots = [...raw.matchAll(/"got"\s*:\s*(-?\d+(?:\.\d+)?)/g)].map((m) => m[1]);
+  if (gots.length < c.criteria.length) return null;
+  const whys = [...raw.matchAll(/"why"\s*:\s*"((?:[^"\\]|\\.)*)"/g)].map((m) => m[1]);
+  const cm = raw.match(/"comment"\s*:\s*"((?:[^"\\]|\\.)*)/);
+  return build(gots, whys, cm ? cm[1] : '');
 }
 
 /* ответ-заглушка: без ключа API, в тестах и при разработке (ASK_MOCK=1). Отвечает тем, что есть в задании, — так видно, что

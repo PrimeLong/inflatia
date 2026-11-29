@@ -4,6 +4,7 @@
    эти пьесы играет, — src/audio/engine.js.
 ========================================================================================= */
 import { RECORDS } from './records.js';
+import { CLASSICS_READY, CLASSIC_TRACKS, composerShort } from './classics.js';
 const NOTE_BASE = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 const nn = (name) => {
   const m = /^([A-G])([#b]?)(-?\d)$/.exec(name);
@@ -743,6 +744,10 @@ export { RECORDS };
 // waveMood — настроение основы: по нему купленная пластинка встаёт в «Волну» (пункт владельца 21.11, п. 1)
 RECORDS.forEach((r) => { const b = TRACKS[r.base] || TRACKS.dawn; TRACKS[r.track] = { ...b, id: r.track, name: r.name, subtitle: r.subtitle, mood: 'records', waveMood: b.mood, record: r.id, bpm: r.bpm }; });
 MOOD_PLAYLISTS.records = [...RECORD_TRACKS];
+// классика из общественного достояния (src/audio/classics.js) — свой микс «Классика», бесплатный; в «Волну» не входит
+CLASSICS_READY.forEach((c) => { const b = TRACKS[c.base] || TRACKS.dawn; TRACKS[c.track] = { ...b, id: c.track, name: `${composerShort(c)} · ${c.name}`, subtitle: `${c.composer}, ${c.year} · запись — общественное достояние`, mood: 'classics', waveMood: b.mood, classic: true }; });
+// микс есть, только когда есть хотя бы одна готовая запись (у пустого плейлиста движок звучал бы синтезом)
+if (CLASSIC_TRACKS.length) MOOD_PLAYLISTS.classics = [...CLASSIC_TRACKS];
 
 export const WAVE_MOODS = ['calm', 'frost', 'slump', 'stabilization', 'boom', 'campaign', 'stag', 'authoritarian', 'crisis', 'war', 'totalitarian'];
 export const WAVE_ENERGY = { calm: 1, frost: 1, slump: 2, stabilization: 2, boom: 3, campaign: 3, stag: 3, authoritarian: 3, crisis: 4, war: 4, totalitarian: 4 };
@@ -789,6 +794,7 @@ const MOOD_LABEL = { calm: 'Спокойствие', boom: 'Подъём', slump
   war: 'Война', campaign: 'Предвыборная кампания', stabilization: 'Стабилизация', authoritarian: 'Ручное управление',
   totalitarian: 'Тоталитаризм', wave: 'Волна' };
 MOOD_LABEL.records = 'Пластинки';
+if (CLASSIC_TRACKS.length) MOOD_LABEL.classics = 'Классика';
 const REGIME_MOOD = { normal: 'calm', overheating: 'boom', recession: 'slump', stagflation: 'stag',
   banking: 'crisis', debt: 'crisis', currency: 'crisis', deflation: 'frost', war: 'war', pandemic: 'crisis' };
 /* Плейлисты, привязанные к роли: у инвестора свой репертуар, у обучения — свой */
