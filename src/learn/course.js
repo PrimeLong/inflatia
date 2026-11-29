@@ -167,7 +167,7 @@ function fromBlock(b) {
     case 'exam': return { ...e, test: b.test, no: b.no, form: b.form, ...(b.form === 'match' ? { bins: b.bins, items: b.items } : { options: b.options }),
       ...(b.data ? { data: b.data, view: b.view, title: b.title, vunit: b.vunit, note: b.note, ...(b.from != null ? { from: b.from } : {}) } : {}) };
     case 'calc': return b.variant ? { ...e, variant: b.variant } : { ...e, answer: b.answer, tol: b.tol, unit: b.unit, traps: b.traps, ...(b.units ? { units: b.units } : {}), ...(b.source ? { source: b.source } : {}), ...(b.vary ? { vary: b.vary } : {}) };
-    case 'shift': return { ...e, chart: b.chart, chartAttrs: b.chartAttrs, answer: b.answer, choices: b.choices || shiftChoices(b.chart), traps: b.traps };
+    case 'shift': return { ...e, chart: b.chart, chartAttrs: b.chartAttrs, answer: b.answer, choices: b.choices || shiftChoices(b.chart), traps: b.traps, ...(b.to != null ? { to: b.to } : {}) };
     case 'news': return { ...e, headline: b.headline, vars: b.vars, expect: b.expect };
     case 'tiles': return { ...e, solution: b.solution, extra: b.extra, ...(b.orders ? { orders: b.orders } : {}) };
     case 'curve': return { ...e, market: b.market, answer: b.answer, only: b.only, traps: b.traps, ...(b.names ? { names: b.names } : {}) };
@@ -353,7 +353,7 @@ export function instantiate(ex, rand = Math.random, extra = {}) {
       }
       return { ...base, answer: ex.answer, tol: ex.tol, unit: ex.unit, ...(ex.units ? { units: ex.units } : {}), traps: ex.traps || [] };
     }
-    case 'shift': return { ...base, chart: ex.chart, chartAttrs: ex.chartAttrs, answer: ex.answer, choices: ex.choices.map((key) => ({ key, label: shiftLabel(ex.chart, key), button: shiftButton(ex.chart, key) })), traps: ex.traps || [] };
+    case 'shift': return { ...base, chart: ex.chart, chartAttrs: ex.chartAttrs, answer: ex.answer, choices: ex.choices.map((key) => ({ key, label: shiftLabel(ex.chart, key), button: shiftButton(ex.chart, key) })), traps: ex.traps || [], ...(ex.to != null ? { to: ex.to } : {}) };
     case 'news': return { ...base, headline: ex.headline, vars: ex.vars, expect: ex.expect };
     case 'tiles': {
       const sol = ex.solution.map((t, k) => ({ key: `t${k}`, text: t }));
@@ -542,6 +542,43 @@ export function examAnswer(inst) {
   }
   return inst.options.map((o, k) => (o.correct ? k + 1 : null)).filter(Boolean).join('');
 }
+/* ОТВЕТ УЧЕНИКА СЛОВАМИ — для «Спросить Инфлю» (api/_lib/ask-prompt.js). Раньше помощнику уходил JSON ответа, и в домино
+   он не видел, где ученик ошибся (жалоба 29.11, mx1f6tas: «пишу, почему у меня ошибка, — она пишет, что ошибки нет»).
+   Здесь — что ученик выбрал или собрал, где ошибся и что засчитано; верный ответ помощник берёт отдельно (answerText). */
+export function describeAnswer(inst, resp) {
+  const plain = (nodes) => (nodes || []).map((n) => (n.t === 'text' ? n.v : n.t === 'math' ? texPlain(n.v) : n.c ? plain(n.c) : '')).join('');
+  const txt = (list, key) => { const it = (list || []).find((x) => x.key === key); return it ? plain(it.text) : String(key); };
+  if (resp == null || resp === '') return '';
+  try {
+    switch (inst.kind) {
+      case 'choice': case 'gap': return txt(inst.options, resp);
+      case 'tf': return resp === true ? 'Верно' : resp === false ? 'Неверно' : String(resp);
+      case 'calc': return String(resp);
+      case 'match': return inst.left.map((l) => `${plain(l.text)} — ${resp[l.key] ? txt(inst.right, resp[l.key]) : '(не соединено)'}`).join('; ');
+      case 'sort': return inst.bins.map((b) => `${b}: ${inst.items.filter((it) => resp[it.key] === b).map((it) => plain(it.text)).join(', ') || '—'}`).join('; ');
+      case 'exam': {
+        if (resp.form === 'match' || inst.form === 'match') return inst.items.map((it) => `${plain(it.text)} → ${(resp.map || resp)[it.key] || '—'}`).join('; ');
+        const keys = Array.isArray(resp) ? resp : resp.keys || (resp.key ? [resp.key] : []);
+        return keys.map((k) => `«${txt(inst.options, k)}»`).join(', ') || '(ничего не выбрано)';
+      }
+      case 'shift': return shiftLabel(inst.chart, resp);
+      case 'news': return inst.vars.map((v) => `${v.label} ${({ '+': '↑', '-': '↓', 0: '—' })[resp[v.key]] || '?'}`).join(', ');
+      case 'tiles': return Array.isArray(resp) ? resp.map((k) => txt(inst.tiles, k)).join(' ') : '';
+      case 'curve': return Array.isArray(resp) ? shiftLabel('supply-demand', resp) : String(resp);
+      case 'price': return `цена ${resp}`;
+      case 'point': return resp && resp.q != null ? `объём ${resp.q}, цена ${resp.p}` : '';
+      case 'domino': {
+        const falls = (resp.falls || []).map((f) => `на ${f.at + 1}-м звене поставил «${txt(inst.deck, f.key)}» — домино упало: это не следует из предыдущего`);
+        const chain = (resp.placed || []).map((k) => `«${txt(inst.deck, k)}»`).join(' → ');
+        return `${falls.length ? `Ошибки: ${falls.join('; ')}. ` : 'Собрал без ошибок. '}${chain ? `Итоговая цепочка: ${chain}.` : ''}`;
+      }
+      case 'data': return inst.ask === 'choice' ? txt(inst.options, resp) : inst.ask === 'number' ? String(resp) : itemText(inst.data, resp, inst.vunit);
+      case 'open': return resp && resp.skip ? '(пропустил)' : String(resp.text || resp);
+      default: return typeof resp === 'object' ? JSON.stringify(resp).slice(0, 300) : String(resp);
+    }
+  } catch { return typeof resp === 'object' ? JSON.stringify(resp).slice(0, 300) : String(resp); }
+}
+
 export function answerText(inst) {
   const plain = (nodes) => (nodes || []).map((n) => (n.t === 'text' ? n.v : n.t === 'math' ? texPlain(n.v) : n.c ? plain(n.c) : '')).join('');
   switch (inst.kind) {

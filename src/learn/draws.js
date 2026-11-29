@@ -17,6 +17,7 @@
    «guide:E», «rect:0», «poly:DWL», «axes». Модуль чистый: его читают урок (src/learn-draw.jsx), дорога
    юнита (src/learn/stops.js) и тесты. */
 import { CHARTS, chartDefaults } from '../textbook/charts.js';
+import { DRAW_GEMS } from './draw-gems.js';
 
 export const DRAW_XP = 15;
 // допуск: расстояние в долях осей (5% ширины и высоты поля) — точку не нужно ставить до пикселя
@@ -416,6 +417,9 @@ export const DRAWS = [
     ],
   },
 ];
+// алмаз: свой график и свои шаги (src/learn/draw-gems.js)
+DRAWS.forEach((d) => { if (DRAW_GEMS[d.id]) d.gem = DRAW_GEMS[d.id]; });
+export const gemDraw = (d) => (d && d.gem ? { ...d, attrs: d.gem.attrs, intro: d.gem.intro, tasks: d.gem.tasks } : d);
 export const DRAW_BY_ID = Object.fromEntries(DRAWS.map((d) => [d.id, d]));
 export const DRAW_BY_UNIT = Object.fromEntries(DRAWS.map((d) => [d.unitId, d]));
 export const isDrawDone = (learn, id) => !!((learn && learn.draws) || {})[id];

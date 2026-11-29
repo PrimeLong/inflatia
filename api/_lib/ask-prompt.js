@@ -10,7 +10,7 @@
 
 export const ASK_MODES = ['before', 'after'];
 // пределы: вопрос, реплика истории, поля задания — чтобы запрос оставался коротким и дешёвым
-export const ASK_LIMITS = { question: 500, turn: 1500, turns: 8, prompt: 1500, option: 300, options: 8, explain: 1500, answer: 300, title: 120 };
+export const ASK_LIMITS = { question: 500, turn: 1500, turns: 8, prompt: 1500, option: 300, options: 8, explain: 1500, answer: 600, title: 120 };
 
 const clean = (v, max) => (typeof v === 'string' || typeof v === 'number'
   ? Array.from(String(v)).filter((ch) => ch === '\n' || ch.charCodeAt(0) >= 32).join('').replace(/[ \t]+/g, ' ').trim().slice(0, max) : '');

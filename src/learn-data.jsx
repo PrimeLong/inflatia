@@ -34,9 +34,10 @@ export const DATA_CSS = `
   .dv[data-checked="true"] [data-key]:not([data-state]) .dv-shape { opacity: .4; }
   .dv[data-checked="true"] .dv-cell:not([data-state]), .dv[data-checked="true"] .dv-pie-item:not([data-state]) { opacity: .55; }
   .dv .dv-mark-right { fill: var(--ds-ok, #2B8A5E); } .dv .dv-mark-wrong { fill: var(--ds-bad, #B03A2E); }
-  .dv-cell .dv-mark, .dv-pie-item .dv-mark { margin-right: 4px; font-weight: 800; }
-  .dv-cell[data-state="right"] .dv-mark, .dv-pie-item[data-state="right"] .dv-mark { color: var(--ds-ok, #2B8A5E); }
-  .dv-cell[data-state="wrong"] .dv-mark, .dv-pie-item[data-state="wrong"] .dv-mark { color: var(--ds-bad, #B03A2E); }
+  .dv-badge circle { stroke: var(--ds-card, #fff); stroke-width: 1.5; }
+  .dv-badge-right circle { fill: var(--ds-ok, #2B8A5E); } .dv-badge-wrong circle { fill: var(--ds-bad, #B03A2E); }
+  .dv-badge path { fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .dv-hmark { flex: none; vertical-align: -3px; margin-right: 5px; }
   .dv-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 6px 4px 0; font: 600 13px var(--ds-sans); color: var(--ds-ink2); }
   .dv-legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
   .dv-note { margin: 6px 4px 0; font: 12px var(--ds-sans); color: var(--ds-ink3); }
@@ -69,10 +70,21 @@ export const DATA_CSS = `
 `;
 
 const SERIES = ['var(--dv-a)', 'var(--dv-b)', 'var(--dv-c)'];
-// значок к подписи элемента после проверки: верный ✓, выбранный неверный ✗
-const MARK = { right: '✓', wrong: '✗' };
-const markOf = (st) => (MARK[st] ? `${MARK[st]} ` : '');
+/* значок после проверки: верный — зелёный кружок с галочкой, выбранный неверный — красный с крестиком (не только цветом).
+   Раньше это были символы ✓ ✗ шрифта — они выглядели криво (жалоба 29.11, mx1fefxt) */
+const MARK = { right: 'верно', wrong: 'неверно' };
 const markCls = (st) => (MARK[st] ? `dv-val dv-mark-${st}` : 'dv-val');
+const markPath = (st, cx, cy, k = 1) => (st === 'right'
+  ? `M${cx - 3.6 * k} ${cy + 0.2 * k} L${cx - 1.1 * k} ${cy + 2.7 * k} L${cx + 3.8 * k} ${cy - 2.6 * k}`
+  : `M${cx - 2.8 * k} ${cy - 2.8 * k} L${cx + 2.8 * k} ${cy + 2.8 * k} M${cx + 2.8 * k} ${cy - 2.8 * k} L${cx - 2.8 * k} ${cy + 2.8 * k}`);
+function SvgMark({ st, cx, cy, r = 8 }) {
+  if (!MARK[st]) return null;
+  return <g className={`dv-badge dv-badge-${st}`} aria-hidden="true"><circle cx={cx} cy={cy} r={r} /><path d={markPath(st, cx, cy, r / 8)} /></g>;
+}
+function HtmlMark({ st }) {
+  if (!MARK[st]) return null;
+  return <svg className={`dv-hmark dv-badge dv-badge-${st}`} viewBox="0 0 18 18" width="16" height="16" aria-hidden="true"><circle cx="9" cy="9" r="8.5" /><path d={markPath(st, 9, 9, 1)} /></svg>;
+}
 // ширина подписи на глаз (PT Sans: ~0,56 кегля на знак) — чтобы подписи не налезали друг на друга
 const textW = (str, fs) => String(str).length * fs * 0.56;
 // делений шкалы — сколько влезает: подпись «1 500» — ~40 px, между ними — воздух
@@ -129,7 +141,8 @@ function Bars({ inst, act, stateOf, horizontal, W }) {
                 return (
                   <g key={c} data-key={key} data-state={st} {...act(key, unitLabel(r, c, v))}>
                     <rect className="dv-shape" x={x(lo)} y={yb} width={Math.max(2, x(v) - x(lo))} height={bh} rx="4" fill={SERIES[c]} />
-                    <text className={markCls(st)} x={x(v) + 6} y={yb + bh / 2 + 4.5} fontSize={m > 1 ? 12 : 13}>{markOf(st)}{fmtData(v)}</text>
+                    <SvgMark st={st} cx={x(v) + 11} cy={yb + bh / 2} r={m > 1 ? 7 : 8} />
+                    <text className={markCls(st)} x={x(v) + (MARK[st] ? 23 : 6)} y={yb + bh / 2 + 4.5} fontSize={m > 1 ? 12 : 13}>{fmtData(v)}</text>
                     <rect x={m > 1 ? L : 4} y={m > 1 ? yb - 1 : y0} width={m > 1 ? W - L : W - 4} height={m > 1 ? bh + 2 : rowH} fill="transparent" />
                   </g>
                 );
@@ -164,7 +177,8 @@ function Bars({ inst, act, stateOf, horizontal, W }) {
                 <g key={c} data-key={key} data-state={st} {...act(key, unitLabel(r, c, v))}>
                   <rect x={x0 + c * bw} y={T - 4} width={bw} height={H - B - T + 4} fill="transparent" />
                   <rect className="dv-shape" x={x0 + c * bw + (m > 1 ? 1 : 0)} y={top} width={Math.max(2, bw - (m > 1 ? 2 : 0))} height={Math.max(1, y(lo) - top)} rx="4" fill={SERIES[c]} />
-                  {(m === 1 || n <= 4) && <text className={markCls(st)} x={x0 + c * bw + bw / 2} y={top - 6} fontSize={m > 1 || band < 52 ? 11.5 : 13} textAnchor="middle">{markOf(st)}{fmtData(v)}</text>}
+                  <SvgMark st={st} cx={x0 + c * bw + bw / 2} cy={top} r={bw < 22 ? 6.5 : 8} />
+                  {(m === 1 || n <= 4) && <text className={markCls(st)} x={x0 + c * bw + bw / 2} y={top - (MARK[st] ? 13 : 6)} fontSize={m > 1 || band < 52 ? 11.5 : 13} textAnchor="middle">{fmtData(v)}</text>}
                 </g>
               );
             })}
@@ -199,14 +213,14 @@ function Line({ inst, act, stateOf, W }) {
         return (
           <g key={`${c}-${i}`} data-key={key} data-state={st} {...act(key, `${row.label}${multi(data) ? `, ${col}` : ''}: ${fmtData(v)}${inst.vunit ? ` ${inst.vunit}` : ''}`)}>
             <circle cx={x(i)} cy={y(v)} r={Math.min(22, Math.max(14, step / 2))} fill="transparent" />
-            <circle className="dv-shape" cx={x(i)} cy={y(v)} r="5.5" fill={SERIES[c]} stroke="var(--ds-card)" strokeWidth="1.5" />
+            {MARK[st] ? <SvgMark st={st} cx={x(i)} cy={y(v)} r={8} /> : <circle className="dv-shape" cx={x(i)} cy={y(v)} r="5.5" fill={SERIES[c]} stroke="var(--ds-card)" strokeWidth="1.5" />}
             {/* подпись значения: один ряд — над точкой; два-три ряда (до шести точек) — у верхнего над точкой, у нижнего
                 под ней: иначе по графику «ставка и инфляция» не посчитать разницу */}
             {n <= (data.cols.length === 1 ? 8 : 6) && (() => {
               const vs = row.values; const top = vs.every((w, k) => k === c || w < v || (w === v && k > c));
               const low = !top && vs.every((w, k) => k === c || w > v || (w === v && k > c));
               if (data.cols.length > 1 && !top && !low) return null;
-              return <text className={markCls(st)} x={x(i)} y={top || data.cols.length === 1 ? y(v) - 11 : y(v) + 19} fontSize={step < 52 ? 11.5 : 12.5} textAnchor="middle" style={data.cols.length > 1 ? { fill: SERIES[c] } : undefined}>{markOf(st)}{fmtData(v)}</text>;
+              return <text className={markCls(st)} x={x(i)} y={top || data.cols.length === 1 ? y(v) - 11 : y(v) + 19} fontSize={step < 52 ? 11.5 : 12.5} textAnchor="middle" style={data.cols.length > 1 ? { fill: SERIES[c] } : undefined}>{fmtData(v)}</text>;
             })()}
           </g>
         );
@@ -248,7 +262,7 @@ function Pie({ inst, act, stateOf, pickable, onPick, resp, W }) {
           return (
             <Tag key={row.label} type={pickable ? 'button' : undefined} className="dv-pie-item" data-legend={key} data-state={st} aria-pressed={pickable ? resp === key : undefined}
               onClick={pickable ? () => onPick(key) : undefined} tabIndex={pickable ? -1 : undefined}>
-              <i style={{ background: PIE[i % PIE.length] }} aria-hidden="true" />{MARK[st] && <span className="dv-mark" aria-hidden="true">{MARK[st]}</span>}{row.label}<b>{pctData ? `${pc[i]}%` : `${pc[i]}% · ${fmtData(vals[i])}`}</b>
+              <i style={{ background: PIE[i % PIE.length] }} aria-hidden="true" /><HtmlMark st={st} />{row.label}<b>{pctData ? `${pc[i]}%` : `${pc[i]}% · ${fmtData(vals[i])}`}</b>
             </Tag>
           );
         })}
@@ -274,7 +288,7 @@ function Table({ inst, stateOf, pickable, onPick, resp, locked }) {
                 <td key={c}>
                   {pickable || st ? (
                     <button type="button" className="dv-cell" data-key={key} data-state={st} disabled={locked} aria-pressed={resp === key} onClick={() => onPick(key)}
-                      aria-label={`${row.label}${many ? `, ${data.cols[c]}` : ''}: ${fmtData(v)}${inst.vunit ? ` ${inst.vunit}` : ''}`}>{MARK[st] && <span className="dv-mark" aria-hidden="true">{MARK[st]}</span>}{fmtData(v)}</button>
+                      aria-label={`${row.label}${many ? `, ${data.cols[c]}` : ''}: ${fmtData(v)}${inst.vunit ? ` ${inst.vunit}` : ''}`}><HtmlMark st={st} />{fmtData(v)}</button>
                   ) : fmtData(v)}
                 </td>
               );

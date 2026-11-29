@@ -201,7 +201,14 @@ export const REPORT_CSS = `
   /* цель касания — 44×44 (docs/mechanics.md, «Доступность»): флажок маленький, а площадка под палец — нет; отрицательное
      поле оставляет под значок в строке прежние 16 px, чтобы строка с флажком не выросла и не сдвинулась */
   .ln-flag { background: none; border: none; padding: 0; margin: -14px; min-width: 44px; min-height: 44px; display: inline-grid; place-items: center; box-sizing: border-box; color: var(--ds-ink3); cursor: pointer; border-radius: 50%; line-height: 0; }
-  .ln-flag:hover, .ln-flag:focus-visible { color: var(--ds-bad); background: var(--ds-card2); }
+  /* наведение — мягкий кружок под самим флажком, а не большая заливка на всю зону касания (жалоба mx1etiye) */
+  .ln-flag { position: relative; outline: none; transition: color .15s; }
+  .ln-flag::before { content: ''; position: absolute; left: 50%; top: 50%; width: 32px; height: 32px; margin: -16px 0 0 -16px; border-radius: 50%; pointer-events: none;
+    background: color-mix(in srgb, var(--ds-bad) 10%, transparent); opacity: 0; transform: scale(.7); transition: opacity .15s, transform .15s; }
+  .ln-flag:hover, .ln-flag:focus-visible { color: var(--ds-bad); }
+  .ln-flag:hover::before, .ln-flag:focus-visible::before { opacity: 1; transform: none; }
+  .ln-flag:focus-visible::before { box-shadow: 0 0 0 2px var(--ds-sel-rule, var(--u)); }
+  .ln-flag:has(.ln-flag-text)::before { inset: 0; width: auto; height: auto; margin: 0; border-radius: 999px; }
   .ln-flag:has(.ln-flag-text) { display: inline-flex; align-items: center; gap: 5px; border-radius: 999px; padding: 6px 10px; margin: 0; line-height: 1; }
   .ln-flag-text { font: 600 12.5px/1 var(--ds-sans); }
   .ln-report-root { text-transform: none; letter-spacing: normal; font: 400 16px/1.45 var(--ds-sans); color: var(--ds-ink); text-align: left; }

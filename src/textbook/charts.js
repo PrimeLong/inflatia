@@ -1457,7 +1457,9 @@ const moneyChart = {
     const pts = Array.from({ length: 60 }, (_, i) => { const rr = 0.02 + 0.48 * i / 59; return { x: rr * 100, y: moneyMultiplier(v.cr, rr) }; });
     return {
       xDomain: [0, 50], yDomain: [0, Math.max(8, Math.ceil(moneyMultiplier(v.cr, 0.02) * 1.1))], xLabel: 'резервы, %', yLabel: 'm',
-      curves: [{ id: 'm', label: 'мультипликатор', labelPos: 0.35, points: pts, color: 'gold' }],
+      /* fn — кривая по всей видимой плоскости: на весь экран она обрывалась на 2% и 50% (жалоба 29.11, mx0l1zuj); у нуля резервов
+         мультипликатор уходит в бесконечность только при cr = 0 — поэтому область от 0,5% до 100% */
+      curves: [{ id: 'm', label: 'мультипликатор', labelPos: 0.35, points: pts, color: 'gold', fn: (x) => moneyMultiplier(v.cr, x / 100), dom: [0.5, 100] }],
       points: [{ x: v.rr * 100, y: m, label: `m = ${r2(m)}`, guide: true }],
       readout: [
         { label: 'Мультипликатор', value: r2(m) },

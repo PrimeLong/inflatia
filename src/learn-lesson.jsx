@@ -20,7 +20,7 @@ import { activeClock, tickClock, actClock } from './learn/active-time.js';
 import {
   UNITS, LEVEL_BY_ID, levelUnits, LESSON_BY_ID, KIND_LABEL, SHIFT_CURVES, LESSON_KIND, GAME_KINDS, SELF_CHECK, OPEN_MIN, buildLesson, buildUnitCheck, buildLevelCheck, buildPractice,
   practiceIds, canPractice, check, ready, answerText, unitFor, buildPlacement, placementOpened, placementFailed, retryOf, retryWorth, gameNeed, gameRule, buildFix, EXAM_LETTERS,
-  buildLevelReview, SECONDS, EXERCISES, instantiate,
+  buildLevelReview, SECONDS, EXERCISES, instantiate, describeAnswer,
 } from './learn/course.js';
 import {
   startLesson, recordAttempt, addMistake, resolveMistake, addHinted, clearHinted, finishLesson, passUnit, lessonDone, lessonXp, streak, XP, setPlacement, dayOf, recordSeen, recordBest,
@@ -332,7 +332,11 @@ function ExerciseView({ inst, resp, setResp, locked, fb, ctx = noopCtx, onSubmit
       const numeric = inst.options.every((o) => numOf(o) != null);
       /* варианты со счётом внутри («На базе: 1600 против 1800») — тоже задача на расчёт: калькулятор есть, только без
          «Выбрать ответ» — вариант выбирают сами (жалоба ученика 24.11, tr-e2-even: «Где калькулятор?») */
-      const counting = !numeric && inst.options.every((o) => /\d/.test(String(o.raw))) && inst.options.some((o) => /\d{2,}/.test(String(o.raw)));
+      /* и когда числа — в условии (два и больше многозначных: «шампунь 400 мл за 240 крон…»), и в «Данных», где считают по
+         таблице (жалобы 29.11, tr-radio-ask и bz-e1-months: «Где калькулятор?») */
+      const promptNums = (flatText(inst.prompt).match(/\d{2,}/g) || []).length >= 2;
+      const counting = !numeric && (inst._forceCalc || promptNums
+        || (inst.options.every((o) => /\d/.test(String(o.raw))) && inst.options.some((o) => /\d{2,}/.test(String(o.raw)))));
       return (
         <div>
           {!inst._bare && <div className="ln-prompt ds-text tb-body"><Blocks blocks={inst.prompt} ctx={ctx} /></div>}
@@ -388,7 +392,10 @@ function ExerciseView({ inst, resp, setResp, locked, fb, ctx = noopCtx, onSubmit
       const ctl = shown ? CHARTS[inst.chart].controls(inst.chartAttrs).find((c) => c.id === curves[shown[0]].control) : null;
       // сдвиг кривой — половина хода ползунка от нуля; у ставки (preview) — до края ползунка, иначе линия не двигается
       const pv = shown && curves[shown[0]].preview ? curves[shown[0]].preview[shown[1]] : null;
-      const values = ctl ? { [ctl.id]: pv ? ctl[pv] : Math.round(ctl.max / 2) * (shown[1] === '+' ? 1 : -1) } : null;
+      /* to= в задании — линия едет ровно на величину из условия (жалоба 29.11, tr-e2-shift: «доставка с 1500 до 2500», а линия
+         уезжала до края ползунка — оси растягивались, подписи налезали); в другую сторону — на ту же величину */
+      const toVal = ctl && inst.to != null ? (() => { const d = Math.abs(inst.to - ctl.def); return Math.max(ctl.min, Math.min(ctl.max, ctl.def + (shown[1] === '+' ? d : -d))); })() : null;
+      const values = ctl ? { [ctl.id]: toVal != null ? toVal : pv ? ctl[pv] : Math.round(ctl.max / 2) * (shown[1] === '+' ? 1 : -1) } : null;
       return (
         <div>
           <div className="ln-prompt ds-text tb-body"><Blocks blocks={inst.prompt} ctx={ctx} /></div>
@@ -562,12 +569,21 @@ function ExerciseView({ inst, resp, setResp, locked, fb, ctx = noopCtx, onSubmit
     /* «Данные» (src/learn-data.jsx): таблица или диаграмма; ответ — касанием элемента, числом (поле и калькулятор, как в
        расчёте) или выбором вывода (как в выборе) — те же поля, что у этих видов, без второго условия */
     case 'data': {
-      const nested = inst.ask === 'number' ? { ...inst, kind: 'calc', _bare: true } : inst.ask === 'choice' ? { ...inst, kind: 'choice', _bare: true } : null;
+      const nested = inst.ask === 'number' ? { ...inst, kind: 'calc', _bare: true } : inst.ask === 'choice' ? { ...inst, kind: 'choice', _bare: true, _forceCalc: true } : null;
       return (
         <div>
           <div className="ln-prompt ds-text tb-body"><Blocks blocks={inst.prompt} ctx={ctx} /></div>
           <DataView inst={inst} resp={inst.ask === 'pick' ? resp : null} locked={locked} fb={fb} onPick={(k) => { if (!locked) { Audio.play('tick'); setResp(k); } }} />
           {inst.ask === 'pick' && !locked && <div className="ds-sub dv-hint" data-testid="data-hint">{PICK_HINT[inst.view]}</div>}
+          {/* выбрать строку или столбец по расчёту («в каком месяце прибыль больше») — калькулятор рядом, считать самому */}
+          {inst.ask === 'pick' && !locked && (
+            <div style={{ display: 'flex', justifyContent: 'center', margin: '10px 0' }}>
+              <button type="button" className="ds-chip" aria-pressed={!!inst._calc} data-testid="calc-open" onClick={() => { Audio.play('tick'); inst._setCalc(!inst._calc); }}>
+                <Calculator size={15} style={{ verticalAlign: -3, marginRight: 4 }} aria-hidden="true" />Калькулятор
+              </button>
+            </div>
+          )}
+          {inst.ask === 'pick' && inst._calc && !locked && <div style={{ marginBottom: 12 }} data-testid="calc-free"><CalcPad /></div>}
           {nested && <ExerciseView inst={nested} resp={resp} setResp={setResp} locked={locked} fb={fb} ctx={ctx} onSubmit={onSubmit} />}
         </div>
       );
@@ -598,8 +614,12 @@ function ExerciseView({ inst, resp, setResp, locked, fb, ctx = noopCtx, onSubmit
             <div className="ln-numpad" role="group" aria-label="Цифровая клавиатура">
               {['1', '2', '3', '4', '5', '6', '7', '8', '9', ',', '0'].map((k) => <button key={k} type="button" className="ds-key" disabled={locked} onClick={() => press(k)}>{k}</button>)}
               <button type="button" className="ds-key" aria-label="Стереть" disabled={locked} onClick={() => press('del')}><Delete size={20} /></button>
-              <button type="button" className="ds-key" style={{ gridColumn: 'span 3', fontSize: 15 }} disabled={locked} onClick={() => press(val.startsWith('-') ? '' : '-')}
-                aria-label="Минус">{val.startsWith('-') ? 'минус уже есть' : '− минус'}</button>
+              {/* «минус» — только там, где ответ бывает меньше нуля (убыток, падение); у выручки или цены он сбивал с толку
+                  (жалоба 29.11, bz-q1-rev: «что-то не по теме калькулятор») */}
+              {(inst.answer < 0 || inst.signed) && (
+                <button type="button" className="ds-key" style={{ gridColumn: 'span 3', fontSize: 15 }} disabled={locked} onClick={() => press(val.startsWith('-') ? '' : '-')}
+                  aria-label="Минус">{val.startsWith('-') ? 'минус уже есть' : '− минус'}</button>
+              )}
             </div>
           )}
         </div>
@@ -1156,8 +1176,9 @@ function Runner({ run, learn, update, onClose, onOpenBook, hidden, guest = false
       kind: KIND_LABEL[it.kind] || it.kind, unit: unitId ? placeOf(unitId).place : '', lesson: lesson ? lesson.title : title,
       prompt: flatText(it.prompt), options: (it.options || []).map((o) => flatText(o.text)).filter(Boolean),
       correct: answerText(it), explain: flatText(it.explain),
-      answer: !answered ? '' : picked ? flatText(picked.text) : r == null ? '' : typeof r === 'object' ? JSON.stringify(r).slice(0, 300) : String(r),
-      ok: answered ? !!fb.ok : null,
+      // ответ ученика словами (src/learn/course.js, describeAnswer); засчитано с ошибками (домино падало) — не «верно»
+      answer: !answered ? '' : `${picked ? flatText(picked.text) : describeAnswer(it, r)}${fb.why ? ` (разбор: ${flatText(fb.why)})` : ''}`.slice(0, 600),
+      ok: answered ? !!fb.ok && !fb.partial : null,
     };
   };
 
