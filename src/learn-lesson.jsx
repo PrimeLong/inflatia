@@ -19,8 +19,8 @@ import { afterPathAnswer, dropFromReview } from './textbook/review-sync.js';
 import { activeClock, tickClock, actClock } from './learn/active-time.js';
 import {
   UNITS, LEVEL_BY_ID, levelUnits, LESSON_BY_ID, KIND_LABEL, SHIFT_CURVES, LESSON_KIND, GAME_KINDS, SELF_CHECK, OPEN_MIN, buildLesson, buildUnitCheck, buildLevelCheck, buildPractice,
-  practiceIds, canPractice, check, ready, answerText, unitFor, buildPlacement, placementOpened, placementFailed, retryOf, retryWorth, gameNeed, gameRule, buildFix, EXAM_LETTERS,
-  buildLevelReview, SECONDS, EXERCISES, instantiate,
+  practiceIds, canPractice, check, ready, answerText, unitFor, buildPlacement, placementOpened, placementFailed, retryOf, retryWorth, gameNeed, gameRule, buildFix, buildExamDrill, EXAM_LETTERS,
+  buildLevelReview, SECONDS, EXERCISES, instantiate, describeAnswer,
 } from './learn/course.js';
 import {
   startLesson, recordAttempt, addMistake, resolveMistake, addHinted, clearHinted, finishLesson, passUnit, lessonDone, lessonXp, streak, XP, setPlacement, dayOf, recordSeen, recordBest,
@@ -49,6 +49,9 @@ import { symbolsOf } from './textbook/symbols.js';
 import { inCrowns, sceneInCrowns } from './learn/money.js';
 import { ReportFlag, REPORT_CSS, exerciseContext, flatText } from './learn-report.jsx';
 import { loadAccount } from './account.jsx';
+import { buyAskPack } from './ask-pack.js';
+import { GradeBox, OPEN_CRITERIA } from './grade-box.jsx';
+import { VoiceButton, appendSpoken } from './voice-input.jsx';
 import { DsRoot, Button, IconButton, Card, Heading, AnswerBar, Sheet } from './ds.jsx';
 import { ArtStyle, Guilloche, Rosette, ProgressChart, InflaMeter, CoinShower, CountUp, useReducedMotion, useMedia } from './ds-art.jsx';
 import { placeOf, unitColor, DIAMOND_COLOR, dsThemeId } from './ds-tokens.js';
@@ -64,11 +67,8 @@ import { Zoomable } from './zoom-view.jsx';
 import { CSS, GuestSave, nextLevelText, bareTitle } from './learn.jsx';
 // «Спросить Инфлю» (src/learn-ask.jsx) — отдельным файлом: грузится на первом «Спросить»
 const AskPanel = React.lazy(() => import('./learn-ask.jsx'));
-/* подключён ли помощник (GET /api/ask → on): один запрос на запуск приложения. Не подключён, сбой, нет сети — кнопки
-   «Спросить» нет вовсе: не показываем то, что не работает */
-let askOnP = null;
-const askOn = () => (askOnP || (askOnP = fetch('/api/ask', { credentials: 'same-origin' })
-  .then((r) => (r.ok ? r.json() : {})).then((d) => !!d && d.on === true).catch(() => false)));
+// подключён ли помощник — src/ask-on.js
+import { askOn } from './ask-on.js';
 
 // ответы для e2e-тестов: только если тест сам включил флаг
 const testAnswer = (inst) => {
@@ -332,7 +332,11 @@ function ExerciseView({ inst, resp, setResp, locked, fb, ctx = noopCtx, onSubmit
       const numeric = inst.options.every((o) => numOf(o) != null);
       /* варианты со счётом внутри («На базе: 1600 против 1800») — тоже задача на расчёт: калькулятор есть, только без
          «Выбрать ответ» — вариант выбирают сами (жалоба ученика 24.11, tr-e2-even: «Где калькулятор?») */
-      const counting = !numeric && inst.options.every((o) => /\d/.test(String(o.raw))) && inst.options.some((o) => /\d{2,}/.test(String(o.raw)));
+      /* и когда числа — в условии (два и больше многозначных: «шампунь 400 мл за 240 крон…»), и в «Данных», где считают по
+         таблице (жалобы 29.11, tr-radio-ask и bz-e1-months: «Где калькулятор?») */
+      const promptNums = (flatText(inst.prompt).match(/\d{2,}/g) || []).length >= 2;
+      const counting = !numeric && (inst._forceCalc || promptNums
+        || (inst.options.every((o) => /\d/.test(String(o.raw))) && inst.options.some((o) => /\d{2,}/.test(String(o.raw)))));
       return (
         <div>
           {!inst._bare && <div className="ln-prompt ds-text tb-body"><Blocks blocks={inst.prompt} ctx={ctx} /></div>}
@@ -388,7 +392,10 @@ function ExerciseView({ inst, resp, setResp, locked, fb, ctx = noopCtx, onSubmit
       const ctl = shown ? CHARTS[inst.chart].controls(inst.chartAttrs).find((c) => c.id === curves[shown[0]].control) : null;
       // сдвиг кривой — половина хода ползунка от нуля; у ставки (preview) — до края ползунка, иначе линия не двигается
       const pv = shown && curves[shown[0]].preview ? curves[shown[0]].preview[shown[1]] : null;
-      const values = ctl ? { [ctl.id]: pv ? ctl[pv] : Math.round(ctl.max / 2) * (shown[1] === '+' ? 1 : -1) } : null;
+      /* to= в задании — линия едет ровно на величину из условия (жалоба 29.11, tr-e2-shift: «доставка с 1500 до 2500», а линия
+         уезжала до края ползунка — оси растягивались, подписи налезали); в другую сторону — на ту же величину */
+      const toVal = ctl && inst.to != null ? (() => { const d = Math.abs(inst.to - ctl.def); return Math.max(ctl.min, Math.min(ctl.max, ctl.def + (shown[1] === '+' ? d : -d))); })() : null;
+      const values = ctl ? { [ctl.id]: toVal != null ? toVal : pv ? ctl[pv] : Math.round(ctl.max / 2) * (shown[1] === '+' ? 1 : -1) } : null;
       return (
         <div>
           <div className="ln-prompt ds-text tb-body"><Blocks blocks={inst.prompt} ctx={ctx} /></div>
@@ -562,12 +569,21 @@ function ExerciseView({ inst, resp, setResp, locked, fb, ctx = noopCtx, onSubmit
     /* «Данные» (src/learn-data.jsx): таблица или диаграмма; ответ — касанием элемента, числом (поле и калькулятор, как в
        расчёте) или выбором вывода (как в выборе) — те же поля, что у этих видов, без второго условия */
     case 'data': {
-      const nested = inst.ask === 'number' ? { ...inst, kind: 'calc', _bare: true } : inst.ask === 'choice' ? { ...inst, kind: 'choice', _bare: true } : null;
+      const nested = inst.ask === 'number' ? { ...inst, kind: 'calc', _bare: true } : inst.ask === 'choice' ? { ...inst, kind: 'choice', _bare: true, _forceCalc: true } : null;
       return (
         <div>
           <div className="ln-prompt ds-text tb-body"><Blocks blocks={inst.prompt} ctx={ctx} /></div>
           <DataView inst={inst} resp={inst.ask === 'pick' ? resp : null} locked={locked} fb={fb} onPick={(k) => { if (!locked) { Audio.play('tick'); setResp(k); } }} />
           {inst.ask === 'pick' && !locked && <div className="ds-sub dv-hint" data-testid="data-hint">{PICK_HINT[inst.view]}</div>}
+          {/* выбрать строку или столбец по расчёту («в каком месяце прибыль больше») — калькулятор рядом, считать самому */}
+          {inst.ask === 'pick' && !locked && (
+            <div style={{ display: 'flex', justifyContent: 'center', margin: '10px 0' }}>
+              <button type="button" className="ds-chip" aria-pressed={!!inst._calc} data-testid="calc-open" onClick={() => { Audio.play('tick'); inst._setCalc(!inst._calc); }}>
+                <Calculator size={15} style={{ verticalAlign: -3, marginRight: 4 }} aria-hidden="true" />Калькулятор
+              </button>
+            </div>
+          )}
+          {inst.ask === 'pick' && inst._calc && !locked && <div style={{ marginBottom: 12 }} data-testid="calc-free"><CalcPad /></div>}
           {nested && <ExerciseView inst={nested} resp={resp} setResp={setResp} locked={locked} fb={fb} ctx={ctx} onSubmit={onSubmit} />}
         </div>
       );
@@ -598,8 +614,12 @@ function ExerciseView({ inst, resp, setResp, locked, fb, ctx = noopCtx, onSubmit
             <div className="ln-numpad" role="group" aria-label="Цифровая клавиатура">
               {['1', '2', '3', '4', '5', '6', '7', '8', '9', ',', '0'].map((k) => <button key={k} type="button" className="ds-key" disabled={locked} onClick={() => press(k)}>{k}</button>)}
               <button type="button" className="ds-key" aria-label="Стереть" disabled={locked} onClick={() => press('del')}><Delete size={20} /></button>
-              <button type="button" className="ds-key" style={{ gridColumn: 'span 3', fontSize: 15 }} disabled={locked} onClick={() => press(val.startsWith('-') ? '' : '-')}
-                aria-label="Минус">{val.startsWith('-') ? 'минус уже есть' : '− минус'}</button>
+              {/* «минус» — только там, где ответ бывает меньше нуля (убыток, падение); у выручки или цены он сбивал с толку
+                  (жалоба 29.11, bz-q1-rev: «что-то не по теме калькулятор») */}
+              {(inst.answer < 0 || inst.signed) && (
+                <button type="button" className="ds-key" style={{ gridColumn: 'span 3', fontSize: 15 }} disabled={locked} onClick={() => press(val.startsWith('-') ? '' : '-')}
+                  aria-label="Минус">{val.startsWith('-') ? 'минус уже есть' : '− минус'}</button>
+              )}
             </div>
           )}
         </div>
@@ -611,9 +631,13 @@ function ExerciseView({ inst, resp, setResp, locked, fb, ctx = noopCtx, onSubmit
       return (
         <div>
           <div className="ln-prompt ds-text tb-body"><Blocks blocks={inst.prompt} ctx={ctx} /></div>
-          <textarea className="ds-field" data-testid="open-answer" value={val} disabled={locked} rows={5} maxLength={600}
-            onChange={(e) => setResp(e.target.value)} aria-label="Ваш ответ" placeholder="Как бы вы поступили и почему? Пара предложений — своими словами."
-            style={{ width: '100%', fontSize: 16, lineHeight: 1.45, resize: 'vertical', minHeight: 120 }} />
+          <div style={{ position: 'relative' }}>
+            <textarea className="ds-field" data-testid="open-answer" value={val} disabled={locked} rows={5} maxLength={600}
+              onChange={(e) => setResp(e.target.value)} aria-label="Ваш ответ" placeholder="Своими словами — пара предложений. Можно сказать голосом."
+              style={{ width: '100%', fontSize: 16, lineHeight: 1.45, resize: 'vertical', minHeight: 120, paddingRight: 50 }} />
+            {/* сказать, а не печатать (src/voice-input.jsx) */}
+            {!locked && <span style={{ position: 'absolute', right: 8, bottom: 10 }}><VoiceButton testid="open-voice" onText={(t) => setResp(appendSpoken(val, t).slice(0, 600))} /></span>}
+          </div>
           {!locked && val.trim().length < OPEN_MIN && <div className="ds-sub" style={{ fontSize: 13, marginTop: 4 }}>Ещё пару слов — и можно отвечать.</div>}
         </div>
       );
@@ -706,6 +730,8 @@ function newPlan(run, learn) {
   if (run.mode === 'level') { const p = buildLevelReview(run.levelId, learn); return { items: p.items, cards: {}, seconds: p.seconds }; }
   // «Работа над ошибками» юнита — его нерешённые ошибки (src/learn/course.js, buildFix)
   if (run.mode === 'fix') return { items: buildFix(learn, run.unitId).items, cards: {} };
+  // ЕГЭ и ОГЭ, часть 1: задания экзамена из пройденных уроков (src/learn-exam.jsx, src/learn/course.js — buildExamDrill)
+  if (run.mode === 'exam') return { items: buildExamDrill(learn, Math.random, { test: run.test || null }).items, cards: {} };
   return { items: buildPractice(practiceIds(learn), Math.random, { weak: weakLessons(learn).map((w) => w.id), seen: learn.seen || {} }).items, cards: {} };
 }
 function Runner({ run, learn, update, onClose, onOpenBook, hidden, guest = false, backRef = { current: null } }) {
@@ -837,7 +863,7 @@ function Runner({ run, learn, update, onClose, onOpenBook, hidden, guest = false
     askOn().then((v) => { if (live) setAskOk(v); if (v) import('./learn-ask.jsx').catch(() => {}); });
     return () => { live = false; };
   }, [guest]);
-  const askable = askOk && !guest && ['lesson', 'practice', 'fix'].includes(run.mode) && !!cur && !GAME_KINDS.includes(cur.kind) && cur.kind !== 'open';
+  const askable = askOk && !guest && ['lesson', 'practice', 'fix', 'exam'].includes(run.mode) && !!cur && !GAME_KINDS.includes(cur.kind) && cur.kind !== 'open';
   useEffect(() => { setAsk(false); }, [cur && cur.uid]);
   const asked = (m) => { if (m === 'before' && orig) acc.current.hinted[orig] = true; };
   const inflaRef = useRef(null);
@@ -1094,7 +1120,7 @@ function Runner({ run, learn, update, onClose, onOpenBook, hidden, guest = false
   const marked = useMemo(() => (cur ? { ...cur, prompt: markTerms(cur.prompt) } : null), [cur]);
   respRef.current = resp;
   const inst = marked ? { ...marked, _sel: sel, _setSel: setSel, _resp: respRef, _calc: calcOpen, _setCalc: setCalcOpen, _best: (learn.best || {})[marked.id] || 0 } : null;
-  const title = run.mode === 'lesson' ? `${diamond ? 'Алмазный уровень: ' : ''}${lesson.title}` : run.mode === 'level' ? `Большое повторение: ${LEVEL_BY_ID[run.levelId].title.toLowerCase()} уровень` : run.mode === 'check' ? (run.levelId ? `Тест уровня «${LEVEL_BY_ID[run.levelId].title}»` : 'Проверка юнита') : run.mode === 'placement' ? 'Вступительный тест' : run.mode === 'fix' ? 'Работа над ошибками' : run.mode === 'try' ? `Примерка темы «${skin ? skin.title : ''}»` : 'Практика';
+  const title = run.mode === 'lesson' ? `${diamond ? 'Алмазный уровень: ' : ''}${lesson.title}` : run.mode === 'level' ? `Большое повторение: ${LEVEL_BY_ID[run.levelId].title.toLowerCase()} уровень` : run.mode === 'check' ? (run.levelId ? `Тест уровня «${LEVEL_BY_ID[run.levelId].title}»` : 'Проверка юнита') : run.mode === 'placement' ? 'Вступительный тест' : run.mode === 'fix' ? 'Работа над ошибками' : run.mode === 'try' ? `Примерка темы «${skin ? skin.title : ''}»` : run.mode === 'exam' ? `${run.test || 'ЕГЭ и ОГЭ'}: часть 1` : 'Практика';
 
   const kindName = cur ? KIND_LABEL[cur.kind] : '';
   // плашка ответа в нижней панели — одна на все виды уроков: её видно без прокрутки
@@ -1104,6 +1130,10 @@ function Runner({ run, learn, update, onClose, onOpenBook, hidden, guest = false
       <div className="ln-fb-body" data-testid="ex-feedback" data-ok={String(fb.ok)} data-partial={String(!!fb.partial)}>
         {inst.kind === 'open' && inst.explain && (
           <div className="tb-body" style={{ fontSize: 15, color: 'inherit' }} data-testid="open-review"><b>Разбор.</b> <Blocks blocks={inst.explain} ctx={noopCtx} /></div>
+        )}
+        {/* свой ответ проверяет Инфля — баллы по критериям и что добавить (src/grade-box.jsx); без помощника — только разбор */}
+        {inst.kind === 'open' && !fb.skipped && typeof resp === 'string' && (
+          <GradeBox key={inst.uid} task={{ prompt: flatText(inst.prompt), criteria: inst.criteria || OPEN_CRITERIA, sample: flatText(inst.explain) }} work={resp} />
         )}
         {GAME_KINDS.includes(inst.kind) && <div style={{ fontSize: 15 }} data-testid="game-result">{gameLine(inst, resp)}{!fb.ok && ` Для зачёта нужно: ${answerText(inst)}.`}</div>}
         {/* «не засчитано» читалось как «урок не засчитан» — а урок с игрой пройден в любом случае (docs/mechanics.md) */}
@@ -1156,8 +1186,9 @@ function Runner({ run, learn, update, onClose, onOpenBook, hidden, guest = false
       kind: KIND_LABEL[it.kind] || it.kind, unit: unitId ? placeOf(unitId).place : '', lesson: lesson ? lesson.title : title,
       prompt: flatText(it.prompt), options: (it.options || []).map((o) => flatText(o.text)).filter(Boolean),
       correct: answerText(it), explain: flatText(it.explain),
-      answer: !answered ? '' : picked ? flatText(picked.text) : r == null ? '' : typeof r === 'object' ? JSON.stringify(r).slice(0, 300) : String(r),
-      ok: answered ? !!fb.ok : null,
+      // ответ ученика словами (src/learn/course.js, describeAnswer); засчитано с ошибками (домино падало) — не «верно»
+      answer: !answered ? '' : `${picked ? flatText(picked.text) : describeAnswer(it, r)}${fb.why ? ` (разбор: ${flatText(fb.why)})` : ''}`.slice(0, 600),
+      ok: answered ? !!fb.ok && !fb.partial : null,
     };
   };
 
@@ -1360,7 +1391,7 @@ function Runner({ run, learn, update, onClose, onOpenBook, hidden, guest = false
           </div>
           {ask && askable && (
             <React.Suspense fallback={null}>
-              <AskPanel context={askContext(inst)} mode={fb && !fb.empty ? 'after' : 'before'} threadKey={inst.uid} onAsked={asked} onClose={() => setAsk(false)} origin={inflaRef} onDock={setAskDock} />
+              <AskPanel context={askContext(inst)} mode={fb && !fb.empty ? 'after' : 'before'} threadKey={inst.uid} onAsked={asked} onClose={() => setAsk(false)} origin={inflaRef} onDock={setAskDock} onBuy={() => buyAskPack({ learn, update })} />
             </React.Suspense>
           )}
         </>

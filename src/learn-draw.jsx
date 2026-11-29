@@ -17,6 +17,7 @@ import { stageScene } from './graph-stage.jsx';
 const PlaneViewer = React.lazy(() => import('./plane-view.jsx').then((m) => ({ default: m.PlaneViewer })));
 import { CHARTS } from './textbook/charts.js';
 import { DRAW_BY_ID, DRAW_XP, isDrawDone, checkTask, solveTask, snapTo, drawScene, drawTour, paintCoverage, PAINT_BRUSH, previewCurve } from './learn/draws.js';
+import { gemDraw } from './learn/draw-gems.js';
 import { tallyAnswer, streakNow, finishLesson, markDraw, countAnswers, markGem, hasGem, addStudySeconds } from './textbook/learn-state.js';
 import { DIAMOND_COLOR } from './ds-tokens.js';
 import { Sketch, SKETCH_CSS, SKETCH_QUERY } from './learn-sketch.jsx';
@@ -53,7 +54,7 @@ const CSS = `
   .dl-table td { padding: 4px 16px 4px 0; color: var(--ds-ink); border-bottom: 1px solid var(--ds-rule); }
   .dl-table td:first-child { color: var(--ds-ink3); }
   /* строка точек — переносится, а не уходит за край карточки задания во весь экран */
-  .dl-mini-rows { font-weight: 700; overflow-wrap: anywhere; }
+  .dl-table-side { margin: 8px 0 0; font-size: 14px; } .dl-table-side th, .dl-table-side td { padding: 3px 14px 3px 0; } .dl-table-side td:first-child { color: var(--ds-ink2); }
   .dl-shift { display: flex; align-items: center; gap: 10px; padding: 8px 12px 6px; font: 600 14px var(--ds-sans); color: var(--ds-ink2); }
   .dl-shift input { flex: 1; accent-color: var(--g-blue); }
   .dl-shift output { min-width: 7.5em; text-align: right; font-weight: 800; color: var(--ds-ink); font-variant-numeric: tabular-nums; }
@@ -160,7 +161,8 @@ const HOW = {
 };
 
 export default function DrawLesson({ id, learn, update, onClose, gem = false }) {
-  const d = DRAW_BY_ID[id];
+  // алмаз — свой график и свои шаги (src/learn/draw-gems.js), а не обычный урок с одной попыткой
+  const d = useMemo(() => (gem ? gemDraw(DRAW_BY_ID[id]) : DRAW_BY_ID[id]), [id, gem]);
   const tour = useMemo(() => (d ? drawTour(d) : null), [d]);
   // вышли посреди задания — продолжаем с того же шага (learn-special.jsx)
   const resume = useSpecialResume('draw', id, gem);
@@ -380,10 +382,20 @@ export default function DrawLesson({ id, learn, update, onClose, gem = false }) 
     if (!drag.current) { if (e.pointerType === 'mouse' && !resolved && !hand && t.do !== 'shift') setHover(t.do === 'area' ? raw : place(raw)); return; }
     if (drag.current.erase) { setHover(raw); setPts((prev) => eraseAt(prev, raw)); return; }
     if (t.do === 'shift') { setV(clampV(drag.current.v + (raw.x - drag.current.x))); return; }
-    // мазок кистью: точка — когда кисть ушла хотя бы на пятую часть своего радиуса
+    /* мазок кистью: точка — когда кисть ушла хотя бы на пятую часть своего радиуса. Быстрое движение даёт между событиями
+       большой прыжок — мазок рвался на отдельные круги (жалоба 29.11, mx0kvfng); теперь промежуток заполняется точками
+       через полрадиуса — линия сплошная, как кистью */
     if (drag.current.paint) {
       setHover(raw);
-      setPts((prev) => { const last = prev[prev.length - 1]; if (last && last.s === strokes.current && Math.hypot((raw.x - last.x) / (x1 - x0), (raw.y - last.y) / (y1 - y0)) < PAINT_BRUSH / 5) return prev; return [...prev, { ...raw, s: strokes.current }]; });
+      setPts((prev) => {
+        const last = prev[prev.length - 1]; const s = strokes.current;
+        if (!last || last.s !== s) return [...prev, { ...raw, s }];
+        const d = Math.hypot((raw.x - last.x) / (x1 - x0), (raw.y - last.y) / (y1 - y0));
+        if (d < PAINT_BRUSH / 5) return prev;
+        const n = d > PAINT_BRUSH * 0.6 ? Math.min(60, Math.ceil(d / (PAINT_BRUSH * 0.5))) : 1;
+        const fill = Array.from({ length: n - 1 }, (_, i) => ({ x: last.x + ((raw.x - last.x) * (i + 1)) / n, y: last.y + ((raw.y - last.y) * (i + 1)) / n, s }));
+        return [...prev, ...fill, { ...raw, s }];
+      });
       return;
     }
     // протягивание линии: палец ушёл от первой точки — появилась вторая, дальше она едет за ним
@@ -579,7 +591,13 @@ export default function DrawLesson({ id, learn, update, onClose, gem = false }) 
         <span className="dl-fdots" aria-hidden="true">{d.tasks.map((_, j) => <i key={j} className={j < i || (j === i && resolved) ? 'ok' : j === i ? 'on' : ''} />)}</span>
       </div>
       <div className="pv-step dl-pstep" data-testid="draw-full-task">{rich(t.text)}
-        {t.do === 'points' && <div className="dl-mini-rows">{t.cols.join('; ')}: {t.at.map((q) => `${fmt(q.x)}; ${fmt(q.y)}`).join(' · ')}</div>}</div>
+        {/* на весь экран — та же таблица, что и в уроке (жалоба 29.11, mx0kt0bu: строки шли сплошной строкой через «·») */}
+        {t.do === 'points' && (
+          <table className="dl-table dl-table-side" data-testid="draw-full-table">
+            <thead><tr>{t.cols.map((c) => <th key={c}>{c}</th>)}</tr></thead>
+            <tbody>{t.at.map((q, j) => <tr key={j}><td>{fmt(q.x)}</td><td>{t.hideY && !resolved ? '?' : fmt(q.y)}</td></tr>)}</tbody>
+          </table>
+        )}</div>
       {!resolved && <div className="pv-was">{HOW[t.do]} Двумя пальцами или колёсиком — двигать и приближать плоскость.</div>}
       <div className="dl-prow">
         {t.do === 'area' && !resolved && <>
@@ -645,7 +663,7 @@ export default function DrawLesson({ id, learn, update, onClose, gem = false }) 
             {t.do === 'points' && (
               <table className="dl-table" data-testid="draw-table">
                 <thead><tr><th>Вариант</th>{t.cols.map((c) => <th key={c}>{c}</th>)}</tr></thead>
-                <tbody>{t.at.map((q, j) => <tr key={j}><td>{j + 1}</td><td>{fmt(q.x)}</td><td>{fmt(q.y)}</td></tr>)}</tbody>
+                <tbody>{t.at.map((q, j) => <tr key={j}><td>{j + 1}</td><td>{fmt(q.x)}</td><td>{t.hideY && !resolved ? '?' : fmt(q.y)}</td></tr>)}</tbody>
               </table>
             )}
             {!resolved && <span className="dl-how">{HOW[t.do]}</span>}
@@ -712,7 +730,7 @@ export default function DrawLesson({ id, learn, update, onClose, gem = false }) 
       )}
       {planeDraw && (
         <React.Suspense fallback={null}>
-          <PlaneViewer title={`Нарисуй сам · ${d.title}`} from={root.current} onClose={leaveFull} closeLabel="Свернуть график (Esc)" closeTestid="draw-full-exit"
+          <PlaneViewer title={`Нарисуй сам · ${d.title}`} snap={d.snap} from={root.current} onClose={leaveFull} closeLabel="Свернуть график (Esc)" closeTestid="draw-full-exit"
             scene={stageScene(tour, k, { live: t.do === 'shift' && !resolved ? { [t.control]: v } : null, alsoShow: !resolved && t.show ? t.show : null, alsoHide: !resolved && t.hide ? t.hide : null })}
             report={() => ({ screen: 'draw', lesson: id, unit: d.unitId, kind: 'draw', step: `шаг ${i + 1} из ${n}${gem ? ' (алмаз)' : ''}`, prompt: t.text.replace(/\*\*/g, '').slice(0, 1500) })}
             draw={planeDraw} side={planeSide} />

@@ -69,7 +69,10 @@ export function counterKeys(e, now = Date.now()) {
 export const counterSums = (e) => (e.lesson && e.event === 'lesson_done' && e.ms ? [[`lesson:${e.lesson}:sec`, Math.round(e.ms / 1000)]] : []);
 
 const sumDays = (c, days, ev) => days.reduce((a, d) => a + (c[`day:${d}:${ev}`] || 0), 0);
-export async function report(now = Date.now()) {
+/* full — для выгрузки (пункт владельца 29.11, п. 12: «нужна возможность выгрузки аналитики»): все уроки и все упражнения
+   с ответами (exercises), а не только 40 популярных уроков и 20 самых трудных. Только счётчики — без логинов и имён */
+export const FULL_LIMIT = 5000;
+export async function report(now = Date.now(), { full = false } = {}) {
   const days = lastDays(30, now);
   const dayKeys = days.flatMap((d) => EVENTS.map((ev) => `day:${d}:${ev}`));
   const c = await readCounters(dayKeys);
@@ -93,17 +96,20 @@ export async function report(now = Date.now()) {
     const quit = lc[`lesson:${id}:quit`] || 0;
     const worst = QUIT_STEPS.map((n) => [n, lc[`lesson:${id}:quit:${n}`] || 0]).sort((a, b) => b[1] - a[1])[0];
     return { id, start, done, finish: start ? Math.min(1, done / start) : null, minutes: done ? sec / done / 60 : null, quit, quitStep: worst && worst[1] ? worst[0] : null, quitAtStep: worst ? worst[1] : 0 };
-  }).filter((x) => x.start > 0).sort((a, b) => b.start - a.start).slice(0, 40);
+  }).filter((x) => x.start > 0).sort((a, b) => b.start - a.start).slice(0, full ? FULL_LIMIT : 40);
   // сообщения об ошибках: новые по причинам
   const fresh = (await getReports()).filter((r) => r.status !== 'done');
   const reports = { fresh: fresh.length, byReason: fresh.reduce((m, r) => ({ ...m, [r.reason]: (m[r.reason] || 0) + 1 }), {}) };
   const ids = await setMembers('exercises');
   const ex = await readCounters(ids.flatMap((id) => [`exercise:${id}:total`, `exercise:${id}:correct`]));
-  const hardest = ids.map((id) => {
+  const allEx = ids.map((id) => {
     const total = ex[`exercise:${id}:total`] || 0; const correct = ex[`exercise:${id}:correct`] || 0;
     return { id, total, correct, share: total ? correct / total : 1 };
-  }).filter((x) => x.total >= 5).sort((a, b) => a.share - b.share || b.total - a.total).slice(0, 20);
-  return { funnel, daily, totals, features, lessons, reports, hardest, days: 30 };
+  });
+  const hardest = allEx.filter((x) => x.total >= 5).sort((a, b) => a.share - b.share || b.total - a.total).slice(0, 20);
+  const out = { funnel, daily, totals, features, lessons, reports, hardest, days: 30 };
+  if (full) out.exercises = allEx.filter((x) => x.total > 0).sort((a, b) => a.share - b.share || b.total - a.total).slice(0, FULL_LIMIT);
+  return out;
 }
 
 async function handleRequest(req, res) {
@@ -115,7 +121,7 @@ async function handleRequest(req, res) {
   if (body && body.action === 'report') {
     const user = await userBySession(body.session);
     if (!isOwner(user)) return res.status(403).json({ error: 'Отчёт видят только владельцы' });
-    return res.status(200).json({ ...(await report()), storage: hasKv() ? 'kv' : 'memory' });
+    return res.status(200).json({ ...(await report(Date.now(), { full: body.full === true })), storage: hasKv() ? 'kv' : 'memory' });
   }
   const e = sanitizeEvent(body);
   if (!e) return res.status(400).json({ error: 'Неизвестное событие' });

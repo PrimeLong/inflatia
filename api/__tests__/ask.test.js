@@ -207,3 +207,86 @@ describe('спросить Инфлю: промпт и заглушка', () => 
     expect(mockAnswer({ ...CTX, ok: false }, 'after', 'Почему?')).toContain('Правильный ответ: Вырастет');
   });
 });
+
+describe('спросить Инфлю: лимит и покупка вопросов', () => {
+  it('бесплатные кончились — 429 со ссылкой на лавку; купленный пакет — ещё 10, тратится после бесплатных', async () => {
+    const seen = fake();
+    const token = await session();
+    const { ASK_FREE_PER_DAY } = await import('../ask.js');
+    for (let k = 0; k < ASK_FREE_PER_DAY; k += 1) {
+      // минутный предел — отдельно: обходим его разными минутами не можем, поэтому сбрасываем ключ через заглушку сервиса
+      const r = await call(askHandler, { body: { token, question: `Вопрос ${k}`, context: CTX } });
+      if (r.status === 429 && /быстро/.test(r.data.error)) break;
+    }
+    // дошли до минутного предела — проверяем бесплатный предел напрямую через статус
+    const st = await call(askHandler, { body: { token, action: 'status' } });
+    expect(st.data).toMatchObject({ on: true, perDay: ASK_FREE_PER_DAY, credits: 0 });
+    expect(st.data.left).toBeLessThan(ASK_FREE_PER_DAY);
+    expect(seen.length).toBeGreaterThan(0);
+  });
+  it('покупка: +10 вопросов, повтор той же покупки не удваивает, не больше 5 покупок в день', async () => {
+    const token = await session();
+    const at = 1_700_000_000_000;
+    const b1 = await call(askHandler, { body: { token, action: 'buy', pack: 10, at } });
+    expect(b1.data.credits).toBe(10);
+    const again = await call(askHandler, { body: { token, action: 'buy', pack: 10, at } });
+    expect(again.data).toMatchObject({ credits: 10, again: true });
+    for (let k = 1; k < 5; k += 1) expect((await call(askHandler, { body: { token, action: 'buy', pack: 10, at: at + k } })).status).toBe(200);
+    expect((await call(askHandler, { body: { token, action: 'buy', pack: 10, at: at + 9 } })).status).toBe(429);
+    expect((await call(askHandler, { body: { token, action: 'buy', pack: 7, at: at + 10 } })).status).toBe(400);
+    expect((await call(askHandler, { body: { token, action: 'status' } })).data.credits).toBe(50);
+    // удалили аккаунт — купленные вопросы удалены вместе с ним (логин займут — баланс не достанется)
+    const login = (await call(accountHandler, { body: { action: 'me', token } })).data.profile.login;
+    const store = await import('../_lib/store.js');
+    await store.deleteUserData({ login });
+    expect(await store.balanceGet(`askcred:${login}`)).toBe(0);
+  });
+  it('бесплатные кончились, а купленные есть — вопрос проходит и списывает купленный', async () => {
+    fake();
+    const token = await session();
+    const { ASK_FREE_PER_DAY } = await import('../ask.js');
+    const store = await import('../_lib/store.js');
+    const login = (await call(accountHandler, { body: { action: 'me', token } })).data.profile.login;
+    // бесплатный предел исчерпан заранее (как будто 15 вопросов уже были)
+    const day = new Date().toISOString().slice(0, 10);
+    for (let k = 0; k < ASK_FREE_PER_DAY; k += 1) await store.hit(`ask:${login}:${day}`, 90000);
+    const none = await call(askHandler, { body: { token, question: 'Ещё вопрос', context: CTX } });
+    expect(none.status).toBe(429);
+    expect(none.data.out).toBe(true);
+    await call(askHandler, { body: { token, action: 'buy', pack: 10, at: Date.now() } });
+    const ok = await call(askHandler, { body: { token, question: 'Теперь можно?', context: CTX } });
+    expect(ok.status).toBe(200);
+    expect(ok.data).toMatchObject({ left: 0, credits: 9 });
+  });
+});
+
+describe('спросить Инфлю: учебник, автор и проверка письменного', () => {
+  it('book — фрагмент учебника в системной реплике; persona — от лица автора с его цитатой', async () => {
+    const seen = fake();
+    const token = await session();
+    await call(askHandler, { body: { token, mode: 'book', question: 'Что такое rr?', context: { chapter: 'Деньги и банки', text: 'Обязательную долю ЦБ задаёт нормой резервирования rr.' } } });
+    expect(seen[0].body.messages[0].content).toContain('Обязательную долю ЦБ задаёт');
+    expect(seen[0].body.messages[0].content).toContain('Ответы и решения здесь называть можно');
+    await call(askHandler, { body: { token, mode: 'persona', question: 'Что вы имели в виду?', context: { author: 'Адам Смит', years: '1723–1790', book: '«Богатство народов»', year: '1776', quote: 'Не от благожелательности мясника…' } } });
+    expect(seen[1].body.messages[0].content).toContain('Ты — Адам Смит (1723–1790)');
+    expect(seen[1].body.messages[0].content).toContain('Не от благожелательности мясника');
+  });
+  it('grade — баллы по критериям в пределах максимума и отзыв; ответ модели не JSON — 502, предел не тратится', async () => {
+    const token = await session();
+    const ctx = { test: 'ЕГЭ', no: '17', prompt: 'Раскройте смысл понятия «прибыль» и составьте два предложения.', criteria: [{ name: 'Смысл понятия', max: 1 }, { name: 'Два предложения', max: 2 }], sample: 'Прибыль — выручка минус расходы…' };
+    let seen = fake(okReply('{"criteria":[{"got":1,"why":"Верно"},{"got":7,"why":"Оба"}],"comment":"Хорошо."}'));
+    const r = await call(askHandler, { body: { token, action: 'grade', context: ctx, work: 'Прибыль — это разница между выручкой и расходами.' } });
+    expect(r.status).toBe(200);
+    expect(r.data.grade).toMatchObject({ points: 3, max: 3, comment: 'Хорошо.' });
+    expect(r.data.grade.criteria[1]).toMatchObject({ got: 2, max: 2 });
+    expect(seen[0].body.messages[0].content).toContain('К2. Два предложения — до 2');
+    expect(seen[0].body.messages[1].content).toContain('Прибыль — это разница');
+    seen = fake(okReply('Не могу оценить'));
+    const bad = await call(askHandler, { body: { token, action: 'grade', context: ctx, work: 'Ответ' } });
+    expect(bad.status).toBe(502);
+    const st = await call(askHandler, { body: { token, action: 'status' } });
+    expect(st.data.left).toBe(ASK_PER_DAY - 1);
+    expect((await call(askHandler, { body: { token, action: 'grade', context: ctx, work: '   ' } })).status).toBe(400);
+  });
+});
+

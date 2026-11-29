@@ -650,6 +650,21 @@ export function readingAuthorId(name, people = []) {
   const own = READING_AUTHORS.find((a) => a.name === name);
   return own ? own.id : null;
 }
+/* алмаз и пересказы — в src/learn/reading-gems.js: подключаются к страницам, когда экран «Чтения» (лениво) или тест
+   загружает этот файл. Путь их не грузит: до появления Пути — не больше 1600 КБ JS (e2e/path.e2e.js) */
+// вопрос страницы: на алмазе — свой (другого вида), на обычном уровне — как был
+export const pageAsk = (p, gem = false) => (gem && p.gemAsk ? p.gemAsk : p.ask);
+// виды вопросов «Чтения»: прежние и новые (пункт владельца 29.11, п. 2)
+export const READ_KINDS = ['choice', 'mark', 'agree', 'gap', 'order', 'open'];
+// ответ на вопрос страницы засчитан: agree — все утверждения верно, order — порядок как у автора, gap и choice — верный вариант
+export function checkRead(ask, a) {
+  if (!a) return false;
+  if (ask.kind === 'agree') return ask.items.every((it, k) => a.picks && a.picks[k] === it.ok);
+  if (ask.kind === 'order') return Array.isArray(a.order) && a.order.length === ask.parts.length && a.order.every((k, i) => k === i);
+  if (ask.kind === 'gap') return ask.options[a.pick] === ask.gap;
+  if (ask.kind === 'open') return true;
+  return !!a.ok;
+}
 export const READING_BY_ID = Object.fromEntries(READINGS.map((r) => [r.id, r]));
 export const READING_BY_UNIT = Object.fromEntries(READINGS.map((r) => [r.unitId, r]));
 
@@ -664,8 +679,9 @@ export function quoteWords(quote, mark = '') {
 // прочитана ли подборка; открыта ли (после первого урока юнита)
 export const isRead = (learn, id) => !!((learn && learn.read) || {})[id];
 export const isReadGem = (learn, id) => !!((learn && learn.readGem) || {})[id];
-/* «Кто это сказал?» — последняя страница «Чтения» на алмаз: каждая цитата подборки (начало, до 12 слов) и на выбор
-   авторы с годом — авторы этой подборки и один из другой (первый по списку подборок, с другим именем). */
+/* «Чья это мысль?» — последняя страница «Чтения» на алмаз: мысль каждой страницы пересказом (gist) и на выбор авторы с
+   годом — авторы этой подборки и один из другой (первый по списку подборок, с другим именем). Раньше здесь было начало
+   цитаты — его хватало запомнить, не понимая (пункт владельца 29.11, п. 1); нет пересказа — начало цитаты, как раньше. */
 export const whoLabel = (p) => `${p.author}, ${p.year}`;
 export function quizWho(r, order = 0) {
   const own = [...new Set(r.pages.map(whoLabel))];
@@ -675,6 +691,7 @@ export function quizWho(r, order = 0) {
   const items = r.pages.map((p, k) => {
     const words = p.quote.split(/\s+/);
     const base = { k, answer: whoLabel(p), author: p.author, year: p.year, book: p.book, options };
+    if (p.gist) return { ...base, quote: p.gist, gist: true };
     if (words.length <= 12) return { ...base, quote: p.quote };
     // обрыв — не на коротком служебном слове («и…», «как…») и без запятой перед многоточием
     const cut = words.slice(0, 12);

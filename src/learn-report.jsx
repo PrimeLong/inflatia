@@ -12,6 +12,11 @@ import { Audio } from './MacroSimulator.jsx';
 import { Button, IconButton, Card, Sheet, TopBar, Heading, DsRoot } from './ds.jsx';
 import { dsThemeId } from './ds-tokens.js';
 import { loadAccount } from './account.jsx';
+import { askOn, preloadAsk } from './ask-on.js';
+import { VoiceButton, appendSpoken } from './voice-input.jsx';
+import { Mascot } from './mascot.jsx';
+// разговор с Инфлей о выделенном фрагменте учебника и книги (пункт владельца 29.11, п. 11: «нейросеть нужна и в учебник»)
+const AskPanel = React.lazy(() => import('./learn-ask.jsx'));
 import { sendReport, listReports, setReportStatus, setReportsStatus, purgeDoneReports, markAllReportsDone, deleteReport, accountRequireRename } from './lib/client.js';
 import { isRude, RUDE_MESSAGE } from './lib/moderation.js';
 
@@ -115,7 +120,11 @@ export function ReportSheet({ context, onClose, reasons = REASONS, sub = null })
             ))}
           </div>
           <label className="ds-label">Комментарий — необязательно
-            <textarea className="ds-field" rows={3} maxLength={1000} value={comment} onChange={(e) => setComment(e.target.value)} placeholder="Например: в ответе 25, а должно быть 20" style={{ resize: 'vertical', minHeight: 72 }} />
+            <span style={{ position: 'relative', display: 'block' }}>
+              <textarea className="ds-field" rows={3} maxLength={1000} value={comment} onChange={(e) => setComment(e.target.value)} placeholder="Например: в ответе 25, а должно быть 20" style={{ resize: 'vertical', minHeight: 72, width: '100%', paddingRight: 50 }} />
+              {/* сказать голосом (пункт владельца 29.11, п. 10; src/voice-input.jsx) */}
+              <span style={{ position: 'absolute', right: 8, bottom: 8 }}><VoiceButton testid="report-voice" onText={(t) => setComment((c) => appendSpoken(c, t).slice(0, 1000))} /></span>
+            </span>
           </label>
           {isRude(comment) && <div role="alert" data-testid="report-rude" style={{ color: 'var(--ds-bad)', fontSize: 14, margin: '6px 0' }}>{RUDE_MESSAGE}</div>}
           {state.error && <div role="alert" style={{ color: 'var(--ds-bad)', fontSize: 14, margin: '6px 0' }}>{state.error}</div>}
@@ -177,21 +186,50 @@ export function useSelectedText(scope) {
   }, [scope]);
   return text;
 }
-export function QuoteReport({ context, scope = '.ln-textbook' }) {
+// абзац вокруг выделения — чтобы Инфля видела, о чём фрагмент (до 2000 знаков)
+const paragraphOf = (scope) => {
+  try {
+    const sel = window.getSelection(); if (!sel || !sel.rangeCount) return '';
+    const n = sel.getRangeAt(0).commonAncestorContainer; const el = n.nodeType === 1 ? n : n.parentElement;
+    const block = el && el.closest(`p, li, blockquote, td, .tb-idea, .tb-box, section, ${scope}`);
+    return block ? block.textContent.replace(/\s+/g, ' ').trim().slice(0, 2000) : '';
+  } catch { return ''; }
+};
+export function QuoteReport({ context, scope = '.ln-textbook', askContext = null }) {
   const quote = useSelectedText(scope);
   const [open, setOpen] = useState(null);
+  const [ask, setAsk] = useState(null);
+  const [aiOn, setAiOn] = useState(false);
   const host = useRef(null);
+  const askBtn = useRef(null);
   const root = host.current && host.current.closest('.ds');
+  // «Спросить Инфлю» о выделенном — только с аккаунтом и когда помощник подключён
+  useEffect(() => { if (!loadAccount()) return undefined; let live = true; askOn().then((v) => { if (live) { setAiOn(v); if (v) preloadAsk(); } }); return () => { live = false; }; }, []);
+  const openAsk = () => {
+    Audio.play('tick');
+    const base = askContext ? askContext() : {};
+    const para = paragraphOf(scope);
+    setAsk({ ...base, text: para && para.includes(quote) && para.length > quote.length ? `«${quote}»\n\nАбзац целиком: ${para}` : quote, key: `book:${base.chapter || ''}:${quote.slice(0, 60)}` });
+  };
   return (
     <span ref={host} style={{ display: 'contents' }}>
       {quote && !open && createPortal(
         <div className="rp-quote-bar">
+          {aiOn && !ask && (
+            <button type="button" ref={askBtn} className="ds-btn rp-ask-btn" data-testid="quote-ask-btn" onPointerDown={(e) => e.preventDefault()} onClick={openAsk}>
+              <span className="rp-ask-coin" aria-hidden="true"><Mascot mood="hello" size={20} still react={false} /></span>Спросить Инфлю
+            </button>
+          )}
           <button type="button" className="ds-btn" data-testid="report-quote-btn"
             onPointerDown={(e) => e.preventDefault()}
             onClick={() => { Audio.play('tick'); setOpen({ ...context(), quote }); }}>
-            <Flag size={16} aria-hidden="true" style={{ verticalAlign: -3, marginRight: 6 }} />Сообщить об ошибке в выделенном
+            <Flag size={16} aria-hidden="true" style={{ verticalAlign: -3, marginRight: 6 }} />{aiOn ? 'Ошибка?' : 'Сообщить об ошибке в выделенном'}
           </button>
         </div>, root || document.body)}
+      {ask && createPortal(
+        <React.Suspense fallback={null}>
+          <AskPanel mode="book" context={ask} threadKey={ask.key} origin={askBtn} onClose={() => { clearSelection(); setAsk(null); }} />
+        </React.Suspense>, root || document.body)}
       {/* закрыли или отправили — выделение снято: старая цитата к следующей жалобе не прилипает */}
       {open && createPortal(<div className="ln-report-root"><ReportSheet context={open} reasons={THEORY_REASONS} onClose={() => { clearSelection(); setOpen(null); }} /></div>, root || document.body)}
     </span>
@@ -201,7 +239,14 @@ export const REPORT_CSS = `
   /* цель касания — 44×44 (docs/mechanics.md, «Доступность»): флажок маленький, а площадка под палец — нет; отрицательное
      поле оставляет под значок в строке прежние 16 px, чтобы строка с флажком не выросла и не сдвинулась */
   .ln-flag { background: none; border: none; padding: 0; margin: -14px; min-width: 44px; min-height: 44px; display: inline-grid; place-items: center; box-sizing: border-box; color: var(--ds-ink3); cursor: pointer; border-radius: 50%; line-height: 0; }
-  .ln-flag:hover, .ln-flag:focus-visible { color: var(--ds-bad); background: var(--ds-card2); }
+  /* наведение — мягкий кружок под самим флажком, а не большая заливка на всю зону касания (жалоба mx1etiye) */
+  .ln-flag { position: relative; outline: none; transition: color .15s; }
+  .ln-flag::before { content: ''; position: absolute; left: 50%; top: 50%; width: 32px; height: 32px; margin: -16px 0 0 -16px; border-radius: 50%; pointer-events: none;
+    background: color-mix(in srgb, var(--ds-bad) 10%, transparent); opacity: 0; transform: scale(.7); transition: opacity .15s, transform .15s; }
+  .ln-flag:hover, .ln-flag:focus-visible { color: var(--ds-bad); }
+  .ln-flag:hover::before, .ln-flag:focus-visible::before { opacity: 1; transform: none; }
+  .ln-flag:focus-visible::before { box-shadow: 0 0 0 2px var(--ds-sel-rule, var(--u)); }
+  .ln-flag:has(.ln-flag-text)::before { inset: 0; width: auto; height: auto; margin: 0; border-radius: 999px; }
   .ln-flag:has(.ln-flag-text) { display: inline-flex; align-items: center; gap: 5px; border-radius: 999px; padding: 6px 10px; margin: 0; line-height: 1; }
   .ln-flag-text { font: 600 12.5px/1 var(--ds-sans); }
   .ln-report-root { text-transform: none; letter-spacing: normal; font: 400 16px/1.45 var(--ds-sans); color: var(--ds-ink); text-align: left; }
@@ -214,6 +259,10 @@ export const REPORT_CSS = `
   .rp-quote .ds-eyebrow { display: block; font-style: normal; margin-bottom: 2px; }
   .rp-quote-bar { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(84px + env(safe-area-inset-bottom)); z-index: 60; background: none; width: max-content; max-width: calc(100% - 32px); }
   .rp-quote-bar .ds-btn { box-shadow: 0 6px 18px rgba(0,0,0,.25); white-space: normal; }
+  .rp-quote-bar { display: flex; gap: 8px; justify-content: center; }
+  /* «Спросить Инфлю» о выделенном — тёмная, как сама карточка разговора */
+  .rp-quote-bar .rp-ask-btn { display: inline-flex; align-items: center; gap: 8px; background: #1C1814; color: #F5ECDD; border-color: #3A3128; }
+  .rp-ask-coin { display: inline-grid; place-items: center; width: 22px; height: 24px; }
   .rp-item { border-top: 1px dotted var(--ds-rule2); padding: 10px 0; }
   .rp-item:first-of-type { border-top: none; }
   .rp-ids { width: 100%; box-sizing: border-box; font: 13.5px/1.45 var(--ds-mono); color: var(--ds-ink); background: var(--ds-paper); border: 1.5px solid var(--ds-rule2); border-radius: 4px; padding: 8px 10px; resize: vertical; }

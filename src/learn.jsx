@@ -13,7 +13,7 @@
    Карта экранов — src/learn/screens.js. */
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
-  X, ArrowLeft, Flame, Coins, Target, Lock, Check, Gem, ChevronLeft, BookOpenText, BookOpen, Trophy, Timer, ChevronRight, RotateCcw, Sparkles, Dumbbell, Users, Languages, MessageCircle,
+  X, ArrowLeft, Flame, Coins, Target, Lock, Check, Gem, ChevronLeft, BookOpenText, BookOpen, Trophy, GraduationCap, Timer, ChevronRight, RotateCcw, Sparkles, Dumbbell, Users, Languages, MessageCircle,
   Headphones, Gamepad2, Repeat, Flag, Landmark, MapPin, ArrowUp, ChevronDown, Wrench, Feather, ChartSpline, PenLine, WifiOff, Award, ArrowRight,
 } from 'lucide-react';
 import { unitStops, EXTRA_KIND } from './learn/stops.js';
@@ -48,6 +48,7 @@ import { TEXTBOOK_CSS, PLAY_CSS, MODEL_CSS } from './learn-styles.js';
 import { ModelThumb } from './learn-model-thumb.jsx';
 import { hasModel, modelProgress, modelParts } from './learn/model.js';
 import { ReportFlag, QuoteReport, ReportsView, REPORT_CSS, THEORY_REASONS } from './learn-report.jsx';
+import { CHAPTER_BY_ID } from './textbook/toc.js';
 import { DsRoot, Button, IconButton, Card, MenuCard, Heading, Sheet, TopBar } from './ds.jsx';
 import { useHistoryLayer } from './lib/route.js';
 import { scheduleWarmup } from './lib/warmup.js';
@@ -508,17 +509,16 @@ export const CSS = `
   /* «Спросить Инфлю» (src/learn-ask.jsx): вход — сама Инфля в шапке урока. Наведение — золотой ореол, касание — пружинит;
      пока разговор открыт, её место пустое (она в разговоре). Кольцо «зовёт» после ошибки и, пока ученик ни разу её не спрашивал, — в начале урока */
   .ln-infla-ask { position: relative; display: inline-grid; place-items: center; padding: 0; margin: 0; border: 0; background: none; color: inherit; cursor: pointer; border-radius: 50%;
-    -webkit-tap-highlight-color: transparent; transition: transform .18s cubic-bezier(.3, 1.4, .5, 1); }
-  .ln-infla-ask::before { content: ''; position: absolute; inset: -6px; border-radius: 50%; pointer-events: none; opacity: 0; transform: scale(.7);
-    background: radial-gradient(circle, color-mix(in srgb, var(--ds-gold, #C9A227) 38%, transparent) 0 45%, transparent 70%); transition: opacity .2s, transform .25s; }
-  .ln-infla-ask:hover::before, .ln-infla-ask:focus-visible::before { opacity: 1; transform: scale(1); }
-  .ln-infla-ask:active { transform: scale(.9); }
-  .ln-infla-ask:focus-visible { outline: 3px solid var(--ds-sel-rule, var(--u)); outline-offset: 2px; }
+    -webkit-tap-highlight-color: transparent; transition: transform .2s cubic-bezier(.3, 1.4, .5, 1); }
+  /* без ореола и колец за спиной (пункт владельца 29.11: «сзади Инфли странное свечение»): наведение — Инфля чуть
+     приподнимается, касание — пружинит, а позвать спросить её — два коротких прыжка */
+  @media (hover: hover) { .ln-infla-ask:hover { transform: translateY(-2px) scale(1.06); } }
+  .ln-infla-ask:active { transform: scale(.92); }
+  .ln-infla-ask:focus-visible { outline: 2px solid var(--ds-sel-rule, var(--u)); outline-offset: 3px; }
   .ln-infla-ask.gone { visibility: hidden; }
-  .ln-infla-ask.nudge::after { content: ''; position: absolute; inset: 2px; border-radius: 50%; pointer-events: none; border: 2px solid var(--ds-gold, #C9A227);
-    animation: ln-infla-call 1.3s ease-out .5s 2 both; }
-  @keyframes ln-infla-call { from { transform: scale(.85); opacity: .9; } to { transform: scale(1.7); opacity: 0; } }
-  @media (prefers-reduced-motion: reduce) { .ln-infla-ask.nudge::after { animation: none; opacity: 0; } }
+  .ln-infla-ask.nudge { animation: ln-infla-hop .9s cubic-bezier(.3, 1.5, .5, 1) .5s 2; }
+  @keyframes ln-infla-hop { 0%, 100% { transform: none; } 30% { transform: translateY(-7px) rotate(-6deg); } 55% { transform: translateY(0) rotate(3deg); } 75% { transform: translateY(-2px); } }
+  @media (prefers-reduced-motion: reduce) { .ln-infla-ask.nudge { animation: none; } }
   /* «Ошибка в разборе?» — тихая ссылка под разбором в плашке ответа */
   .ln-explain-flag { margin-top: 8px; display: flex; }
   .ln-explain-flag .ln-flag { color: inherit; opacity: .72; padding: 4px 8px 4px 0; margin: 0; }
@@ -1708,7 +1708,7 @@ function PathView({ learn, update, onLesson, onStart, onOpenBook, onChest, onTas
    Экран поверх Пути (открывается карточкой «Задания» наверху): цель дня в минутах и три
    задания дня, персональное испытание месяца, ниже — практика: ошибки уроков, задачи
    вперемешку и итоговая проверка. Один «назад» — на Путь. */
-function TasksView({ learn, onStart, onOpenBook, onBack }) {
+function TasksView({ learn, onStart, onOpenBook, onBack, onExam }) {
   const n = practiceIds(learn).length;
   // вышли посреди «Повторить ошибки» — продолжается с того же места (сутки, как обычный урок)
   const [practiceResume] = useState(() => getResume('practice'));
@@ -1731,6 +1731,9 @@ function TasksView({ learn, onStart, onOpenBook, onBack }) {
           onClick={() => { Audio.play('paper'); onOpenBook({ kind: 'review' }); }} />
         <MenuCard icon={Target} tone="#65408F" title="Задачи вперемешку" data-testid="practice-mixed" data-nav-target="book:mixed" right={arrow} text="Из начатых глав учебника, без подсказки, какая нужна модель"
           onClick={() => { Audio.play('paper'); onOpenBook({ kind: 'mixed' }); }} />
+        {/* ЕГЭ и ОГЭ по экономике: часть 1 из пройденных уроков и письменные задания с проверкой Инфли (src/learn-exam.jsx) */}
+        <MenuCard icon={GraduationCap} tone="#2F4E7A" title="ЕГЭ и ОГЭ" data-testid="practice-ege" right={arrow} text="Задания экзамена по экономике — и письменные: график, план, задача, обоснование"
+          onClick={() => { Audio.play('paper'); onExam(); }} />
         <MenuCard icon={Trophy} tone="var(--ds-gold)" title="Итоговая проверка: Микро" data-testid="practice-exam" data-nav-target="book:exam:micro" right={arrow} text="Шестнадцать задач с новыми числами при каждой попытке"
           onClick={() => { Audio.play('paper'); onOpenBook({ kind: 'exam', id: 'micro' }); }} />
       </div>
@@ -1746,6 +1749,7 @@ const ProfileView = React.lazy(() => import('./learn-profile.jsx').then((m) => (
 const SettingsView = React.lazy(() => import('./learn-profile.jsx').then((m) => ({ default: m.SettingsView })));
 const NewsView = React.lazy(() => import('./learn-news.jsx'));
 const ReadingView = React.lazy(() => import('./learn-reading.jsx'));
+const ExamPrepView = React.lazy(() => import('./learn-exam.jsx'));
 const PeopleView = React.lazy(() => import('./learn-people.jsx'));
 // книга поверх вкладки — из мини-проигрывателя над вкладками (src/learn-bookdock.jsx); читалка — в чанке полки
 const BookOverlay = React.lazy(() => import('./learn-shelf.jsx').then((m) => ({ default: m.BookOverlay })));
@@ -1907,6 +1911,8 @@ export function LearnTab({ tab, bookHandlers = {}, reopenBook = false, onBookReo
   const [analytics, setAnalytics] = useState(false);
   // «Задания» — экран поверх Пути (карточка наверху Пути)
   const [tasks, setTasks] = useState(false);
+  // «ЕГЭ и ОГЭ» — подэкран «Заданий»
+  const [examPrep, setExamPrep] = useState(false);
   const [chest, setChest] = useState(null);
   // сундук открыт — пройденный юнит сворачивается, Путь едет к рекомендованному уроку
   const [folded, setFolded] = useState({ n: 0, unit: null });
@@ -1965,7 +1971,7 @@ export function LearnTab({ tab, bookHandlers = {}, reopenBook = false, onBookReo
   const openBook = (page, resume = false) => { setBook({ page, resume }); setBookKey((k) => k + 1); window.scrollTo(0, 0); };
   // смена вкладки закрывает подэкраны; переход из уведомления может открыть нужный сразу
   useEffect(() => {
-    setBook(null); setSheet(null); setChest(null); setReports(false); setAnalytics(false); setTasks(false); setSettings(false); setBell(false); setFriendsPage(false); setFriendLogin(null);
+    setBook(null); setSheet(null); setChest(null); setReports(false); setAnalytics(false); setTasks(false); setExamPrep(false); setSettings(false); setBell(false); setFriendsPage(false); setFriendLogin(null);
     const go = afterTab.current; afterTab.current = null;
     if (go && go.friends) setFriendsPage(true);
     if (go && go.tasks) setTasks(true);
@@ -1973,7 +1979,7 @@ export function LearnTab({ tab, bookHandlers = {}, reopenBook = false, onBookReo
   }, [tab]);
   // нажата вкладка внизу, пока открыт учебник поверх (в том числе та же самая) — закрываем его
   useEffect(() => { if (closeTick) { setBook(null); setSheet(null); setSettings(false); setBell(false); setFriendsPage(false); setFriendLogin(null); } }, [closeTick]);
-  useEffect(() => { if (pathHome) { setTasks(false); setBell(false); } }, [pathHome]);
+  useEffect(() => { if (pathHome) { setTasks(false); setExamPrep(false); setBell(false); } }, [pathHome]);
   // учебник поверх вкладки — нижняя панель отмечает «Учебник»
   useEffect(() => { onBookOver(!!book && !run); }, [book, run]); // eslint-disable-line react-hooks/exhaustive-deps
   // вернулись из Лаборатории или партии, открытой из учебника, — снова в учебник, на то же место
@@ -1988,6 +1994,7 @@ export function LearnTab({ tab, bookHandlers = {}, reopenBook = false, onBookReo
   useHistoryLayer(!!run, () => (runBack.current ? runBack.current() : (setRun(null), undefined)));
   useHistoryLayer(!!book, () => setBook(null));
   useHistoryLayer(tasks, () => setTasks(false));
+  useHistoryLayer(tasks && examPrep, () => setExamPrep(false));
   useHistoryLayer(settings, () => setSettings(false));
   useHistoryLayer(bell, () => setBell(false));
   useHistoryLayer(friendsPage, () => setFriendsPage(false));
@@ -2094,7 +2101,9 @@ export function LearnTab({ tab, bookHandlers = {}, reopenBook = false, onBookReo
     reportSlot: (cur) => {
       const context = () => ({ screen: 'textbook', page: `${cur.kind}${cur.id ? `:${cur.id}` : ''}${cur.anchor ? `#${cur.anchor}` : ''}`, unit: cur.kind === 'chapter' ? cur.id : '' });
       // флажок страницы — про теорию; выделенный в тексте кусок приложится цитатой
-      return <><ReportFlag context={context} reasons={THEORY_REASONS} /><QuoteReport context={context} /></>;
+      // «Спросить Инфлю» о выделенном фрагменте — глава и тема (src/learn-report.jsx, QuoteReport)
+      const askContext = () => ({ chapter: cur.kind === 'chapter' ? (CHAPTER_BY_ID[cur.id] || {}).title || cur.id : cur.kind, unit: cur.kind === 'chapter' ? cur.id : '' });
+      return <><ReportFlag context={context} reasons={THEORY_REASONS} /><QuoteReport context={context} askContext={askContext} /></>;
     },
     reportFlag: (context) => <ReportFlag context={context} label="Сообщить об ошибке" />,
   };
@@ -2123,7 +2132,9 @@ export function LearnTab({ tab, bookHandlers = {}, reopenBook = false, onBookReo
         {tab === 'path' && !tasks && <PathView learn={learn} update={update} onLesson={setSheet} onStart={start} onOpenBook={openBook} onChest={setChest}
           onTasks={() => { setTasks(true); window.scrollTo(0, 0); }} visible={!over} homeTick={pathHome} folded={folded}
           bell={<BellButton count={notify.unread.length} onClick={() => setBell(true)} />} races={raceCards.length ? raceCards : null} onExtra={onExtra} />}
-        {tab === 'path' && tasks && <TasksView learn={learn} onStart={start} onOpenBook={openBook} onBack={() => { Audio.play('paper'); setTasks(false); window.scrollTo(0, 0); }} />}
+        {tab === 'path' && tasks && !examPrep && <TasksView learn={learn} onStart={start} onOpenBook={openBook} onBack={() => { Audio.play('paper'); setTasks(false); window.scrollTo(0, 0); }}
+          onExam={() => { setExamPrep(true); window.scrollTo(0, 0); }} />}
+        {tab === 'path' && tasks && examPrep && <LazyLayer text="Открываем «ЕГЭ и ОГЭ»"><ExamPrepView learn={learn} onStart={start} onBack={() => { Audio.play('paper'); setExamPrep(false); window.scrollTo(0, 0); }} /></LazyLayer>}
         {tab === 'book' && <div className="ln-book" data-testid="book-tab"><Lazy><TextbookScreen asTab homeTick={bookHome} {...bookHandlers} {...bookReports} /></Lazy>
           {/* черновик на полях учебника — на широком экране с мышью; пока идёт урок, у урока свой */}
           {sketchBook && !over && <React.Suspense fallback={null}><BookSketch mode="book" /></React.Suspense>}</div>}

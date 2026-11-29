@@ -579,6 +579,7 @@ test('сообщить об ошибке: флажок на упражнении
     // аналитика: события уходят без логина и сессии; отчёт — владельцу
     if (req.url().includes('/api/events') && body) {
       if (body.action === 'report') {
+        reportCalls.push(body);
         const day = (k) => new Date(Date.now() - k * 86400000).toISOString().slice(0, 10);
         const daily = Array.from({ length: 30 }, (_, i) => ({ day: day(29 - i), welcome_start: i % 3, goal_done: 0, lesson_start: 4 + (i % 5), lesson_done: 2 + (i % 4), register_done: i % 7 === 0 ? 1 : 0, return_d1: 0, return_d7: 0, ex_first_try_ok: 10 + i, ex_first_try_fail: 5 }));
         return JSON.stringify({ funnel: [{ event: 'welcome_start', label: 'Нажали «Начать»', count: 40 }, { event: 'first_lesson_done', label: 'Прошли первый урок', count: 25 }],
@@ -593,6 +594,7 @@ test('сообщить об ошибке: флажок на упражнении
     return '{}';
   };
   const events = [];
+  const reportCalls = [];
   const { errors } = await openApp(page, '/', api, { tab: 'path' });
   await startLesson(page, 'sc-i1');
   await page.getByRole('button', { name: 'Понятно' }).click();
@@ -721,6 +723,17 @@ test('сообщить об ошибке: флажок на упражнении
   await expect(an.getByTestId('analytics-lessons').locator('tr[data-lesson]').first()).toHaveAttribute('data-lesson', 'sd-i1');
   await an.locator('[data-sort="drop"]').click();
   await expect(an.getByTestId('analytics-lessons').locator('tr[data-lesson]').first()).toHaveAttribute('data-lesson', 'sd-l1');
+  // выгрузка (пункт владельца 29.11, п. 12): полный отчёт — файлом CSV для Excel; в нём уроки, упражнения и причины сообщений
+  const [file] = await Promise.all([page.waitForEvent('download'), an.getByTestId('analytics-export-csv').click()]);
+  expect(file.suggestedFilename()).toMatch(/^inflatia-analytics-\d{4}-\d{2}-\d{2}\.csv$/);
+  const csv = (await import('node:fs')).readFileSync(await file.path(), 'utf8');
+  expect(csv.charCodeAt(0)).toBe(0xFEFF);
+  expect(csv).toContain('# Уроки');
+  expect(csv).toContain(';sd-i1;20;15;75;4,2;');
+  expect(csv).toContain('sd-q2;');
+  expect(csv).toContain('Ошибка в ответе;1');
+  expect(reportCalls[reportCalls.length - 1]).toMatchObject({ action: 'report', full: true });
+  await expect(an.getByTestId('analytics-export')).toContainText('сохранён');
   await an.getByRole('button', { name: 'Назад' }).click();
   await expect(page.getByTestId('settings')).toBeVisible();
   expect(errors).toEqual([]);

@@ -81,7 +81,7 @@ export function CalcPad({ onUse = null, useLabel = 'В ответ', disabled = f
       <style>{CALC_CSS}</style>
       <label className="cp-screen lp-calc-screen">
         <input className="cp-expr" value={shownExpr(expr)} inputMode="none" autoComplete="off" spellCheck={false} disabled={disabled}
-          aria-label="Выражение для калькулятора" placeholder="например, (120−60)÷2" data-testid={book ? undefined : 'calc-expr'}
+          aria-label="Выражение для калькулятора" placeholder="наберите расчёт" data-testid={book ? undefined : 'calc-expr'}
           onChange={(e) => setExpr(clean(e.target.value).replace(/×/g, '*').replace(/÷|:/g, '/').replace(/−/g, '-'))}
           onKeyDown={(e) => {
             if (e.key === 'Enter') { e.preventDefault(); if (onUse) use(); else press('='); }

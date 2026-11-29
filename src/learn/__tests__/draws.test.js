@@ -214,3 +214,46 @@ describe('разбор графика: оси одни на весь урок', 
     expect(chain.map((v) => String(v).replace('.', ','))).toEqual(['112', '125,4', '140,5', '157,4']);
   });
 });
+
+/* алмаз (жалоба 29.11, draw-money: «точь-в-точь обычный урок»): свой график и свои шаги — src/learn/draw-gems.js */
+describe('«Нарисуй сам» на алмаз', () => {
+  it('у каждого урока — свой алмаз: другие исходные числа и другие условия', async () => {
+    const { gemDraw } = await import('../draw-gems.js');
+    DRAWS.forEach((d) => {
+      const g = gemDraw(d);
+      expect(g.gem, d.id).toBeTruthy();
+      expect(JSON.stringify(g.attrs), d.id).not.toBe(JSON.stringify(d.attrs));
+      expect(g.tasks.length, d.id).toBeGreaterThanOrEqual(4);
+      g.tasks.forEach((t, i) => { expect(d.tasks.some((n) => n.text === t.text), `${d.id}#${i}`).toBe(false); expect(t.text && t.hint && t.done, `${d.id}#${i}`).toBeTruthy(); });
+    });
+  });
+  it('каждый шаг алмаза ссылается на элемент своего графика и решается своим «как надо»', async () => {
+    const { gemDraw } = await import('../draw-gems.js');
+    DRAWS.forEach((d0) => {
+      const d = gemDraw(d0);
+      d.tasks.forEach((t, i) => {
+        const id = `${d.id}/алмаз#${i}`;
+        const sc = drawScene(d, t.values || {});
+        if (t.do === 'line' || t.do === 'shift') expect(sc.curves.some((c) => c.id === t.el), id).toBe(true);
+        if (t.do === 'point') expect(taskTarget(d, t), id).toBeTruthy();
+        if (t.do === 'points') t.at.slice(1).forEach((q) => expect(checkTask(d, { do: 'line', el: t.el, values: t.values }, { a: t.at[0], b: q }).ok, `${id} ${q.x}; ${q.y}`).toBe(true));
+        if (t.do === 'area') expect((sc.polys || []).some((p) => `poly:${p.label}` === t.el) || /^rect:\d$/.test(t.el), id).toBe(true);
+        const s = solveTask(d, t);
+        const ans = t.do === 'point' ? { p: s.p } : t.do === 'area' ? { paint: s.paint } : s;
+        expect(checkTask(d, t, ans).ok, id).toBe(true);
+      });
+    });
+  });
+  it('точки из условий и подсказок алмаза лежат на своих линиях', async () => {
+    const { gemDraw } = await import('../draw-gems.js');
+    const pairs = { 'draw-sd': [[[20, 50], [100, 10]], [[30, 20], [90, 40]]], 'draw-labor': [[[100, 260], [200, 160]], [[60, 100], [160, 200]]], 'draw-monopoly': [[[20, 100], [80, 40]], [[20, 80], [50, 20]]],
+      'draw-revenue': [[[10, 1000], [20, 1600]], [[40, 1600], [50, 1000]]], 'draw-tax': [[[20, 50], [100, 10]], [[30, 20], [90, 40]]], 'draw-money': [[[15, 4.4], [40, 2.2]]],
+      'draw-inflation': [[[1, 106], [5, 133.8]], [[1, 104], [5, 121.7]]], 'draw-budget': [[[0, 150], [50, 0]]], 'draw-product': [[[3, 40.5], [5, 87.5]]], 'draw-costs': [[[2, 8], [5, 35]]],
+      'draw-moncomp': [[[14, 120], [30, 72]], [[10, 102], [20, 42]]], 'draw-household': [[[0, 2000], [10, 2000]]], 'draw-prices': [[[0, 0], [5, 5000]], [[0, 1200], [10, 9200]]],
+      'draw-business': [[[0, 0], [40, 2000]], [[0, 1200], [80, 2000]]] };
+    DRAWS.forEach((d0) => {
+      const d = gemDraw(d0);
+      d.tasks.filter((t) => t.do === 'line').forEach((t, k) => { const [a, b] = pairs[d.id][k]; expect(checkTask(d, t, { a: { x: a[0], y: a[1] }, b: { x: b[0], y: b[1] } }).ok, `${d.id} ${t.el}`).toBe(true); });
+    });
+  });
+});

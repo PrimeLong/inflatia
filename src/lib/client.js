@@ -224,4 +224,5 @@ export function trackDaily(event, { store = defaultStore(), send = track, now = 
   send(event, {});
   return true;
 }
-export const eventsReport = (session) => post({ action: 'report', session }, '/api/events');
+// full — для выгрузки: все уроки и упражнения (api/events.js, report)
+export const eventsReport = (session, { full = false } = {}) => post({ action: 'report', session, ...(full ? { full: true } : {}) }, '/api/events');

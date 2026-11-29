@@ -608,8 +608,10 @@ function parseExercise(kind, attrs, body) {
     }
   }
   if (kind === 'shift') {
-    const { id: _i, chart, answer, options, ...chartAttrs } = attrs;
+    // to=2500 — до какого значения сдвигается линия (условие: «доставка с 1500 до 2500»); без него — стандартный шаг
+    const { id: _i, chart, answer, options, to, ...chartAttrs } = attrs;
     ex.chart = chart; ex.chartAttrs = chartAttrs; ex.answer = answer;
+    if (to != null) ex.to = Number(to);
     ex.choices = options ? options.split(/\s+/).filter(Boolean) : null;
     ex.traps = traps.map((t) => ({ key: t.key, why: t.why }));
   }

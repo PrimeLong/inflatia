@@ -517,6 +517,9 @@ export const CRADLE_CSS = `
   html[data-cradle-cursor="grab"], html[data-cradle-cursor="grab"] * { cursor: grab !important; }
   html[data-cradle-cursor="grabbing"], html[data-cradle-cursor="grabbing"] * { cursor: grabbing !important; }
   .ln-cradle-base { height: 6px; margin: 0 2px; border-radius: 3px; background: linear-gradient(#9A7650, #6B4F30); }
-  /* панель ответа и нижняя панель урока — над подставкой */
+  /* панель ответа и нижняя панель урока — над подставкой: на телефоне подставка стоит над кнопкой «Проверить» */
   .ln-overlay > .ln-foot { position: relative; z-index: 4; }
+  /* на ПК подставка — сбоку от колонки урока, кнопок панели под ней нет: она над панелью, иначе высокая плашка разбора
+     закрывала антистресс (жалоба 29.11, mx1emflk) */
+  @media (min-width: 900px) { .ln-cradle-stand { z-index: 5; } }
 `;

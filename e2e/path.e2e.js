@@ -589,7 +589,8 @@ test('путь: юнит «Инфляция» — каждый урок прох
   await ex.locator('[data-testid=wallet-opt][data-opt="cash"]').click();
   await expect(ex.getByTestId('wallet-verdict')).toHaveAttribute('data-ok', 'false');
   await expect(ex.getByTestId('wallet-sum')).toHaveText('10\u00A0000');
-  expect(Number(await ex.getByTestId('wallet-cups').getAttribute('data-cups'))).toBeLessThan(100);
+  // чашки убывают анимацией после разбора — ждём, а не читаем первый кадр
+  await expect.poll(async () => Number(await ex.getByTestId('wallet-cups').getAttribute('data-cups'))).toBeLessThan(100);
   await expect(ex.getByTestId('wallet-bars')).toBeVisible();
   await ex.getByTestId('wallet-next').click();
   // дальше — лучший выбор: 4 из 5, зачёт

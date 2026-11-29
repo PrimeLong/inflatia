@@ -170,6 +170,24 @@ test('«Чтение» перечитано: книга уже стоит на �
   expect(errors).toEqual([]);
 });
 
+// ответить верно на страницу «Чтения» любого вида (выбор, слова в цитате, пропуск, «Согласился бы автор?», ход мысли, своими словами)
+async function answerReadingPage(page, p) {
+  const kind = await p.getAttribute('data-kind');
+  if (kind === 'mark') await p.locator('[data-testid=reading-word][data-hit="1"]').first().click();
+  else if (kind === 'choice' || kind === 'gap') await p.locator('[data-testid=reading-opt][data-ok]').click();
+  else if (kind === 'agree') {
+    const rows = p.getByTestId('reading-agree-row');
+    const n = await rows.count();
+    for (let i = 0; i < n; i += 1) await rows.nth(i).locator('[data-testid=reading-agree][data-ok="1"]').click();
+  } else if (kind === 'order') {
+    const n = await p.getByTestId('reading-step').count();
+    for (let i = 0; i < n; i += 1) await p.locator(`[data-testid=reading-step][data-i="${i}"]`).click();
+  } else if (kind === 'open') {
+    await p.getByTestId('reading-open').fill('Автор считает, что за всякий выбор платят тем, от чего отказались.');
+    await p.getByTestId('reading-open-send').click();
+  }
+}
+
 // «Чтение» на алмаз (пункт владельца 08.11): контекст — после ответа, «Кто это сказал?», алмаз — без ошибок
 test('«Чтение» на алмаз: контекст после ответа, «Кто это сказал?», с ошибкой — не взят, без ошибок — алмаз на дороге', async ({ page }) => {
   await page.addInitScript(() => {
@@ -196,9 +214,12 @@ test('«Чтение» на алмаз: контекст после ответа
       // контекст скрыт до ответа, после — открыт
       await expect(p.getByTestId('reading-context-hidden')).toBeVisible();
       await expect(p.getByTestId('reading-context')).toHaveCount(0);
-      if (await p.getAttribute('data-kind') === 'mark') await p.locator('[data-testid=reading-word][data-hit="1"]').first().click();
-      else await p.locator('[data-testid=reading-opt][data-ok]').click();
+      // на алмазе вопросы — свои и других видов (пункт владельца 29.11, пп. 1–2): read-choice — пропуск, «Согласился бы
+      // автор?», ход мысли по шагам
+      await expect(p).toHaveAttribute('data-kind', ['gap', 'agree', 'order'][k - 1]);
+      await answerReadingPage(page, p);
       await expect(p.getByTestId('reading-context')).toBeVisible();
+      await expect(p.getByTestId('reading-feedback')).toHaveAttribute('data-ok', 'true');
       // «Назад» — к прошлой странице: её ответ на месте (пункт владельца 22.11, п. 7), «Дальше» — обратно
       if (k === 2) {
         await page.getByTestId('reading-back').click();
@@ -212,6 +233,8 @@ test('«Чтение» на алмаз: контекст после ответа
     // «Кто это сказал?» — одна цитата на экран, ответ — карточка автора; цитаты не в порядке страниц (пункт владельца 22.11, пп. 6, 8)
     const who = reading.getByTestId('reading-who');
     await expect(who).toBeVisible();
+    // не начало цитаты, а пересказ мысли — его не запомнить, не поняв
+    await expect(who).toContainText('Чья это мысль?');
     await expect(who.getByTestId('reading-who-item')).toHaveCount(1);
     await expect(page.getByTestId('reading-next')).toBeDisabled();
     for (let k = 0; k < 3; k += 1) {
@@ -1662,5 +1685,60 @@ test('особые уроки 22.11: «Назад» в «Нарисуй сам»
   await expect(page.getByTestId('extra-resume-note')).toBeVisible();
   await page.getByTestId('extra-start').click();
   await expect(page.getByTestId('draw-lesson')).toHaveAttribute('data-task', '1');
+  expect(errors).toEqual([]);
+});
+
+// «Перед этим», «Вся страница» на весь экран и разговор с автором (жалобы mx0lrbgr, mx0lu6rd; пункт владельца 29.11, п. 3)
+test('«Чтение»: что автор говорит перед цитатой, вся страница на весь экран, разговор с автором — через нейросеть', async ({ page }) => {
+  await page.addInitScript(() => {
+    if (localStorage.getItem('ems-textbook-v1')) return;
+    const at = Date.now() - 86400000;
+    const ids = ['sc-i1', 'sc-i1b', 'sc-l1', 'sc-l2', 'sc-i2', 'sc-l3', 'sc-w', 'sc-l4', 'sc-l5'];
+    localStorage.setItem('ems-textbook-v1', JSON.stringify({ learn: { lessons: Object.fromEntries(ids.map((id) => [id, { at, runs: 1, best: 90 }])) } }));
+  });
+  const { errors } = await openApp(page, '/', '{}', { tab: 'path' });
+  const sent = [];
+  await page.route('**/api/ask', async (route) => {
+    if (route.request().method() !== 'POST') return route.fulfill({ status: 200, contentType: 'application/json', body: '{"on":true,"perDay":15}' });
+    const body = route.request().postDataJSON();
+    if (body.action === 'status') return route.fulfill({ status: 200, contentType: 'application/json', body: '{"on":true,"perDay":15,"left":15,"credits":0}' });
+    sent.push(body);
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ answer: 'Я писал о выборе: средства редки, а целей много.', left: 14, credits: 0, mode: body.mode }) });
+  });
+  const card = page.locator('[data-testid=path-extra][data-id="read-choice"]');
+  await card.scrollIntoViewIfNeeded();
+  await card.click();
+  await page.getByTestId('extra-sheet').getByTestId('extra-start').click();
+  const reading = page.getByTestId('reading');
+  const p = reading.getByTestId('reading-page');
+  await expect(p).toHaveAttribute('data-page', '1');
+  // перед цитатой — пересказ того, что автор говорил до неё
+  await expect(p.getByTestId('reading-before')).toContainText('Перед этим');
+  // вся страница — на весь экран: автор, перед этим, цитата, контекст; Esc — обратно
+  await p.getByTestId('reading-full').click();
+  const full = page.getByTestId('reading-fullpage');
+  await expect(full).toBeVisible();
+  await expect(full).toContainText('Перед этим.');
+  await expect(full).toContainText(await p.getByTestId('reading-quote').innerText());
+  const box = await full.boundingBox();
+  const vp = page.viewportSize();
+  expect(box.width).toBeGreaterThanOrEqual(vp.width - 1);
+  expect(box.height).toBeGreaterThanOrEqual(vp.height - 1);
+  await page.keyboard.press('Escape');
+  await expect(full).toHaveCount(0);
+  await expect(reading).toBeVisible();
+  // ответили — «Поговорить с автором»: разговор от имени автора страницы
+  await answerReadingPage(page, p);
+  await p.getByTestId('reading-talk').click();
+  const panel = page.getByTestId('ask-panel');
+  await expect(panel).toHaveAttribute('data-mode', 'persona');
+  await expect(panel.getByTestId('ask-name')).toContainText('Роббинс');
+  await panel.getByTestId('ask-chip').first().click();
+  await expect(panel.locator('[data-testid=ask-msg][data-role=assistant]')).toContainText('средства редки');
+  expect(sent[0]).toMatchObject({ mode: 'persona' });
+  expect(sent[0].context.author).toContain('Роббинс');
+  expect(sent[0].context.quote.length).toBeGreaterThan(20);
+  await panel.getByTestId('ask-close').click();
+  await expect(panel).toHaveCount(0);
   expect(errors).toEqual([]);
 });

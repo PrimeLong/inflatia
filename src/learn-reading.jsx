@@ -5,12 +5,20 @@
 import { SpecialShell, SpecialDesk, SpecialHead, SpecialLabel, useAnswerRun, useSpecialResume, resumedState } from './learn-special.jsx';
 import { useActiveMs } from './learn-clock.js';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, ArrowLeft, ArrowRight, Gem, X } from 'lucide-react';
+import { Check, ArrowLeft, ArrowRight, X, Maximize2, MessageCircle, Undo2 } from 'lucide-react';
 import { Audio } from './MacroSimulator.jsx';
 import { Button, AnswerBar } from './ds.jsx';
 import { ReportFlag, REPORT_CSS, EXPLAIN_REASONS } from './learn-report.jsx';
 import { useReducedMotion } from './ds-art.jsx';
-import { READING_BY_ID, READ_XP, READ_GEM_XP, quoteWords, isRead, isReadGem, shelfOf, quizWho, readingAuthorId } from './learn/reading.js';
+import { READING_BY_ID, READ_XP, READ_GEM_XP, quoteWords, isRead, isReadGem, shelfOf, quizWho, readingAuthorId, pageAsk, checkRead } from './learn/reading.js';
+// алмаз, пересказы и «Перед этим» — к страницам подборок (грузится с экраном, не с Путём)
+import './learn/reading-gems.js';
+import { VoiceButton, appendSpoken } from './voice-input.jsx';
+import { GradeBox } from './grade-box.jsx';
+import { askOn, preloadAsk } from './ask-on.js';
+import { loadAccount } from './account.jsx';
+// разговор с автором цитаты (пункт владельца 29.11, п. 3: «диалог с „человеком“ в книге») — разговор Инфли (src/learn-ask.jsx) в его голосе
+const AskPanel = React.lazy(() => import('./learn-ask.jsx'));
 import { PEOPLE, initialsOf } from './learn/people.js';
 import { cachedPhoto } from './learn/portraits.js';
 import { tallyAnswer, streakNow, finishLesson, markRead, markReadGem, countAnswers, addStudySeconds } from './textbook/learn-state.js';
@@ -52,6 +60,7 @@ const CSS = `
   .rd-ctx { font-size: 15px; line-height: 1.55; color: var(--ds-ink2); border-top: 1px dashed var(--ds-rule); padding-top: 12px; }
   .rd-ctx b { display: block; font: 700 11.5px var(--ds-sans); letter-spacing: .12em; text-transform: uppercase; color: var(--rd-ink); margin-bottom: 3px; }
   .rd-ask { margin-top: 16px; }
+  .rd-ask-kind { font: 800 11.5px/1.2 var(--ds-sans); letter-spacing: .12em; text-transform: uppercase; color: var(--rd); margin-bottom: 4px; }
   .rd-ask-q { font: 700 17px/1.35 var(--ds-head); margin-bottom: 10px; }
   .rd-opts { display: grid; gap: 8px; }
   .rd-opt { text-align: left; font: 500 15.5px/1.35 var(--ds-sans); padding: 12px 14px; border-radius: 14px; border: 2px solid var(--ds-rule2); background: var(--ds-card); color: var(--ds-ink); cursor: pointer; transition: border-color .15s, background .15s, transform .1s; }
@@ -114,33 +123,117 @@ const CSS = `
   .rd-who-mark { position: absolute; top: 8px; right: 8px; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; color: #fff; }
   .rd-who-mark.ok { background: var(--ds-ok); } .rd-who-mark.bad { background: var(--ds-bad); }
   .rd-who-says { margin-top: 12px; font: 600 15px/1.4 var(--ds-sans); } .rd-who-says.ok { color: var(--ds-ok); } .rd-who-says.bad { color: var(--ds-bad); }
+  /* что перед цитатой, вся страница, новые виды вопросов (пункты владельца 29.11, п. 1–3) */
+  .rd-before { margin: 0 0 10px; padding: 8px 12px; border-left: 3px solid color-mix(in srgb, var(--rd) 45%, var(--ds-rule2)); color: var(--ds-ink2); font: 14.5px/1.5 var(--ds-sans); }
+  .rd-before b { display: block; font: 700 11.5px/1.4 var(--ds-sans); letter-spacing: .08em; text-transform: uppercase; color: var(--rd-ink); margin-bottom: 2px; }
+  .rd-full-btn { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--ds-rule2); background: var(--ds-card);
+    color: var(--ds-ink2); font: 600 13px var(--ds-sans); cursor: pointer; }
+  .rd-full-btn:hover { color: var(--ds-ink); border-color: var(--rd); }
+  @media (max-width: 480px) { .rd-full-btn span { display: none; } .rd-full-btn { width: 34px; padding: 0; justify-content: center; } }
+  .rd-gap { display: inline-block; min-width: 4em; border-bottom: 2px dashed var(--rd); margin: 0 2px; line-height: 1; }
+  .rd-gap-on { background: color-mix(in srgb, var(--rd) 18%, transparent); border-radius: 4px; padding: 0 2px; animation: rd-gap-fill .45s ease-out both; }
+  @keyframes rd-gap-fill { from { background-color: color-mix(in srgb, var(--rd) 40%, transparent); } }
+  .rd-agree { display: grid; gap: 8px; margin-top: 8px; }
+  .rd-agree-row { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; align-items: center; padding: 10px 12px; border-radius: 14px; background: var(--ds-card); border: 1px solid var(--ds-rule2); }
+  .rd-agree-t { font: 15.5px/1.45 var(--ds-sans); }
+  .rd-agree-btns { display: inline-flex; gap: 6px; }
+  .rd-yn { min-width: 52px; height: 38px; border-radius: 12px; border: 2px solid var(--ds-rule2); background: var(--ds-paper); color: var(--ds-ink); font: 700 14px var(--ds-sans); cursor: pointer; }
+  .rd-yn.on { border-color: var(--rd); background: color-mix(in srgb, var(--rd) 12%, var(--ds-card)); }
+  .rd-yn.right { border-color: var(--ds-ok); background: var(--ds-ok-bg); color: var(--ds-ok); } .rd-yn.wrong { border-color: var(--ds-bad); color: var(--ds-bad); }
+  .rd-yn:disabled { cursor: default; }
+  .rd-agree-why { grid-column: 1 / -1; color: var(--ds-bad); font: 14px/1.4 var(--ds-sans); }
+  .rd-order { margin-top: 8px; }
+  .rd-order-built, .rd-order-right { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 6px; }
+  .rd-order-built li.right .rd-step { border-color: var(--ds-ok); background: var(--ds-ok-bg); } .rd-order-built li.wrong .rd-step { border-color: var(--ds-bad); }
+  .rd-order-slot { height: 44px; border-radius: 12px; border: 2px dashed var(--ds-rule2); display: grid; place-items: center; color: var(--ds-ink3); font: 700 14px var(--ds-mono); }
+  .rd-order-bank { display: flex; flex-wrap: wrap; gap: 8px; }
+  .rd-step { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 10px 12px; border-radius: 12px; border: 2px solid var(--ds-rule2); background: var(--ds-card);
+    color: var(--ds-ink); font: 15px/1.4 var(--ds-sans); cursor: pointer; animation: rd-who-in .3s ease backwards; }
+  .rd-order-bank .rd-step { width: auto; flex: 1 1 260px; }
+  .rd-step b { flex: none; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: var(--rd); color: #fff; font: 700 12px var(--ds-mono); }
+  .rd-step.on { border-color: color-mix(in srgb, var(--rd) 55%, var(--ds-rule2)); }
+  .rd-step:disabled { cursor: default; }
+  .rd-undo { display: inline-flex; align-items: center; gap: 5px; border: 0; background: none; color: var(--ds-ink2); font: 600 13.5px var(--ds-sans); cursor: pointer; padding: 6px 4px; }
+  .rd-order-right { counter-reset: rd; } .rd-order-right li { counter-increment: rd; padding-left: 26px; position: relative; font: 14.5px/1.45 var(--ds-sans); }
+  .rd-order-right li::before { content: counter(rd); position: absolute; left: 0; top: 1px; width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; background: var(--ds-ok); color: #fff; font: 700 11px var(--ds-mono); }
+  .rd-open { display: grid; gap: 8px; margin-top: 8px; justify-items: start; }
+  .rd-talk { display: inline-flex; align-items: center; gap: 8px; margin-top: 12px; height: 40px; padding: 0 16px; border-radius: 999px; border: 0; cursor: pointer;
+    background: #1C1814; color: #F5ECDD; font: 700 14px var(--ds-sans); box-shadow: 0 6px 18px -8px rgba(0,0,0,.45); }
+  .rd-talk svg { color: #E8BC55; }
+  .rd-who-quote.gist { font-style: normal; } .rd-who-quote.gist::before, .rd-who-quote.gist::after { content: none; }
+  .rd-full { position: fixed; inset: 0; z-index: 320; background: color-mix(in srgb, var(--ds-paper) 97%, transparent); overflow-y: auto; animation: rd-who-in .3s ease; }
+  .rd-full-in { max-width: 720px; margin: 0 auto; padding: calc(18px + env(safe-area-inset-top)) 20px 40px; }
+  .rd-full-top { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; }
+  .rd-full-x { width: 42px; height: 42px; border-radius: 50%; border: 1px solid var(--ds-rule2); background: var(--ds-card); color: var(--ds-ink2); display: grid; place-items: center; cursor: pointer; flex: none; }
+  .rd-full-before, .rd-full-ctx { font: 16px/1.6 var(--ds-sans); color: var(--ds-ink2); margin: 0 0 16px; }
+  .rd-full-quote { margin: 0 0 18px; padding: 22px 24px; border-radius: 18px; background: color-mix(in srgb, var(--rd) 6%, var(--ds-card)); border: 1px solid color-mix(in srgb, var(--rd) 22%, var(--ds-rule2));
+    font: italic 400 24px/1.55 var(--ds-news, 'PT Serif', Georgia, serif); color: var(--ds-ink); }
+  .rd-full-note { margin-top: 22px; font: 13px/1.4 var(--ds-sans); color: var(--ds-ink3); }
   @media (prefers-reduced-motion: reduce) { .rd-sheet, .rd-w, .rd-w.hit, .rd-book.new, .rd-fb, .rd-who-item { animation: none; } .rd-w.hit { background-size: 100% 100%; } }
 `;
 
 // варианты — в случайном порядке, один раз на страницу
 const shuffled = (list) => list.map((o, k) => ({ ...o, k, r: Math.random() })).sort((a, b) => a.r - b.r);
 
-function Page({ p, i, n, answered, onAnswer, gem = false }) {
-  const words = useMemo(() => quoteWords(p.quote, p.ask.kind === 'mark' ? p.ask.mark : ''), [p]);
-  const opts = useMemo(() => (p.ask.kind === 'choice' ? shuffled(p.ask.options) : []), [p]);
-  const mark = p.ask.kind === 'mark';
+/* ВОПРОС СТРАНИЦЫ: прежние виды (выбор, «найдите в цитате») и новые (пункт владельца 29.11, п. 2) — «Согласился бы автор?»
+   (agree), пропущенные слова цитаты (gap), ход мысли по порядку (order), своими словами (open — проверяет Инфля). На алмазе
+   у страницы свой вопрос (src/learn/reading-gems.js), не тот, что на обычном уровне (п. 1). */
+const ASK_LABEL = { mark: 'Найдите в цитате', choice: 'Вопрос', agree: 'Согласился бы автор?', gap: 'Пропуск в цитате', order: 'По порядку', open: 'Своими словами' };
+const WAIT_LABEL = { mark: 'Коснитесь слов в цитате', choice: 'Выберите ответ', gap: 'Выберите пропущенное', agree: 'Ответьте на все утверждения', order: 'Соберите по порядку', open: 'Ответьте своими словами' };
+export const waitLabel = (ask) => WAIT_LABEL[ask.kind] || 'Выберите ответ';
+
+function Page({ p, i, n, answered, onAnswer, gem = false, onFull, onTalk }) {
+  const ask = pageAsk(p, gem);
+  const kind = ask.kind;
+  const words = useMemo(() => quoteWords(p.quote, kind === 'mark' ? ask.mark : kind === 'gap' ? ask.gap : ''), [p, kind]); // eslint-disable-line react-hooks/exhaustive-deps
+  const opts = useMemo(() => (kind === 'choice' ? shuffled(ask.options) : kind === 'gap' ? shuffled(ask.options.map((text) => ({ text }))) : []), [p, kind]); // eslint-disable-line react-hooks/exhaustive-deps
+  const parts = useMemo(() => (kind === 'order' ? shuffled(ask.parts.map((text) => ({ text }))) : []), [p, kind]); // eslint-disable-line react-hooks/exhaustive-deps
+  const mark = kind === 'mark';
   const pick = answered ? answered.pick : null;
+  const [agree, setAgree] = useState(() => (answered && answered.picks) || []);
+  const [order, setOrder] = useState(() => (answered && answered.order) || []);
+  const [text, setText] = useState(() => (answered && answered.text) || '');
   // ответ дан — разбор целиком на экране, а не под нижней кнопкой
   const fbRef = useRef(null);
   const reduced = useReducedMotion();
   useEffect(() => { if (answered && fbRef.current) fbRef.current.scrollIntoView({ block: 'nearest', behavior: reduced ? 'auto' : 'smooth' }); }, [!!answered]); // eslint-disable-line react-hooks/exhaustive-deps
-  let hitNo = 0;
+  const submit = (a) => onAnswer({ ...a, ok: checkRead(ask, a) });
+  const setAgreeAt = (k, v) => {
+    if (answered) return;
+    Audio.play('tick');
+    const next = [...agree]; next[k] = v; setAgree(next);
+    if (ask.items.every((_, j) => next[j] != null)) submit({ picks: next });
+  };
+  const placeOrder = (k) => {
+    if (answered) return;
+    Audio.play('tick');
+    const next = order.includes(k) ? order.filter((x) => x !== k) : [...order, k];
+    setOrder(next);
+    if (next.length === ask.parts.length) submit({ order: next });
+  };
+  let hitNo = 0; let gapShown = false;
   return (
-    <article className="rd-sheet" key={i} data-testid="reading-page" data-page={i + 1} data-kind={p.ask.kind}>
+    <article className="rd-sheet" key={i} data-testid="reading-page" data-page={i + 1} data-kind={kind}>
       <div className="rd-who">
         <AuthorSeal p={p} />
-        <div style={{ minWidth: 0 }}>
+        <div style={{ minWidth: 0, flex: 1 }}>
           <div className="rd-name">{p.author} <span style={{ fontWeight: 400, color: 'var(--ds-ink3)', fontSize: 14 }}>· {p.years}</span></div>
           <div className="rd-meta"><em>{p.book}</em>, {p.year} · страница {i + 1} из {n}</div>
         </div>
+        {/* вся страница — на весь экран: что сказано перед цитатой, сама цитата крупно и контекст (жалоба mx0lu6rd) */}
+        {onFull && <button type="button" className="rd-full-btn" onClick={onFull} data-testid="reading-full" aria-label="Вся страница — на весь экран"><Maximize2 size={15} aria-hidden="true" /><span>Вся страница</span></button>}
       </div>
+      {/* что автор говорит перед цитатой — без этого мысль бывает непонятна (жалоба mx0lrbgr: «непонятно без контекста текста до») */}
+      {p.before && !gem && <div className="rd-before" data-testid="reading-before"><b>Перед этим</b>{p.before}</div>}
       <blockquote className="rd-quote" data-testid="reading-quote">
         {words.map((w) => {
+          if (kind === 'gap' && w.hit) {
+            // пропуск: до ответа — одна черта на всю пропущенную фразу, после — сама фраза
+            if (answered) return <React.Fragment key={w.key}><span className="rd-w rd-gap-on">{w.w}</span>{' '}</React.Fragment>;
+            if (gapShown) return null;
+            gapShown = true;
+            return <React.Fragment key={w.key}><span className="rd-gap" data-testid="reading-gap" aria-label="пропуск">{' '.repeat(Math.min(6, Math.max(2, ask.gap.split(/\s+/).length * 2)))}</span>{' '}</React.Fragment>;
+          }
           const hit = answered && mark && w.hit;
           const cls = ['rd-w', mark && !answered ? 'tap' : '', hit ? 'hit' : '', mark && answered && pick === w.key && !w.hit ? 'picked' : ''].filter(Boolean).join(' ');
           const style = { '--i': w.key, ...(hit ? { '--j': hitNo++ } : {}) };
@@ -160,31 +253,120 @@ function Page({ p, i, n, answered, onAnswer, gem = false }) {
         ? <div className="rd-ctx hid" data-testid="reading-context-hidden"><b>Контекст</b>Откроется после ответа — на алмазном уровне отвечаем по самой цитате.</div>
         : <div className="rd-ctx" data-testid="reading-context"><b>Контекст</b>{p.context}</div>}
       <div className="rd-ask">
-        <div className="rd-ask-q">{mark ? 'Найдите в цитате' : 'Вопрос'}: <span style={{ fontWeight: 500 }}>{p.ask.prompt}</span></div>
-        {!mark && (
+        {/* вид вопроса — надстрочником над вопросом, а не «Вид: вопрос» (иначе «Согласился бы автор?: Согласился бы Соуэлл?») */}
+        <div className="rd-ask-kind" data-testid="reading-ask-kind">{ASK_LABEL[kind] || 'Вопрос'}</div>
+        <div className="rd-ask-q">{ask.prompt}</div>
+        {(kind === 'choice' || kind === 'gap') && (
           <div className="rd-opts" role="group" aria-label="Варианты ответа">
             {opts.map((o) => {
-              const state = !answered ? '' : o.ok ? 'ok' : pick === o.k ? 'bad' : '';
+              const right = kind === 'gap' ? o.text === ask.gap : !!o.ok;
+              const idx = kind === 'gap' ? ask.options.indexOf(o.text) : o.k;
+              const state = !answered ? '' : right ? 'ok' : pick === idx ? 'bad' : '';
               return (
-                <button key={o.k} type="button" className={`ds-opt ${state === 'ok' ? 'right' : state === 'bad' ? 'wrong' : ''}`} aria-pressed={pick === o.k} disabled={!!answered} data-testid="reading-opt" data-ok={o.ok ? '1' : undefined}
-                  onClick={() => onAnswer({ pick: o.k, ok: !!o.ok })}>{o.text}</button>
+                <button key={o.text} type="button" className={`ds-opt ${state === 'ok' ? 'right' : state === 'bad' ? 'wrong' : ''}`} aria-pressed={pick === idx} disabled={!!answered} data-testid="reading-opt" data-ok={right ? '1' : undefined}
+                  onClick={() => (kind === 'gap' ? submit({ pick: idx }) : onAnswer({ pick: idx, ok: right }))}>{o.text}</button>
               );
             })}
           </div>
         )}
+        {kind === 'agree' && (
+          <div className="rd-agree" role="group" aria-label="Утверждения">
+            {ask.items.map((it, k) => {
+              const mine = agree[k];
+              return (
+                <div key={k} className="rd-agree-row" data-testid="reading-agree-row" data-answered={mine != null ? 'true' : 'false'}>
+                  <span className="rd-agree-t">{it.text}</span>
+                  <span className="rd-agree-btns">
+                    {[[true, 'Да'], [false, 'Нет']].map(([v, l]) => {
+                      const st = !answered ? (mine === v ? 'on' : '') : it.ok === v ? 'right' : mine === v ? 'wrong' : '';
+                      return <button key={l} type="button" className={`rd-yn ${st}`} aria-pressed={mine === v} disabled={!!answered} data-testid="reading-agree" data-v={String(v)} data-ok={it.ok === v ? '1' : undefined} onClick={() => setAgreeAt(k, v)}>{l}</button>;
+                    })}
+                  </span>
+                  {answered && mine !== it.ok && it.why && <span className="rd-agree-why">{it.why}</span>}
+                </div>
+              );
+            })}
+          </div>
+        )}
+        {kind === 'order' && (
+          <div className="rd-order">
+            <ol className="rd-order-built" data-testid="reading-order-built" aria-label="Ваш порядок">
+              {order.map((k, n2) => {
+                const st = answered ? (k === n2 ? 'right' : 'wrong') : '';
+                return <li key={k} className={st}><button type="button" className="rd-step on" disabled={!!answered} onClick={() => placeOrder(k)} aria-label={`Убрать: ${ask.parts[k]}`}><b>{n2 + 1}</b>{ask.parts[k]}</button></li>;
+              })}
+              {!answered && order.length < ask.parts.length && <li className="rd-order-slot" aria-hidden="true">{order.length + 1}</li>}
+            </ol>
+            {!answered && (
+              <div className="rd-order-bank" role="group" aria-label="Шаги — нажимайте по порядку">
+                {parts.filter((x) => !order.includes(ask.parts.indexOf(x.text))).map((x) => (
+                  <button key={x.text} type="button" className="rd-step" data-testid="reading-step" data-i={ask.parts.indexOf(x.text)} onClick={() => placeOrder(ask.parts.indexOf(x.text))}>{x.text}</button>
+                ))}
+                {order.length > 0 && <button type="button" className="rd-undo" onClick={() => placeOrder(order[order.length - 1])} data-testid="reading-step-undo"><Undo2 size={14} aria-hidden="true" />Отменить шаг</button>}
+              </div>
+            )}
+            {answered && !answered.ok && (
+              <>
+                <div className="rd-ask-kind" style={{ marginTop: 6 }}>Порядок автора</div>
+                <ol className="rd-order-right" data-testid="reading-order-right" aria-label="Порядок автора">{ask.parts.map((t, k) => <li key={k}>{t}</li>)}</ol>
+              </>
+            )}
+          </div>
+        )}
+        {kind === 'open' && (
+          <div className="rd-open">
+            <div style={{ position: 'relative' }}>
+              <textarea className="ds-field" rows={4} maxLength={600} value={text} disabled={!!answered} onChange={(e) => setText(e.target.value)} data-testid="reading-open"
+                aria-label="Ваш ответ" placeholder="Своими словами — пара предложений" style={{ width: '100%', fontSize: 16, lineHeight: 1.45, resize: 'vertical', minHeight: 100, paddingRight: 50 }} />
+              {!answered && <span style={{ position: 'absolute', right: 8, bottom: 10 }}><VoiceButton testid="reading-voice" onText={(t) => setText((x) => appendSpoken(x, t).slice(0, 600))} /></span>}
+            </div>
+            {!answered && <Button small disabled={text.trim().length < 12} onClick={() => submit({ text: text.trim() })} data-testid="reading-open-send">Ответить</Button>}
+          </div>
+        )}
         {answered && (
           <div ref={fbRef} style={{ scrollMarginBottom: 96 }}>
-            <AnswerBar ok={answered.ok} className="sp-inline" role="status" data-testid="reading-feedback" data-ok={String(answered.ok)}>
+            <AnswerBar ok={answered.ok} stamp={kind === 'open' ? 'Ответ принят' : undefined} className="sp-inline" role="status" data-testid="reading-feedback" data-ok={String(answered.ok)}>
               <div className="ln-fb-body">
-                {!answered.ok && !mark && (p.ask.options[answered.pick] || {}).why ? <>{p.ask.options[answered.pick].why} </> : null}
+                {!answered.ok && kind === 'choice' && (ask.options[answered.pick] || {}).why ? <>{ask.options[answered.pick].why} </> : null}
                 {!answered.ok && mark ? <>Нужные слова подчёркнуты. </> : null}
-                {p.ask.explain}
+                {!answered.ok && kind === 'gap' ? <>У автора: «{ask.gap}». </> : null}
+                {!answered.ok && kind === 'order' ? <>Порядок автора — ниже. </> : null}
+                {kind === 'open' && ask.sample ? <><b>Как можно ответить.</b> {ask.sample} </> : null}
+                {ask.explain}
               </div>
             </AnswerBar>
+            {kind === 'open' && <GradeBox key={`${p.author}-${i}`} task={{ prompt: ask.prompt, criteria: ask.criteria, sample: ask.sample, text: p.quote }} work={answered.text} testid="reading-grade" />}
+            {/* после ответа — можно спросить самого автора (Инфля говорит его голосом) */}
+            {onTalk && <button type="button" className="rd-talk" onClick={onTalk} data-testid="reading-talk"><MessageCircle size={16} aria-hidden="true" />Поговорить с автором</button>}
           </div>
         )}
       </div>
     </article>
+  );
+}
+
+/* ВСЯ СТРАНИЦА — на весь экран, как «на весь экран» у графика (жалоба mx0lu6rd): автор, книга, что сказано перед цитатой,
+   сама цитата крупно и контекст; отсюда же — разговор с автором */
+function FullPage({ p, onClose, onTalk }) {
+  useEffect(() => { const esc = (e) => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } }; window.addEventListener('keydown', esc, true); return () => window.removeEventListener('keydown', esc, true); }, [onClose]);
+  return (
+    <div className="rd-full" role="dialog" aria-modal="true" aria-label={`Вся страница: ${p.author}`} data-testid="reading-fullpage">
+      <div className="rd-full-in">
+        <div className="rd-full-top">
+          <AuthorSeal p={p} />
+          <div style={{ minWidth: 0, flex: 1 }}>
+            <div className="rd-name">{p.author} <span style={{ fontWeight: 400, color: 'var(--ds-ink3)', fontSize: 14 }}>· {p.years}</span></div>
+            <div className="rd-meta"><em>{p.book}</em>, {p.year}</div>
+          </div>
+          <button type="button" className="rd-full-x" onClick={onClose} aria-label="Закрыть (Esc)" data-testid="reading-fullpage-close"><X size={20} /></button>
+        </div>
+        {p.before && <p className="rd-full-before"><b>Перед этим.</b> {p.before}</p>}
+        <blockquote className="rd-full-quote">{p.quote}</blockquote>
+        <p className="rd-full-ctx"><b>Когда и зачем.</b> {p.context}</p>
+        {onTalk && <button type="button" className="rd-talk" onClick={onTalk} data-testid="reading-full-talk"><MessageCircle size={16} aria-hidden="true" />Поговорить с автором</button>}
+        <p className="rd-full-note">Перед цитатой — пересказ, а не текст книги. Цитата — в принятом русском переводе.</p>
+      </div>
+    </div>
   );
 }
 
@@ -244,15 +426,15 @@ function WhoPage({ items, picks, onPick }) {
     <article className="rd-sheet rd-who-sheet" data-testid="reading-who">
       <div className="rd-who-head">
         <div style={{ minWidth: 0 }}>
-          <div className="rd-name">Кто это сказал?</div>
-          <div className="rd-meta">Алмазный уровень: коснитесь автора. Алмаз — без единой ошибки.</div>
+          <div className="rd-name">{items.some((x) => x.gist) ? 'Чья это мысль?' : 'Кто это сказал?'}</div>
+          <div className="rd-meta">{items.some((x) => x.gist) ? 'Мысль пересказана своими словами — вспомните, кто это говорил. Алмаз — без единой ошибки.' : 'Алмазный уровень: коснитесь автора. Алмаз — без единой ошибки.'}</div>
         </div>
         <div className="rd-who-dots" aria-label={`Цитата ${at + 1} из ${items.length}`}>
           {items.map((x, n) => { const p = picks[x.k]; return <i key={x.k} className={p == null ? (n === at ? 'on' : '') : p === x.answer ? 'ok' : 'bad'} />; })}
         </div>
       </div>
       <div className="rd-who-item" key={it.k} data-testid="reading-who-item" data-answered={mine != null ? 'true' : 'false'}>
-        <blockquote className="rd-who-quote">{it.quote}</blockquote>
+        <blockquote className={`rd-who-quote${it.gist ? ' gist' : ''}`}>{it.quote}</blockquote>
         <div className="rd-who-grid" role="group" aria-label="Кто это сказал">
           {opts[at].map((o) => {
             const [name, year] = splitLabel(o.text);
@@ -297,6 +479,12 @@ export default function ReadingView({ id, learn, update, onClose, gem = false })
   const [picks, setPicks] = useState(() => (was ? was.picks || {} : {}));
   const [won, setWon] = useState(null);
   const reduced = useReducedMotion();
+  // вся страница на весь экран и разговор с автором страницы (пункт владельца 29.11, п. 3)
+  const [full, setFull] = useState(false);
+  const [talk, setTalk] = useState(null);
+  const [aiOn, setAiOn] = useState(false);
+  const talkFrom = useRef(null);
+  useEffect(() => { if (!loadAccount()) return undefined; let live = true; askOn().then((v) => { if (live) { setAiOn(v); if (v) preloadAsk(); } }); return () => { live = false; }; }, []);
   // место — после каждого ответа и перехода; дочитали — сохранённое убираем
   useEffect(() => {
     if (done) { resume.drop(); return; }
@@ -305,6 +493,13 @@ export default function ReadingView({ id, learn, update, onClose, gem = false })
   if (!r) return null;
   const page = r.pages[idx];
   const answered = answers[idx] || null;
+  const ask = page ? pageAsk(page, gem) : null;
+  const openTalk = (e) => {
+    Audio.play('tick'); talkFrom.current = e && e.currentTarget;
+    const id = readingAuthorId(page.author, PEOPLE); const ph = id ? cachedPhoto({ id }) : null;
+    setTalk({ key: `persona:${r.id}:${idx}`, face: { name: page.author, sub: page.years, photo: ph ? ph.file : null, initials: page.initials },
+      context: { author: page.author, years: page.years, book: page.book, year: String(page.year), quote: page.quote, context: page.context } });
+  };
   const whoDone = who.length > 0 && who.every((it) => picks[it.k] != null);
   const pick = (k, text) => {
     if (picks[k] != null) return;
@@ -370,15 +565,16 @@ export default function ReadingView({ id, learn, update, onClose, gem = false })
         <ReportFlag withText text="Ошибка?" reasons={EXPLAIN_REASONS} sub="Что не так в чтении? Цитата, вопрос и устройство приложатся сами." context={() => ({
           screen: 'reading', lesson: r.id, unit: r.unitId, kind: 'read',
           step: done ? 'полка' : whoStage ? 'алмаз: «Кто это сказал?»' : `страница ${idx + 1} из ${r.pages.length}: ${page.author}, ${page.book}${gem ? ' (алмаз)' : ''}`,
-          prompt: done ? r.title : `${page.quote} — ${page.ask.prompt}`.slice(0, 1500),
-          answer: !done && answered ? `${page.ask.kind === 'choice' ? ((page.ask.options || []).find((o) => o.k === answered.pick) || {}).text || '' : `слово ${answered.pick}`} — ${answered.ok ? 'верно' : 'неверно'}` : '',
+          prompt: done ? r.title : `${page.quote} — ${ask.prompt}`.slice(0, 1500),
+          answer: !done && answered ? `${ask.kind === 'choice' ? ((ask.options || [])[answered.pick] || {}).text || '' : ask.kind === 'gap' ? ask.options[answered.pick] || '' : ask.kind === 'agree' ? (answered.picks || []).map((v) => (v ? 'да' : 'нет')).join(', ') : ask.kind === 'order' ? (answered.order || []).map((k) => k + 1).join('-') : ask.kind === 'open' ? answered.text || '' : `слово ${answered.pick}`} — ${answered.ok ? 'верно' : 'неверно'}` : '',
         })} />
       </SpecialLabel>
       </SpecialHead>
       <SpecialDesk learn={learn} />
       {!done ? (
         <div className="rd-page">
-          {whoStage ? <WhoPage items={who} picks={picks} onPick={pick} /> : <Page key={idx} p={page} i={idx} n={r.pages.length} answered={answered} onAnswer={answer} gem={gem} />}
+          {whoStage ? <WhoPage items={who} picks={picks} onPick={pick} /> : <Page key={`${idx}-${gem}`} p={page} i={idx} n={r.pages.length} answered={answered} onAnswer={answer} gem={gem}
+            onFull={() => { Audio.play('click'); setFull(true); }} onTalk={aiOn && answered ? openTalk : null} />}
         </div>
       ) : gem ? (
         <div className="rd-page rd-done" data-testid="reading-done" data-won={String(!!won)}>
@@ -400,6 +596,12 @@ export default function ReadingView({ id, learn, update, onClose, gem = false })
           </div>
         </div>
       )}
+      {full && !done && !whoStage && <FullPage p={page} onClose={() => setFull(false)} onTalk={aiOn && (answered || !gem) ? (e) => { setFull(false); openTalk(e); } : null} />}
+      {talk && (
+        <React.Suspense fallback={null}>
+          <AskPanel mode="persona" face={talk.face} context={talk.context} threadKey={talk.key} origin={talkFrom} onClose={() => setTalk(null)} />
+        </React.Suspense>
+      )}
       <div className="ln-foot sp-foot" data-testid="reading-foot">
         <div className="ln-inner">
           {done
@@ -410,7 +612,7 @@ export default function ReadingView({ id, learn, update, onClose, gem = false })
             </> : <>
               <Button variant="secondary" icon={ArrowLeft} disabled={idx === 0} data-testid="reading-back" onClick={back}>Назад</Button>
               <Button wide icon={answered && idx + 1 === r.pages.length ? Check : ArrowRight} disabled={!answered} data-testid="reading-next" onClick={next}>
-              {!answered ? (page.ask.kind === 'mark' ? 'Коснитесь слов в цитате' : 'Выберите ответ') : idx + 1 < r.pages.length || gem ? 'Дальше' : 'На полку'}</Button>
+              {!answered ? waitLabel(ask) : idx + 1 < r.pages.length || gem ? 'Дальше' : 'На полку'}</Button>
             </>}
         </div>
       </div>

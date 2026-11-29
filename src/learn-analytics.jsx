@@ -5,14 +5,16 @@
    и самые трудные упражнения с началом условия. Старый сервер отдаёт только воронку и трудные
    упражнения — остальные блоки тогда просто не показываются. */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, TrendingUp, TrendingDown, Minus } from 'lucide-react';
-import { IconButton, Card, TopBar } from './ds.jsx';
+import { ArrowLeft, TrendingUp, TrendingDown, Minus, Download } from 'lucide-react';
+import { IconButton, Card, TopBar, Button } from './ds.jsx';
 import { loadAccount } from './account.jsx';
 import { eventsReport } from './lib/client.js';
+import { reportCsv, reportJson, exportName, download } from './lib/analytics-export.js';
 import { LESSON_BY_ID, EXERCISES } from './learn/course.js';
 import { plainText } from './textbook/content.js';
 
 export const ANALYTICS_CSS = `
+  .an-export { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 12px; }
   .an-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px; }
   @media (min-width: 720px) { .an-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
   .an-tile { background: var(--ds-card); border: 1.5px solid var(--ds-rule); border-radius: 16px; padding: 12px 14px; min-width: 0; }
@@ -173,12 +175,31 @@ export function AnalyticsView({ onBack }) {
     return list.slice(0, 12);
   }, [data, lessonSort]);
   const t = data && data.totals;
+  /* выгрузка (пункт владельца 29.11, п. 12): полный отчёт — все уроки и упражнения — файлом CSV (Excel) или JSON */
+  const [exp, setExp] = useState(null);
+  const doExport = async (kind) => {
+    if (exp === 'busy') return;
+    setExp('busy');
+    try {
+      const full = await eventsReport(account && account.token, { full: true });
+      if (kind === 'csv') download(exportName('csv'), reportCsv(full, { lessonTitle, exerciseText, reasonLabel: (r) => REASON_LABEL[r] || r }), 'text/csv;charset=utf-8');
+      else download(exportName('json'), reportJson(full), 'application/json');
+      setExp({ ok: true, text: `Файл ${exportName(kind)} сохранён` });
+    } catch (e) { setExp({ ok: false, text: e.message || 'Не получилось выгрузить' }); }
+  };
   return (
     <div className="rw-page" data-testid="analytics" role="dialog" aria-label="Аналитика">
       <style>{ANALYTICS_CSS}</style>
       <div className="rw-page-in">
         <TopBar back={<IconButton label="Назад" icon={ArrowLeft} data-nav="back" onClick={onBack} />} title="Аналитика" />
         <div className="ds-sub" style={{ fontSize: 14, margin: '8px 0 12px' }}>Только счётчики: без логинов, имён и адресов. Сводка — за последние 7 дней против прошлых 7, графики — за 30 дней.</div>
+        {data && (
+          <div className="an-export" data-testid="analytics-export">
+            <Button small variant="secondary" icon={Download} disabled={exp === 'busy'} onClick={() => doExport('csv')} data-testid="analytics-export-csv">Скачать CSV</Button>
+            <Button small variant="ghost" icon={Download} disabled={exp === 'busy'} onClick={() => doExport('json')} data-testid="analytics-export-json">JSON</Button>
+            <span className="an-sub">{exp && exp !== 'busy' ? exp.text : 'все уроки и упражнения за 30 дней — для Excel или своих расчётов'}</span>
+          </div>
+        )}
         {err && <div role="alert" style={{ color: 'var(--ds-bad)', fontSize: 14 }}>{err}</div>}
         {!data && !err && <div className="ds-sub">Загружаем…</div>}
         {t && (

@@ -79,4 +79,19 @@ describe('фрагмент пластинки', () => {
     p.leave('rec-b'); expect(p.get().status).toBe('playing');
     p.leave('rec-a'); expect(p.get().status).toBe('idle');
   });
+  it('«Поставить» во время фрагмента: фрагмент замолкает, проигрыватель не возобновляет прежнюю пьесу (одна музыка, а не две)', async () => {
+    const { p, made, log } = setup();
+    p.play('rec-a', '/a'); made[0].load(); await flush();
+    expect(log).toEqual(['pause']);
+    p.handoff();
+    expect(p.get().status).toBe('idle');
+    expect(made[0].paused).toBe(true);
+    expect(log).toEqual(['pause']);
+  });
+  it('громкость фрагмента меняется вместе с громкостью проигрывателя', async () => {
+    const { p, made } = setup();
+    p.play('rec-a', '/a'); made[0].load(); await flush();
+    p.setVolume(0.2);
+    expect(made[0].volume).toBe(0.2);
+  });
 });

@@ -21,12 +21,17 @@ import { Mascot } from './mascot.jsx';
 import { loadAccount } from './account.jsx';
 import { Audio } from './MacroSimulator.jsx';
 import { useReducedMotion, useMedia } from './ds-art.jsx';
+import { VoiceButton, appendSpoken } from './voice-input.jsx';
 
 const THREADS = new Map();
 const MAX_Q = 500;
 export const ASK_CHIPS = {
   before: ['Не понимаю условие', 'С чего начать?', 'Объясни термин из задания', 'Пример из жизни'],
   after: ['Почему так?', 'Объясни проще', 'Пример из жизни', 'А если бы условие было другим?'],
+  // учебник и книги: выделенный фрагмент (пункт владельца 29.11, п. 11)
+  book: ['Объясни проще', 'Пример из жизни', 'Зачем это нужно?', 'Как это посчитать?'],
+  // разговор с автором цитаты (п. 3)
+  persona: ['Что вы имели в виду?', 'С кем вы спорили?', 'Как бы вы объяснили это сегодня?', 'Были ли вы правы?'],
 };
 const wrong = (ok) => (ok === false ? 'Почему мой ответ не подошёл?' : 'Почему так?');
 /* где карточка (пункт владельца 29.11: «чтобы менюшку можно было двигать, растягивать»). ПК — место и размер, которые
@@ -159,7 +164,27 @@ const CSS = `
   /* разговор без пузырей */
   .ak-q { display: flex; gap: 8px; margin: 10px 0 8px; font: 600 14.5px/1.45 var(--ds-sans); color: var(--ak-ink2); animation: ak-row .3s ease-out both; }
   .ak-q::before { content: '›'; color: var(--ak-gold); font-weight: 700; }
-  .ak-a { margin: 0 0 6px; font: 16px/1.62 var(--ds-sans); color: var(--ak-ink); white-space: pre-wrap; overflow-wrap: anywhere; }
+  .ak-a { margin: 0 0 6px; font: 16px/1.62 var(--ds-sans); color: var(--ak-ink); overflow-wrap: anywhere; }
+  .ak-a.typing { white-space: pre-wrap; }
+  .ak-a p { margin: 0 0 8px; } .ak-a p:last-child { margin-bottom: 0; }
+  .ak-a b { color: #FFE7A6; font-weight: 700; }
+  .ak-a ul, .ak-a ol { margin: 4px 0 8px; padding-left: 20px; } .ak-a li { margin: 2px 0; } .ak-a li::marker { color: var(--ak-gold); }
+  /* лимит: сколько осталось — монетками; кончились — карточка с покупкой прямо в разговоре */
+  .ak-quota { display: inline-flex; align-items: center; gap: 5px; font: 500 12px/1 var(--ds-mono); color: var(--ak-ink3); font-variant-numeric: tabular-nums; }
+  .ak-quota i { width: 7px; height: 7px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #FFF1BC, #DDAF3E 58%, #946E10); }
+  .ak-quota.low { color: #FFB49A; }
+  .ak-out { margin: 10px 0; padding: 14px; border-radius: 18px; background: rgba(232, 188, 85, .08); box-shadow: inset 0 0 0 1px rgba(232, 188, 85, .25); }
+  .ak-out b { display: block; font: 700 15px/1.3 var(--ds-sans); margin-bottom: 4px; }
+  .ak-out p { margin: 0 0 10px; font: 14px/1.45 var(--ds-sans); color: var(--ak-ink2); }
+  .ak-buy { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px 0 10px; border: 0; border-radius: 999px; cursor: pointer; font: 700 14px var(--ds-sans); color: #3A2806;
+    background: radial-gradient(circle at 30% 25%, #FFF1BC, #E3B544 60%, #A67C14); box-shadow: inset 0 0 0 1.5px #8E690F; }
+  .ak-buy:disabled { opacity: .5; cursor: default; }
+  .ak-form .vi-btn { --vi-bg: transparent; --vi-ink: var(--ak-ink3); --vi-ring: var(--ak-gold); width: 36px; height: 36px; margin-bottom: 1px; }
+  .ak-live { color: var(--ak-ink3); font-style: italic; }
+  /* аватар собеседника в «Чтении» — портрет или печать с инициалами */
+  .ak-face-ph { width: 36px; height: 36px; border-radius: 50%; overflow: hidden; display: grid; place-items: center; flex: none; background: #3A3128; color: var(--ak-gold);
+    font: 700 13px var(--ds-sans); box-shadow: inset 0 0 0 1.5px rgba(232, 188, 85, .45); }
+  .ak-face-ph img { width: 100%; height: 100%; object-fit: cover; filter: sepia(.25) contrast(1.05); }
   .ak-w { display: inline-block; white-space: pre; animation: ak-word .36s ease-out both; }
   @keyframes ak-word { from { opacity: 0; filter: blur(5px); transform: translateY(2px); } to { opacity: 1; filter: none; transform: none; } }
   .ak-caret { display: inline-block; width: 8px; height: 1.05em; margin-left: 2px; vertical-align: -2px; border-radius: 2px; background: var(--ak-gold); animation: ak-blink .9s steps(2) 3 both; }
@@ -252,9 +277,32 @@ function Words({ text }) {
 }
 // между репликами до ответа и после — черта с галочкой: дальше разбор без штрафа
 const Turn = () => <div className="ak-turn" data-testid="ask-turn" role="separator" aria-label="Ответ дан — дальше разбор без штрафа"><Check size={14} aria-hidden="true" /></div>;
-function Reply({ m, fresh }) {
+/* ответ после «печати» — с разметкой: **жирное**, списки «- …» и «1. …». Пока слова приходят потоком — простым текстом,
+   чтобы разметка не мигала */
+function inlineMd(t) {
+  return String(t).split(/(\*\*[^*]+\*\*)/g).map((p, i) => (/^\*\*[^*]+\*\*$/.test(p) ? <b key={i}>{p.slice(2, -2)}</b> : p));
+}
+function Rich({ text }) {
+  const blocks = String(text).trim().split(/\n{2,}/);
+  return blocks.map((b, i) => {
+    const lines = b.split('\n');
+    if (lines.every((l) => /^\s*([-•–]|\d+[.)])\s+/.test(l))) {
+      const ordered = /^\s*\d/.test(lines[0]);
+      const items = lines.map((l, k) => <li key={k}>{inlineMd(l.replace(/^\s*([-•–]|\d+[.)])\s+/, ''))}</li>);
+      return ordered ? <ol key={i}>{items}</ol> : <ul key={i}>{items}</ul>;
+    }
+    return <p key={i}>{lines.map((l, k) => <React.Fragment key={k}>{k > 0 && <br />}{inlineMd(l)}</React.Fragment>)}</p>;
+  });
+}
+function Reply({ m, fresh, onDone }) {
+  const [typing, setTyping] = useState(fresh);
+  useEffect(() => {
+    if (!fresh) return undefined;
+    const t = setTimeout(() => { setTyping(false); if (onDone) onDone(); }, 1900);
+    return () => clearTimeout(t);
+  }, [fresh]); // eslint-disable-line react-hooks/exhaustive-deps
   if (m.role === 'user') return <div className="ak-q" data-testid="ask-msg" data-role="user">{m.text}</div>;
-  return <div className="ak-a" data-testid="ask-msg" data-role="assistant">{fresh ? <Words text={m.text} /> : m.text}</div>;
+  return <div className={`ak-a${typing ? ' typing' : ''}`} data-testid="ask-msg" data-role="assistant">{typing ? <Words text={m.text.replace(/\*\*/g, '')} /> : <Rich text={m.text} />}</div>;
 }
 function Thinking() {
   const [k, setK] = useState(0);
@@ -311,7 +359,9 @@ function morph(dir, { card, ava, coin, shell, back, origin }) {
 /* context — задание (вид, условие, варианты, верный ответ, разбор, ответ ученика), mode — before|after,
    threadKey — карточка урока, onAsked(mode) — вопрос отправлен (до ответа урок отмечает подсказку),
    origin — ref на Инфлю в шапке урока: из неё карточка вырастает и в неё сворачивается */
-export default function AskPanel({ context, mode, threadKey, onAsked, onClose, origin, onDock }) {
+/* face — собеседник вместо Инфли (разговор с автором из «Чтения»): { name, sub, photo, initials }; onBuy — купить пакет
+   вопросов, не выходя из урока (src/ask-pack.js) → { ok, text, credits } */
+export default function AskPanel({ context, mode, threadKey, onAsked, onClose, origin, onDock, face = null, onBuy = null }) {
   const reduced = useReducedMotion();
   const wide = useMedia('(min-width: 1024px)');
   const [geo, setGeo] = useState(() => (typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(min-width: 1024px)').matches ? loadGeo() : null));
@@ -325,6 +375,10 @@ export default function AskPanel({ context, mode, threadKey, onAsked, onClose, o
   const [left, setLeft] = useState(null);
   const [fresh, setFresh] = useState(-1);
   const [flip, setFlip] = useState(0);
+  const [credits, setCredits] = useState(null);
+  const [outOf, setOutOf] = useState(false);
+  const [buying, setBuying] = useState(null);
+  const [live, setLive] = useState('');
   const [phase, setPhase] = useState('');
   const placed = wide && geo;
   const log = useRef(null);
@@ -349,6 +403,12 @@ export default function AskPanel({ context, mode, threadKey, onAsked, onClose, o
     done.then(onClose, onClose);
   };
   const closeRef = useRef(close); closeRef.current = close;
+  // сколько вопросов осталось — сразу при открытии (бесплатные на сегодня и купленные)
+  useEffect(() => {
+    const account = loadAccount(); if (!account) return;
+    fetch('/api/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify({ token: account.token, action: 'status' }) })
+      .then((r) => (r.ok ? r.json() : null)).then((d) => { if (d && typeof d.left === 'number') { setLeft(d.left); setCredits(d.credits || 0); setOutOf(d.left === 0 && !d.credits); } }).catch(() => {});
+  }, []);
   // уроку — стоит ли карточка на своём месте справа (тогда урок сдвинут влево) или её унесли
   useEffect(() => { if (onDock) onDock(!placed); }, [placed, onDock]);
   useEffect(() => {
@@ -414,14 +474,18 @@ export default function AskPanel({ context, mode, threadKey, onAsked, onClose, o
     const next = [...base, { role: 'user', text: question, mode }];
     save(next); setText(''); setBusy(true); setError(null);
     if (input.current) input.current.style.height = '';
-    if (onAsked) onAsked(mode);
     pending.current = question;
     try {
       const r = await postAsk({ token: account.token, mode, question, context, history });
       if (r.status === 200 && r.data && r.data.answer) {
         const done = [...next, { role: 'assistant', text: r.data.answer, mode }];
-        save(done); setFresh(done.length - 1); setLeft(r.data.left ?? null);
+        save(done); setFresh(done.length - 1); setLeft(r.data.left ?? null); if (r.data.credits != null) setCredits(r.data.credits);
+        // до ответа на задание вопрос — как подсказка; засчитываем, только когда Инфля ответила
+        if (onAsked) onAsked(mode);
         Audio.play('paper');
+      } else if (r.data && r.data.out) {
+        // бесплатные кончились, купленных нет — вопрос не ушёл: вернём его в поле, ниже — покупка
+        save(base); setText(question); setOutOf(true); setLeft(0); setCredits(0);
       } else {
         setError({ text: (r.data && r.data.error) || 'Не получилось — попробуйте ещё раз', off: !!(r.data && r.data.off), retry: r.status >= 500 && !(r.data && r.data.off) && !['auth', 'balance', 'model'].includes(r.data && r.data.kind) });
         if (r.data && r.data.left === 0) setLeft(0);
@@ -435,9 +499,18 @@ export default function AskPanel({ context, mode, threadKey, onAsked, onClose, o
     const cut = msgs[msgs.length - 1] && msgs[msgs.length - 1].role === 'user' ? msgs.slice(0, -1) : msgs;
     send(q, cut);
   };
-  const chips = mode === 'after' ? [wrong(context && context.ok), ...ASK_CHIPS.after.slice(1)] : ASK_CHIPS.before;
-  const empty = !msgs.length && !busy && !error;
-  const out = left === 0;
+  const chips = mode === 'after' ? [wrong(context && context.ok), ...ASK_CHIPS.after.slice(1)] : ASK_CHIPS[mode] || ASK_CHIPS.before;
+  const empty = !msgs.length && !busy && !error && !outOf;
+  const out = outOf;
+  const buyMore = async () => {
+    if (!onBuy || buying === 'busy') return;
+    setBuying('busy');
+    const r = await onBuy();
+    Audio.play(r.ok ? 'register' : 'down');
+    if (r.ok) { setCredits(r.credits); setOutOf(false); setBuying({ ok: true, text: r.text }); } else setBuying({ ok: false, text: r.text });
+  };
+  const ctxLine = mode === 'persona' ? context && context.quote : mode === 'book' ? context && context.text : context && context.prompt;
+  const quota = left == null ? null : left + (credits || 0);
   return (
     <div className={`ak${busy ? ' thinking' : ''}`} data-testid="ask-panel" data-mode={mode}>
       <style>{CSS}</style>
@@ -456,17 +529,22 @@ export default function AskPanel({ context, mode, threadKey, onAsked, onClose, o
         <i className="ak-grab" aria-hidden="true" {...dragProps('sheet')} />
         <header className="ak-head" data-testid="ask-head" title={wide ? 'Перетащите, чтобы подвинуть; двойной щелчок — на место' : undefined}
           onDoubleClick={wide ? redock : undefined} {...dragProps('move')}>
-          <span className="ak-ava" ref={ava} aria-hidden="true"><Mascot mood={busy ? 'think' : error ? 'cheer' : mode === 'after' && context && context.ok ? 'joy' : 'hello'} size={34} still={!busy} react={false} /></span>
-          <span className="ak-name">Инфля</span>
-          {mode === 'before'
-            ? <span className="ak-tag" data-testid="ask-hint-note" title="Вопрос до ответа — как подсказка: задание засчитается «с подсказкой» и вернётся в повторение. После ответа — без штрафа."><Lightbulb size={12} aria-hidden="true" />подсказка</span>
-            : <span className="ak-tag after" data-testid="ask-after-note" title="Ответ дан — спрашивайте без штрафа"><Check size={12} aria-hidden="true" />разбор</span>}
+          <span className="ak-ava" ref={ava} aria-hidden="true">{face
+            ? <span className="ak-face-ph">{face.photo ? <img src={face.photo} alt="" /> : face.initials}</span>
+            : <Mascot mood={busy ? 'think' : error ? 'cheer' : mode === 'after' && context && context.ok ? 'joy' : 'hello'} size={34} still={!busy} react={false} />}</span>
+          <span className="ak-name" data-testid="ask-name">{face ? face.name : 'Инфля'}</span>
+          {mode === 'before' && <span className="ak-tag" data-testid="ask-hint-note" title="Вопрос до ответа — как подсказка: задание засчитается «с подсказкой» и вернётся в повторение. После ответа — без штрафа."><Lightbulb size={12} aria-hidden="true" />подсказка</span>}
+          {mode === 'after' && <span className="ak-tag after" data-testid="ask-after-note" title="Ответ дан — спрашивайте без штрафа"><Check size={12} aria-hidden="true" />разбор</span>}
+          {face && face.sub && <span className="ak-tag after" data-testid="ask-face-sub">{face.sub}</span>}
           <span className="ak-sp" />
-          {left != null && <span className="ak-left" data-testid="ask-left" title="Осталось вопросов сегодня" aria-label={`Осталось вопросов сегодня: ${left}`}>{left}</span>}
+          {quota != null && (
+            <span className={`ak-quota${quota <= 3 ? ' low' : ''}`} data-testid="ask-left" title={`Бесплатных на сегодня: ${left}${credits ? `, купленных: ${credits}` : ''}`}
+              aria-label={`Осталось вопросов сегодня: ${left}${credits ? `, купленных: ${credits}` : ''}`}><i aria-hidden="true" />{quota}</span>
+          )}
           <button type="button" className="ak-x" aria-label="Закрыть разговор" data-testid="ask-close" onClick={close}><X size={17} /></button>
         </header>
         <div className="ak-log" ref={log} aria-live="polite">
-          {context && context.prompt && <div className="ak-ctx" data-testid="ask-context" title={context.prompt}><CornerDownRight size={13} aria-hidden="true" /><span>{context.prompt}</span></div>}
+          {ctxLine && <div className="ak-ctx" data-testid="ask-context" title={ctxLine}><CornerDownRight size={13} aria-hidden="true" /><span>{ctxLine}</span></div>}
           {empty && (
             <div className="ak-sugs" role="group" aria-label="Готовые вопросы">
               {chips.map((c, i) => (
@@ -490,7 +568,14 @@ export default function AskPanel({ context, mode, threadKey, onAsked, onClose, o
               {error.retry && <button type="button" onClick={retry} data-testid="ask-retry"><RotateCcw size={15} aria-hidden="true" />Ещё раз</button>}
             </div>
           )}
-          {out && !error && <div className="ak-err" role="status">На сегодня вопросы закончились — завтра снова.</div>}
+          {out && (
+            <div className="ak-out" role="status" data-testid="ask-out">
+              <b>Бесплатные вопросы на сегодня закончились</b>
+              <p>{onBuy ? 'Завтра снова будет 15. А сейчас можно купить ещё 10 — за монеты из лавки.' : 'Завтра снова будет 15. Ещё 10 вопросов — в лавке, во вкладке «Полезное».'}</p>
+              {onBuy && <button type="button" className="ak-buy" disabled={buying === 'busy'} onClick={buyMore} data-testid="ask-buy"><Mascot mood="hello" size={20} still react={false} />Купить 10 вопросов</button>}
+            </div>
+          )}
+          {buying && buying !== 'busy' && <div className={buying.ok ? 'ak-q' : 'ak-err'} role="status" data-testid="ask-buy-result">{buying.text}</div>}
         </div>
         <div className="ak-foot">
           {!empty && (
@@ -498,10 +583,14 @@ export default function AskPanel({ context, mode, threadKey, onAsked, onClose, o
               {chips.map((c, i) => <button key={c} type="button" className="ak-chip" style={{ animationDelay: `${i * 45}ms` }} disabled={busy || out} data-testid="ask-chip" onClick={() => send(c)}>{c}</button>)}
             </div>
           )}
+          {live && <div className="ak-live" aria-live="polite" data-testid="ask-live">{live}…</div>}
           <form className="ak-form" onSubmit={(e) => { e.preventDefault(); send(text); }}>
-            <textarea ref={input} rows={1} value={text} maxLength={MAX_Q} placeholder="Свой вопрос, без личных данных" aria-label="Вопрос Инфле" data-testid="ask-input" disabled={out}
+            <textarea ref={input} rows={1} value={text} maxLength={MAX_Q} placeholder={face ? 'Ваш вопрос автору, без личных данных' : 'Свой вопрос, без личных данных'} aria-label={face ? `Вопрос: ${face.name}` : 'Вопрос Инфле'} data-testid="ask-input" disabled={out}
               onChange={(e) => { setText(e.target.value); const el = e.target; el.style.height = 'auto'; el.style.height = `${Math.min(110, el.scrollHeight)}px`; }}
               onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(text); } }} />
+            {/* сказать голосом (src/voice-input.jsx): распознанное дописывается в поле — отправить можно, проверив текст */}
+            <VoiceButton disabled={out || busy} testid="ask-voice" onLive={setLive} onText={(t) => setText((x) => appendSpoken(x, t).slice(0, MAX_Q))}
+              onError={(why) => setError({ text: why })} />
             <button type="submit" key={flip} className={`ak-send${flip ? ' flip' : ''}`} aria-label="Спросить" disabled={busy || !text.trim() || out} data-testid="ask-send"><ArrowUp size={18} strokeWidth={2.6} /></button>
           </form>
         </div>

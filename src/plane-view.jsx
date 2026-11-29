@@ -121,7 +121,7 @@ const numOf = (v) => { const n = Number(String(v).replace(/\s/g, '').replace(','
    нет числовой плоскости, как в разборе»): касание одним пальцем или мышью — рисование (draw.down → true), щипок, средняя
    кнопка и режим «Двигать» (draw.hand) — сдвиг и масштаб; draw.overlay(P) — точки, линии и мазки ученика поверх графика.
    side — своя боковая панель (задание и кнопки) вместо ползунков модели. */
-export function PlaneViewer({ title, scene: scene0, caption = null, from = null, model = null, focus = null, report = null, onClose, draw = null, side = null, closeLabel = 'Закрыть', closeTestid = 'plane-close' }) {
+export function PlaneViewer({ title, scene: scene0, caption = null, from = null, model = null, focus = null, report = null, onClose, draw = null, side = null, closeLabel = 'Закрыть', closeTestid = 'plane-close', snap = null }) {
   // живая модель: значения ползунков, сцена по ним; сцена «как было» — по исходным
   const [vals, setVals] = useState(() => (model ? { ...model.values } : null));
   /* Замечание владельца 18.11, вечер: «анимаций нет, когда дёргаешь ползунки». Ползунок встаёт сразу, а модель
@@ -284,9 +284,13 @@ export function PlaneViewer({ title, scene: scene0, caption = null, from = null,
   const { w, h } = size;
   const P = toPx(v, w, h);
   const ready = w > 0 && h > 0;
-  const sxStep = ready ? niceStep(v.x1 - v.x0, w) : 1; const syStep = ready ? niceStep(v.y1 - v.y0, h) : 1;
+  /* шаг сетки не мельче шага точек (snap — «Нарисуй сам»): годы и починки — целые, и деления 0,2 года сбивали с толку
+     (жалоба 29.11, mx0ks4u1: «зачем тут такое деление на единицы»). Мелкая сетка — только если она крупнее шага точек */
+  const [snx, sny] = Array.isArray(snap) ? snap : [0, 0];
+  const sxStep = ready ? Math.max(niceStep(v.x1 - v.x0, w), snx || 0) : 1; const syStep = ready ? Math.max(niceStep(v.y1 - v.y0, h), sny || 0) : 1;
   const xt = ready ? ticks(v.x0, v.x1, sxStep) : []; const yt = ready ? ticks(v.y0, v.y1, syStep) : [];
-  const xm = ready ? ticks(v.x0, v.x1, sxStep / 5) : []; const ym = ready ? ticks(v.y0, v.y1, syStep / 5) : [];
+  const mxStep = Math.max(sxStep / 5, snx || 0); const myStep = Math.max(syStep / 5, sny || 0);
+  const xm = ready && mxStep < sxStep - 1e-9 ? ticks(v.x0, v.x1, mxStep) : []; const ym = ready && myStep < syStep - 1e-9 ? ticks(v.y0, v.y1, myStep) : [];
   // оси: x = 0 и y = 0, а уехали — деления у края экрана
   const axY = Math.max(16, Math.min(h - 22, P.y(0))); const axX = Math.max(8, Math.min(w - 8, P.x(0)));
   const path = (pts) => pts.map((q, i) => `${i ? 'L' : 'M'}${P.x(q.x).toFixed(1)},${P.y(q.y).toFixed(1)}`).join(' ');

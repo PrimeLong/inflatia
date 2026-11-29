@@ -416,6 +416,7 @@ export const DRAWS = [
     ],
   },
 ];
+// алмаз — свой график и свои шаги: src/learn/draw-gems.js (gemDraw), грузится только с уроком «Нарисуй сам»
 export const DRAW_BY_ID = Object.fromEntries(DRAWS.map((d) => [d.id, d]));
 export const DRAW_BY_UNIT = Object.fromEntries(DRAWS.map((d) => [d.unitId, d]));
 export const isDrawDone = (learn, id) => !!((learn && learn.draws) || {})[id];

@@ -71,6 +71,9 @@ export default defineConfig({
             /* модели графиков учебника (charts.js) — своим чанком: их читают и Путь (разбор графика, «Нарисуй сам», мини-игры),
                и учебник. В чанке course-core вместе с данными особых уроков он перевалил за 400 КБ (28.11, юнит «Своё дело») */
             { name: 'charts', test: /src[\\/]textbook[\\/]charts\.js$/, priority: 5, includeDependenciesRecursively: false },
+            /* данные особых уроков на алмаз — «Чтение» (вопросы, пересказы, что перед цитатой) и «Нарисуй сам» (свои графики
+               и шаги) — своим чанком: в course-core они перевели его за 400 КБ (29.11) */
+            { name: 'extras-data', test: /src[\\/]learn[\\/](reading|draws)\.js$/, priority: 5, includeDependenciesRecursively: false },
           ],
         },
       },
