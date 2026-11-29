@@ -152,12 +152,19 @@ describe('спросить Инфлю: сервис занят или сбоит
     expect(seen).toHaveLength(2);
     expect(pauses).toEqual([3000]);
   });
-  it('основная модель занята три раза подряд — отвечает запасная из ASK_MODEL', async () => {
+  it('основная модель занята (429) — сразу запасная из ASK_MODEL, без пауз; сбой (5xx) — сначала повторы', async () => {
     process.env.ASK_MODEL = 'deepseek/deepseek-chat, qwen/qwen-plus';
-    const seen = fake([bad(429), bad(503), bad(429), okReply('Ответ запасной модели.')]);
+    const pauses = []; setAskSleep(async (ms) => { pauses.push(ms); });
+    let seen = fake([bad(429, 'Превышен лимит запросов к провайдеру. Попробуйте позже или выберите другую модель'), okReply('Ответ запасной модели.')]);
     const token = await session();
     const r = await call(askHandler, { body: { token, question: 'Что такое цена?', context: CTX } });
     expect(r.status).toBe(200);
+    expect(r.data.answer).toBe('Ответ запасной модели.');
+    expect(seen.map((x) => x.body.model)).toEqual(['deepseek/deepseek-chat', 'qwen/qwen-plus']);
+    expect(pauses).toEqual([]);
+    seen = fake([bad(503), bad(502), bad(503), okReply('После сбоев.')]);
+    const r2 = await call(askHandler, { body: { token, question: 'Ещё вопрос', context: CTX } });
+    expect(r2.data.answer).toBe('После сбоев.');
     expect(seen.map((x) => x.body.model)).toEqual(['deepseek/deepseek-chat', 'deepseek/deepseek-chat', 'deepseek/deepseek-chat', 'qwen/qwen-plus']);
   });
   it('нет такой модели (404) — сразу к запасной; пустой ответ — ещё раз', async () => {
