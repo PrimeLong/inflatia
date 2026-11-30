@@ -5,7 +5,7 @@
 `public/people/` под именем из таблицы. После сборки на Vercel портрет появится сам —
 сайт отдаёт его со своего адреса, поэтому Википедия ученику не нужна.
 
-Сейчас лежит 45 из 49. Этот файл пишет команда `npm run people:export`.
+Сейчас лежит 48 из 49. Этот файл пишет команда `npm run people:export`.
 
 ## Как добавить портрет
 
@@ -33,7 +33,7 @@
 ## Подпись: автор и лицензия
 
 Подпись нужна **у каждого фото** — и для «Public domain» тоже: без автора, лицензии и ссылки фото не
-проходит проверку (`npm test`). Откройте [`credits.csv`](credits.csv) и заполните строку человека:
+не показывается на сайте — у человека остаётся медальон, пока строку не заполнят. Откройте [`credits.csv`](credits.csv) и заполните строку человека:
 `id;автор;лицензия;ссылка;заметка`. Например:
 
 ```
@@ -59,9 +59,9 @@ robbins;Имя Фамилия автора;CC BY-SA 4.0;https://commons.wikimedi
 | 7 | Карл Менгер | 1840–1921 | Люди ценности | `menger.jpg` | [статья](https://en.wikipedia.org/wiki/Carl_Menger) | ✓ menger.jpg, подпись есть |
 | 8 | Адам Смит | 1723–1790 | Люди ценности, Люди рынка | `smith.jpg` | [статья](https://en.wikipedia.org/wiki/Adam_Smith) | ✓ smith.jpg, подпись есть |
 | 9 | Фридрих Хайек | 1899–1992 | Люди ценности | `hayek.jpg` | [статья](https://en.wikipedia.org/wiki/Friedrich_Hayek) | ✓ hayek.jpg, подпись есть |
-| 10 | Ричард Кантильон | около 1680–1734 | Люди дела | `cantillon.jpg` | [статья](https://en.wikipedia.org/wiki/Richard_Cantillon) | — |
-| 11 | Жан-Батист Сэй | 1767–1832 | Люди дела | `say.jpg` | [статья](https://en.wikipedia.org/wiki/Jean-Baptiste_Say) | — |
-| 12 | Фрэнк Найт | 1885–1972 | Люди дела | `knight.jpg` | [статья](https://en.wikipedia.org/wiki/Frank_Knight) | — |
+| 10 | Ричард Кантильон | 1680–1734 | Люди дела | `cantillon.jpg` | [статья](https://en.wikipedia.org/wiki/Richard_Cantillon) | ✓ cantillon.jpg — **нет подписи: на сайте медальон** |
+| 11 | Жан-Батист Сэй | 1767–1832 | Люди дела | `say.jpg` | [статья](https://en.wikipedia.org/wiki/Jean-Baptiste_Say) | ✓ say.jpg — **нет подписи: на сайте медальон** |
+| 12 | Фрэнк Найт | 1885–1972 | Люди дела | `knight.jpg` | [статья](https://en.wikipedia.org/wiki/Frank_Knight) | ✓ knight.jpg — **нет подписи: на сайте медальон** |
 | 13 | Джон Бейтс Кларк | 1847–1938 | Люди труда | `clark.jpg` | [статья](https://en.wikipedia.org/wiki/John_Bates_Clark) | ✓ clark.jpg, подпись есть |
 | 14 | Джоан Робинсон | 1903–1983 | Люди труда, Люди бренда | `robinson.jpg` | [статья](https://en.wikipedia.org/wiki/Joan_Robinson) | ✓ robinson.jpg, подпись есть |
 | 15 | Гэри Беккер | 1930–2014 | Люди труда | `becker.jpg` | [статья](https://en.wikipedia.org/wiki/Gary_Becker) | ✓ becker.jpg, подпись есть |

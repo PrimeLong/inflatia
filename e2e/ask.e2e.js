@@ -87,13 +87,20 @@ test('«Спросить Инфлю»: до ответа — подсказка 
   await expect(panel).toHaveCount(0);
   await page.getByRole('button', { name: 'Дальше', exact: true }).click();
 
-  // следующее задание: сначала ответ, потом вопрос — «с подсказкой» не помечается
+  // следующее задание: сначала ответ, потом вопрос — «с подсказкой» не помечается. Разговор — один на урок (жалоба 01.12:
+  // «она не видит контекст, не помнит, что я писал»): прежние реплики на месте, новое задание — строкой-разделителем,
+  // а на сервер они уходят историей
   const secondId = await ex.getAttribute('data-id');
   await answerExercise(page);
   await page.getByTestId('ask-open').click();
+  await expect(panel.locator('[data-testid=ask-msg][data-role=assistant]')).toHaveCount(2);
+  await expect(panel.locator('[data-testid=ask-topic][data-now=true]')).toContainText('Теперь — задание');
   await panel.getByTestId('ask-chip').first().click();
-  await expect(panel.locator('[data-testid=ask-msg][data-role=assistant]')).toHaveCount(1);
+  await expect(panel.locator('[data-testid=ask-msg][data-role=assistant]')).toHaveCount(3);
+  await expect(panel.locator('[data-testid=ask-topic][data-now=true]')).toHaveCount(0);
+  await expect(panel.getByTestId('ask-topic')).toHaveCount(1);
   expect(sent[2].mode).toBe('after');
+  expect(sent[2].history.map((h) => h.role)).toEqual(['user', 'assistant', 'user', 'assistant']);
   expect(await hinted(page)).not.toContain(secondId);
   expect(errors).toEqual([]);
 });
@@ -348,7 +355,12 @@ test('«Слушай»: звонок в эфир — свой ответ, Инф
   await ex.getByRole('textbox', { name: 'Ваш ответ' }).fill('Билет бесплатный, но за него платят временем в очереди.');
   await page.getByRole('button', { name: 'Ответить', exact: true }).click();
   const grade = page.getByTestId('grade-box');
+  // пока Инфля проверяет — «Дальше» не нажать (жалоба 30.11, tr-radio-air-q)
+  await expect(page.getByTestId('lesson-next')).toBeDisabled();
+  await expect(page.getByTestId('lesson-next')).toHaveText('Инфля проверяет…');
   await expect(grade).toHaveAttribute('data-phase', 'done');
+  await expect(page.getByTestId('lesson-next')).toBeEnabled();
+  await expect(page.getByTestId('lesson-next')).toHaveText('Дальше');
   await expect(grade.getByTestId('grade-score')).toContainText('2');
   await expect(grade.getByTestId('grade-score')).toContainText('из 3');
   await expect(grade.getByTestId('grade-comment')).toContainText('от чего придётся отказаться');
@@ -557,9 +569,13 @@ test('голосовой ввод: полоса «Слушаю» с тем, чт
   await panel.getByTestId('ask-voice').click();
   const bar = page.getByTestId('ask-voice-bar');
   await expect(bar).toContainText('Слушаю');
+  await expect(page.getByTestId('ask-voice-clock')).toHaveText(/^0:0\d$/);
+  // что слышно — в самом разговоре, слово за словом; в полосе второго текста нет (жалоба 01.12)
   await page.evaluate(() => window.__say('почему угол', false));
-  await expect(page.getByTestId('ask-voice-heard')).toContainText('почему угол');
+  await expect(panel.getByTestId('ask-live-text')).toContainText('почему угол');
+  await expect(page.getByTestId('ask-voice-heard')).toHaveCount(0);
   await page.evaluate(() => window.__say('почему угол ограничен'));
+  await expect(panel.getByTestId('ask-live-text')).toHaveCount(0);
   // браузер сам закрыл сеанс (пауза) — запись идёт дальше: новый сеанс, полоса на месте
   await page.evaluate(() => window.__pause());
   await expect(bar).toBeVisible();
@@ -568,5 +584,51 @@ test('голосовой ввод: полоса «Слушаю» с тем, чт
   await page.getByTestId('ask-voice-done').click();
   await expect(bar).toHaveCount(0);
   await expect(panel.getByTestId('ask-input')).toHaveValue('Почему угол ограничен и что он теряет');
+  expect(errors).toEqual([]);
+});
+
+// «Сообщить об ошибке» голосом (пункт владельца 30.11, п. 11; жалоба 01.12: «уходит в троеточие, текст и в комментарии, и
+// внизу»): слышно — под полем, слово за словом; фраза готова — в поле, строка под ним пустеет; в полосе — только «Слушаю» и время
+test('сообщить об ошибке голосом: что слышно — под полем, готовая фраза — в поле, внизу текст не дублируется', async ({ page }) => {
+  await withTestFlag(page);
+  await seed(page);
+  await page.addInitScript(() => {
+    class FakeRec { constructor() { window.__rec = this; } start() { this.on = true; } stop() { this.on = false; setTimeout(() => this.onend && this.onend(), 0); } abort() { this.on = false; } }
+    window.SpeechRecognition = FakeRec; window.webkitSpeechRecognition = FakeRec;
+    const ev = (t, fin) => ({ resultIndex: 0, results: [Object.assign([{ transcript: t }], { isFinal: fin })] });
+    window.__say = (t, fin = true) => window.__rec.onresult(ev(t, fin));
+  });
+  const { errors } = await openApp(page, '/', '{}', { tab: 'path' });
+  await askMock(page);
+  await startLesson(page, 'sc-l1');
+  await page.getByTestId('report-flag').first().click();
+  await page.getByTestId('report-voice').click();
+  await expect(page.getByTestId('report-comment')).toHaveClass(/rp-on/);
+  await page.evaluate(() => window.__say('в ответе ошибка', false));
+  await expect(page.getByTestId('report-live')).toContainText('в ответе ошибка');
+  await expect(page.getByTestId('report-voice-bar')).toContainText('Текст появляется в поле');
+  await expect(page.getByTestId('report-voice-heard')).toHaveCount(0);
+  await page.evaluate(() => window.__say('в ответе ошибка в расчёте'));
+  await expect(page.getByTestId('report-comment')).toHaveValue('В ответе ошибка в расчёте');
+  await expect(page.getByTestId('report-live')).not.toContainText('ошибка');
+  await page.getByTestId('report-voice-done').click();
+  await expect(page.getByTestId('report-live')).toHaveCount(0);
+  await expect(page.getByTestId('report-comment')).not.toHaveClass(/rp-on/);
+  expect(errors).toEqual([]);
+});
+
+// калькулятор, когда числа — в эфире или в вариантах (жалоба 30.11, tr-radio-ask: «Где калькулятор?»): «шампунь 400 мл за 240
+// крон или 250 мл за 160», а среди вариантов — «Одинаково»
+test('калькулятор — и когда числа в эфире и в вариантах, а не в самом вопросе', async ({ page }) => {
+  await withTestFlag(page);
+  const { errors } = await openApp(page, '/', '{}', { tab: 'path' });
+  await expect(async () => {
+    await page.evaluate(() => window.dispatchEvent(new CustomEvent('inflatia:test-run', { detail: { lessonId: 'tr-radio', only: ['tr-radio-ask'] } })));
+    await expect(page.getByTestId('ex')).toHaveAttribute('data-id', 'tr-radio-ask', { timeout: 1500 });
+  }).toPass({ timeout: 15000 });
+  await page.getByTestId('calc-open').click();
+  await expect(page.getByTestId('calc-free')).toBeVisible();
+  await page.getByTestId('calc-open').click();
+  await expect(page.getByTestId('calc-free')).toHaveCount(0);
   expect(errors).toEqual([]);
 });

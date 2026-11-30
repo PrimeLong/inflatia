@@ -13,7 +13,7 @@ import { Button, IconButton, Card, Sheet, TopBar, Heading, DsRoot } from './ds.j
 import { dsThemeId } from './ds-tokens.js';
 import { loadAccount } from './account.jsx';
 import { askOn, preloadAsk } from './ask-on.js';
-import { VoiceButton, appendSpoken } from './voice-input.jsx';
+import { VoiceButton, LiveText, appendSpoken } from './voice-input.jsx';
 import { Mascot } from './mascot.jsx';
 // разговор с Инфлей о выделенном фрагменте учебника и книги (пункт владельца 29.11, п. 11: «нейросеть нужна и в учебник»)
 const AskPanel = React.lazy(() => import('./learn-ask.jsx'));
@@ -81,6 +81,7 @@ export function exerciseContext(inst, { lesson = null, resp = null, correct = ''
 export function ReportSheet({ context, onClose, reasons = REASONS, sub = null }) {
   const [reason, setReason] = useState(null);
   const [comment, setComment] = useState('');
+  const [live, setLive] = useState(''); const [listening, setListening] = useState(false); const [got, setGot] = useState(0);
   const [state, setState] = useState({ busy: false, done: false, error: '' });
   const account = loadAccount();
   const send = async () => {
@@ -119,12 +120,16 @@ export function ReportSheet({ context, onClose, reasons = REASONS, sub = null })
               </button>
             ))}
           </div>
+          <style>{VOICE_FIELD_CSS}</style>
           <label className="ds-label">Комментарий — необязательно
             <span style={{ position: 'relative', display: 'block' }}>
-              <textarea className="ds-field" rows={3} maxLength={1000} value={comment} onChange={(e) => setComment(e.target.value)} placeholder="Например: в ответе 25, а должно быть 20" style={{ resize: 'vertical', minHeight: 72, width: '100%', paddingRight: 50 }} />
+              <textarea className={`ds-field rp-comment${listening ? ' rp-on' : ''}${got ? ` rp-got${got % 2}` : ''}`} data-testid="report-comment" rows={3} maxLength={1000} value={comment} onChange={(e) => setComment(e.target.value)} placeholder="Например: в ответе 25, а должно быть 20" style={{ resize: 'vertical', minHeight: 72, width: '100%', paddingRight: 50 }} />
               {/* сказать голосом (пункт владельца 29.11, п. 10; src/voice-input.jsx) */}
-              <span style={{ position: 'absolute', right: 8, bottom: 8 }}><VoiceButton testid="report-voice" onText={(t) => setComment((c) => appendSpoken(c, t).slice(0, 1000))} /></span>
+              <span style={{ position: 'absolute', right: 8, bottom: 8 }}><VoiceButton testid="report-voice" onLive={setLive} onListen={setListening}
+                onText={(t) => { setComment((c) => appendSpoken(c, t).slice(0, 1000)); setGot((g) => g + 1); }} /></span>
             </span>
+            {/* слышно сейчас — под полем, слово за словом; фраза готова — она в поле (src/voice-input.jsx, LiveText) */}
+            {listening && <span className="rp-live"><LiveText text={live} testid="report-live" /></span>}
           </label>
           {isRude(comment) && <div role="alert" data-testid="report-rude" style={{ color: 'var(--ds-bad)', fontSize: 14, margin: '6px 0' }}>{RUDE_MESSAGE}</div>}
           {state.error && <div role="alert" style={{ color: 'var(--ds-bad)', fontSize: 14, margin: '6px 0' }}>{state.error}</div>}
@@ -235,6 +240,21 @@ export function QuoteReport({ context, scope = '.ln-textbook', askContext = null
     </span>
   );
 }
+/* голос в комментарии (пункт владельца 30.11, п. 11: «не нравится, как выглядит набор текста голосом — сделай редизайн»):
+   пока слушаем, поле — с мягким красным свечением, под ним бледно и слово за словом то, что слышно; готовая фраза ложится в
+   поле, и оно на миг подсвечивается — видно, куда ушёл текст */
+const VOICE_FIELD_CSS = `
+  .rp-comment { transition: box-shadow .25s, border-color .25s; padding-right: 52px; }
+  .rp-comment.rp-on { border-color: color-mix(in srgb, #D2503C 60%, var(--ds-rule2)); box-shadow: 0 0 0 4px color-mix(in srgb, #D2503C 14%, transparent); }
+  .rp-comment.rp-got0, .rp-comment.rp-got1 { animation: rp-got0 .7s ease-out; }
+  .rp-comment.rp-got1 { animation-name: rp-got1; }
+  @keyframes rp-got0 { 0% { background-color: color-mix(in srgb, var(--ds-ok) 16%, var(--ds-card)); } }
+  @keyframes rp-got1 { 0% { background-color: color-mix(in srgb, var(--ds-ok) 16%, var(--ds-card)); } }
+  .rp-live { display: block; margin: 8px 2px 0; padding: 8px 12px; border-radius: 12px; font: 400 15px/1.4 var(--ds-sans); color: var(--ds-ink);
+    background: color-mix(in srgb, #D2503C 7%, transparent); animation: rp-live-in .25s ease-out; --vi-live: var(--ds-ink); }
+  @keyframes rp-live-in { from { opacity: 0; transform: translateY(-4px); } }
+  @media (prefers-reduced-motion: reduce) { .rp-comment.rp-got0, .rp-comment.rp-got1, .rp-live { animation: none; } }
+`;
 export const REPORT_CSS = `
   /* цель касания — 44×44 (docs/mechanics.md, «Доступность»): флажок маленький, а площадка под палец — нет; отрицательное
      поле оставляет под значок в строке прежние 16 px, чтобы строка с флажком не выросла и не сдвинулась */

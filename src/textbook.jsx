@@ -8,7 +8,7 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 're
 import katex from 'katex';
 import 'katex/dist/katex.min.css';
 import { ArrowLeft, BookOpenText, BookOpen, Calculator, Gamepad2, Play, Check, RotateCcw, ChevronLeft, ChevronRight, Info, Target, ListChecks, TriangleAlert, Brain, ChevronDown, ChevronUp, ArrowDown, ArrowUp, Lightbulb, X, Lock } from 'lucide-react';
-import { COLOR, Audio, AudioControls, getPlayerId, syncProfile } from './MacroSimulator.jsx';
+import { COLOR, Audio, AudioControls, getPlayerId, syncProfile, learnMixNow } from './MacroSimulator.jsx';
 import { TrainerPage } from './trainer.jsx';
 import { TopBar, IconButton } from './ds.jsx';
 import { useWide, Engraving, Guilloche } from './ds-art.jsx';
@@ -2030,7 +2030,7 @@ function LearnToc({ ctx }) {
       <div className="tbl-parts">
         {TOC_LEVELS.map((lv) => (
           <section key={lv.id} className={`tbl-part${ctx.levelOpen(lv.id) ? '' : ' locked'}`} data-testid="tb-level-group" data-level={lv.id} data-locked={ctx.levelOpen(lv.id) ? undefined : 'true'}>
-            <h2 className="tbl-part-title"><span className="tbl-part-k">{!ctx.levelOpen(lv.id) && <Lock size={11} aria-hidden="true" style={{ marginRight: 4, verticalAlign: -1 }} />}Уровень {lv.no}<span className="tbl-sep"> · </span></span>{lv.title}</h2>
+            <h2 className="tbl-part-title lv" style={{ '--u': (placeOf((lv.chapters[0] || {}).id) || {}).color }}><span className="tbl-part-k" aria-hidden="true">{!ctx.levelOpen(lv.id) ? <Lock size={16} /> : <b>{lv.no}</b>}</span><span className="tbl-sep">Уровень {lv.no} · </span>{lv.title}</h2>
             <div className="tbl-level-text">{ctx.levelOpen(lv.id) ? lv.text : 'Откроется, когда вы дойдёте до этого уровня на Пути.'}</div>
             <div className="tbl-chs">
             {lv.chapters.map((c) => {
@@ -2063,7 +2063,8 @@ function LearnToc({ ctx }) {
                       {sp.total > 0 && <span data-testid="tb-ch-sections" data-done={sp.done} data-total={sp.total}>Разделы: <b>{sp.done}</b> из {sp.total}</span>}
                       {sc.total > 0 && <span data-testid="tb-ch-tasks" data-solved={sc.solved} data-total={sc.total}>Задачи: <b>{sc.solved}</b> из {sc.total}</span>}
                     </span>
-                    {share > 0 && share < 1 && <span className="tbl-ch-prog" aria-hidden="true"><i style={{ width: `${Math.round(share * 100)}%` }} /></span>}
+                    {/* полоса пройденного — у каждой главы (прочитанная — во всю ширину) */}
+                    <span className="tbl-ch-prog" aria-hidden="true"><i style={{ width: `${readMark ? 100 : Math.round(share * 100)}%` }} /></span>
                   </span>
                 </button>
               );
@@ -2271,7 +2272,7 @@ export function TextbookScreen({ onBack, onExit = null, resume = false, startPag
   useEffect(() => { trackDaily('textbook_open'); }, []);
   /* музыка в учебнике — «Волна»: экономики здесь нет, «по режиму экономики» неуместно (docs/mechanics.md, «Музыка»);
      закреплённое настроение не трогаем; в партии снова по режиму экономики (leaveWave в src/MacroSimulator.jsx) */
-  useEffect(() => { if (!Audio.nowPlaying().locked) Audio.setPlaylist('wave'); }, []);
+  useEffect(() => { if (!Audio.nowPlaying().locked) Audio.setPlaylist(learnMixNow()); }, []);
   const [progress, setProgress] = useState(loadProgress);
   /* Вкладка «Учебник» живёт по адресу (src/lib/route.js; docs/mechanics.md, «Адреса и история»): /book — оглавление,
      /book/<id главы> — глава; остальные страницы (повторение, приложения, экзамен) — записи истории с адресом /book.

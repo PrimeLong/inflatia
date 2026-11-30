@@ -42,8 +42,16 @@ export const VOICE_CSS = `
   @keyframes vi-bar { 0%, 100% { height: 6px; } 50% { height: 22px; } }
   .vi-bar-t { min-width: 0; }
   .vi-bar-t b { display: block; font: 700 12px/1.2 var(--ds-sans, system-ui); letter-spacing: .12em; text-transform: uppercase; color: #E8BC55; margin-bottom: 2px; }
-  .vi-bar-t span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; color: #F6EEDC; }
-  .vi-bar-t span.hint { color: rgba(246,238,220,.6); }
+  /* распознаваемое — последние слова целиком, без «…»: длинная фраза уходит влево, а не обрывается троеточием */
+  .vi-bar-t > span { display: block; color: #F6EEDC; }
+  .vi-bar-t > span.vi-heard { display: flex; justify-content: flex-end; overflow: hidden; white-space: nowrap; animation: vi-in .2s ease-out;
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 22px); mask-image: linear-gradient(90deg, transparent, #000 22px); }
+  .vi-bar-t > span.vi-heard > span { flex: none; }
+  @keyframes vi-in { from { opacity: .3; } }
+  .vi-clock { font-style: normal; font-variant-numeric: tabular-nums; color: rgba(246,238,220,.55); letter-spacing: .04em; margin-left: 6px; }
+  .vi-bar.slim { width: min(420px, calc(100vw - 24px)); }
+  .vi-wavebars i:nth-child(6) { animation-delay: .6s; } .vi-wavebars i:nth-child(7) { animation-delay: .72s; }
+  .vi-bar-t > span.hint { color: rgba(246,238,220,.6); }
   .vi-done { display: inline-flex; align-items: center; gap: 6px; border: 0; cursor: pointer; padding: 10px 14px; border-radius: 14px; background: #E8BC55; color: #1E1A17; font: 700 14px var(--ds-sans, system-ui); }
   .vi-done:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
   .vi-err { position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 2147483000; max-width: calc(100vw - 24px);
@@ -60,15 +68,19 @@ const WHY = {
 
 /* onText(phrase) — распознанная фраза (дописать в поле); onLive(interim) — что слышно прямо сейчас (если поле показывает сам);
    onError(text) — что не так; без onError ошибка видна плашкой внизу */
-export function VoiceButton({ onText, onLive, onError, disabled = false, className = '', label = 'Сказать голосом', testid = 'voice' }) {
+export function VoiceButton({ onText, onLive, onError, onListen, disabled = false, className = '', label = 'Сказать голосом', testid = 'voice' }) {
   const [on, setOn] = useState(false);
+  const [secs, setSecs] = useState(0);
   const [heard, setHeard] = useState('');
   const [hot, setHot] = useState(false);
   const [err, setErr] = useState('');
   const rec = useRef(null);
   const want = useRef(false); // ученик ещё не нажал «Готово»
   const restarts = useRef(0);
-  const cb = useRef({ onText, onLive, onError }); cb.current = { onText, onLive, onError };
+  const cb = useRef({ onText, onLive, onError, onListen }); cb.current = { onText, onLive, onError, onListen };
+  useEffect(() => { if (cb.current.onListen) cb.current.onListen(on); }, [on]);
+  // сколько уже слушаем — в полосе «Слушаю» (видно, что запись идёт, даже когда молчите)
+  useEffect(() => { if (!on) { setSecs(0); return undefined; } const t0 = Date.now(); const id = setInterval(() => setSecs(Math.floor((Date.now() - t0) / 1000)), 500); return () => clearInterval(id); }, [on]);
   const hotTimer = useRef(0);
   const finish = () => {
     want.current = false;
@@ -98,7 +110,9 @@ export function VoiceButton({ onText, onLive, onError, disabled = false, classNa
         if (e.results[i].isFinal) fin += t; else live += t;
       }
       setHot(true); clearTimeout(hotTimer.current); hotTimer.current = setTimeout(() => setHot(false), 700);
-      setHeard(live.trim() || fin.trim());
+      /* в полосе — только то, что ещё распознаётся: готовая фраза уже в поле, второй раз внизу её не держим (жалоба 01.12:
+         «текст уже в комментарии, а внизу он всё ещё есть; скажешь ещё — он весь исчезнет») */
+      setHeard(live.trim());
       if (cb.current.onLive) cb.current.onLive(live);
       if (fin.trim() && cb.current.onText) cb.current.onText(fin.trim());
     };
@@ -122,10 +136,16 @@ export function VoiceButton({ onText, onLive, onError, disabled = false, classNa
     want.current = true; restarts.current = 0; setErr('');
     try { listen(); setOn(true); } catch { want.current = false; setOn(false); fail('Не получилось включить микрофон — попробуйте ещё раз'); }
   };
+  /* поле само показывает, что слышно (onLive), — полоса короткая: волна, «Слушаю», время и «Готово», без второго текста
+     (жалоба 01.12, «Сообщить об ошибке»: «то, что говорю, уходит в троеточие; текст должен появляться плавно») */
+  const inField = !!onLive;
+  const clock = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
   const bar = on && typeof document !== 'undefined' ? createPortal(
-    <div className={`vi-bar${hot ? ' hot' : ''}`} role="status" aria-live="polite" data-testid={`${testid}-bar`}>
-      <span className="vi-wavebars" aria-hidden="true"><i /><i /><i /><i /><i /></span>
-      <span className="vi-bar-t"><b>Слушаю</b>{heard ? <span data-testid={`${testid}-heard`}>{heard}</span> : <span className="hint">Говорите сколько нужно — паузы не мешают</span>}</span>
+    <div className={`vi-bar${hot ? ' hot' : ''}${inField ? ' slim' : ''}`} role="status" aria-live="polite" data-testid={`${testid}-bar`}>
+      <span className="vi-wavebars" aria-hidden="true"><i /><i /><i /><i /><i /><i /><i /></span>
+      <span className="vi-bar-t"><b>Слушаю <em className="vi-clock" data-testid={`${testid}-clock`}>{clock}</em></b>
+        {!inField && heard ? <span className="vi-heard" data-testid={`${testid}-heard`}><span>{heard}</span></span>
+          : <span className="hint">{inField ? 'Текст появляется в поле — паузы не мешают' : 'Говорите сколько нужно — паузы не мешают'}</span>}</span>
       <button type="button" className="vi-done" onClick={finish} data-testid={`${testid}-done`}><Check size={16} aria-hidden="true" />Готово</button>
     </div>, document.body) : null;
   const errBox = err && typeof document !== 'undefined' ? createPortal(<div className="vi-err" role="alert" data-testid={`${testid}-error`}>{err}</div>, document.body) : null;
@@ -138,6 +158,26 @@ export function VoiceButton({ onText, onLive, onError, disabled = false, classNa
       </button>
       {bar}{errBox}
     </>
+  );
+}
+
+/* что слышно прямо сейчас — в самом поле, бледно, слово за словом (каждое новое проявляется), с мигающей кареткой; фраза
+   готова — уходит в текст поля, а эта строка пустеет (жалоба 01.12: «текст должен идти и появляться плавно») */
+export const LIVE_CSS = `
+  .vi-live-line { display: block; min-height: 1.35em; font-style: italic; color: var(--vi-live, currentColor); opacity: .62; overflow-wrap: anywhere; }
+  .vi-live-line i { font-style: inherit; animation: vi-word .28s ease-out both; }
+  @keyframes vi-word { from { opacity: 0; filter: blur(3px); } }
+  .vi-caret { display: inline-block; width: 2px; height: 1.05em; margin-left: 2px; vertical-align: -2px; background: var(--vi-on, #D2503C); border-radius: 1px; animation: vi-blink 1s steps(1) infinite; }
+  @keyframes vi-blink { 50% { opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .vi-live-line i { animation: none; } .vi-caret { animation: none; } }
+`;
+export function LiveText({ text, testid = 'voice-live', className = '' }) {
+  const words = String(text || '').trim().split(/\s+/).filter(Boolean);
+  return (
+    <span className={`vi-live-line${className ? ` ${className}` : ''}`} aria-live="polite" data-testid={testid}>
+      <style>{LIVE_CSS}</style>
+      {words.map((w, i) => <i key={i}>{w}{' '}</i>)}<span className="vi-caret" aria-hidden="true" />
+    </span>
   );
 }
 

@@ -4,7 +4,7 @@ import { test, expect } from '@playwright/test';
 import fs from 'node:fs';
 import { BOOK_BY_ID, bookSpeech, passageAt, passageStart } from '../src/learn/shelf.js';
 import { PEOPLE } from '../src/learn/people.js';
-import { listPeoplePhotos, readPhotoCredits } from '../scripts/voice-files-plugin.js';
+import { readPhotoCredits, shownPeoplePhotos } from '../scripts/voice-files-plugin.js';
 import { openApp, openTab, pathNode, installHooks, showUnit, startLesson } from './helpers.js';
 
 installHooks();
@@ -310,9 +310,11 @@ test('«Персоналии» — урок на дороге юнита: три
     await pg.locator('[data-testid=people-opt][data-ok="true"]').click();
     await expect(page.getByTestId('people-feedback')).toHaveAttribute('data-ok', 'true');
     // на первом человеке назад некуда; со второго — «Назад»: прошлый человек с его ответом и разбором
-    if (id === 'robbins') await expect(page.getByTestId('people-back')).toBeDisabled();
+    // «Назад» — стрелкой у шкалы наверху (нижней кнопки нет)
+    await expect(page.getByTestId('people-back')).toHaveCount(0);
+    if (id === 'robbins') await expect(page.getByTestId('lesson-back')).toHaveCount(0);
     if (id === 'malthus') {
-      await page.getByTestId('people-back').click();
+      await page.getByTestId('lesson-back').click();
       await expect(view.getByTestId('people-page')).toHaveAttribute('data-person', 'robbins');
       await expect(page.getByTestId('people-feedback')).toHaveAttribute('data-ok', 'true');
       await expect(page.getByTestId('people-next')).toBeEnabled();
@@ -714,7 +716,9 @@ test('«Разбор графика» — остановка на дороге �
   await expect(g).toHaveAttribute('data-id', 'graph-ppf');
   // первый шаг — оси в фокусе; дальше на каждом шаге новое — подсвечено
   await expect(g.locator('[data-testid=graph-el][data-el="axes"]')).toHaveAttribute('data-on', 'true');
-  await expect(g.getByTestId('graph-back')).toBeDisabled();
+  // «Назад» — только стрелкой у шкалы шагов наверху: на первом шаге её нет, нижней кнопки нет (жалоба 01.12)
+  await expect(g.getByTestId('graph-back')).toHaveCount(0);
+  await expect(g.getByTestId('lesson-back')).toHaveCount(0);
   // пожаловаться на разбор — кнопкой «Ошибка?» в шапке; причины — про объяснение и график, а не про ответ
   await expect(g.getByTestId('report-flag')).toBeVisible();
   await g.getByTestId('report-flag').click();
@@ -729,8 +733,8 @@ test('«Разбор графика» — остановка на дороге �
   await g.getByTestId('graph-next').click();
   await expect(g.locator('[data-testid=graph-el][data-el="pt:A"]')).toHaveAttribute('data-on', 'true');
   await expect(g.locator('[data-testid=graph-el][data-el="PPF"]')).toHaveAttribute('data-on', 'false');
-  // назад — на шаг раньше
-  await g.getByTestId('graph-back').click();
+  // назад — на шаг раньше, стрелкой у шкалы шагов
+  await g.getByTestId('lesson-back').click();
   await expect(g.getByTestId('graph-text')).toContainText('Шаг 2 из 8');
   for (let k = 2; k < 8; k += 1) await g.getByTestId('graph-next').click();
   await expect(g.getByTestId('graph-next')).toHaveText(/К вопросу/);
@@ -762,8 +766,41 @@ test('«Разбор графика» — остановка на дороге �
   await expect(btn).toHaveAttribute('data-graph', 'graph-ppf');
   await btn.click();
   await expect(page.getByTestId('graph-lesson')).toBeVisible();
-  await page.getByTestId('graph-close').click();
+  // открыли из урока — «Вернуться к уроку» словами, как в учебнике (жалоба 01.12)
+  await expect(page.getByTestId('graph-return')).toHaveText('Вернуться к уроку');
+  await page.getByTestId('graph-return').click();
   await expect(page.getByTestId('graph-lesson')).toHaveCount(0);
+  await expect(page.getByTestId('lesson')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+// жалоба 01.12 (bz-i2 → graph-business): «прошёл целый урок разбора через другой урок — никакой награды, и „к нему можно
+// вернуться“, хотя он закрыт»: разобранный до конца впервые из урока — засчитан, с опытом, «Вернуться к уроку»
+test('«Разбор графика» из урока: пройден впервые до конца — опыт и отметка на дороге, внизу «Вернуться к уроку»', async ({ page }) => {
+  await page.addInitScript(() => {
+    if (localStorage.getItem('ems-textbook-v1')) return;
+    const at = Date.now() - 86400000;
+    const ids = ['sc-i1', 'sc-i1b', 'sc-l1', 'sc-l2'];
+    localStorage.setItem('ems-textbook-v1', JSON.stringify({ learn: { lessons: Object.fromEntries(ids.map((id) => [id, { at, runs: 1, best: 90 }])) } }));
+  });
+  const { errors } = await openApp(page, '/', '{}', { tab: 'path' });
+  await page.locator('[data-testid=path-lesson][data-lesson="sc-i2"]').click();
+  await page.getByTestId('lesson-start').click();
+  const btn = page.getByTestId('lesson').getByTestId('graph-open');
+  await btn.click();
+  const g = page.getByTestId('graph-lesson');
+  await expect(g).toBeVisible();
+  for (let k = 0; k < 8; k += 1) await g.getByTestId('graph-next').click();
+  await expect(g).toHaveAttribute('data-phase', 'quiz');
+  // на вопросе — «На весь экран» на месте
+  await expect(g.getByTestId('graph-full')).toBeVisible();
+  await g.locator('[data-testid=graph-opt][data-ok="true"]').click();
+  await g.getByTestId('graph-check').click();
+  await g.getByTestId('graph-next').click();
+  await expect(g.getByTestId('graph-done').getByTestId('extra-result').getByTestId('result-xp')).toContainText('+10');
+  await expect(g.getByTestId('graph-finish')).toHaveText('Вернуться к уроку');
+  await expect.poll(() => page.evaluate(() => !!((JSON.parse(localStorage.getItem('ems-textbook-v1') || '{}').learn || {}).graphs || {})['graph-ppf'])).toBe(true);
+  await g.getByTestId('graph-finish').click();
   await expect(page.getByTestId('lesson')).toBeVisible();
   expect(errors).toEqual([]);
 });
@@ -863,7 +900,8 @@ test('«Персоналии на ПК»: страница в две колон�
 
 test('«Персоналии»: портрет — свой файл из public/people с подписью из people/credits.csv; нет файла — медальон; Википедию не спрашиваем', async ({ page }) => {
   // что лежит в public/people и что написано в people/credits.csv — тем же разбором, что и при сборке
-  const files = listPeoplePhotos();
+  // на сайте — только фото с подписью (people/credits.csv): без неё — медальон
+  const files = shownPeoplePhotos().files;
   const credits = readPhotoCredits();
   // знакомый, вернувшийся в другом юните, в галерее один
   const everyone = [...new Map(PEOPLE.flatMap((g) => g.people).map((p) => [p.id, p])).values()];

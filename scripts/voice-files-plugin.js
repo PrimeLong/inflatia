@@ -52,6 +52,16 @@ export function parseCredits(text) {
   return out;
 }
 export const readPhotoCredits = (file = CREDITS) => (fs.existsSync(file) ? parseCredits(fs.readFileSync(file, 'utf8')) : {});
+/* на сайт идут только фото с подписью — автор, лицензия и https-ссылка (people/README.md, «Подпись»). Фото положили,
+   а строку в credits.csv не заполнили — у человека медальон, пока подписи нет: чужое фото без автора и лицензии ученик
+   не увидит (так 1.12.2026 было с Кантильоном, Сэем и Найтом — источник не указан). Такие id — в pending. */
+const credited = (c) => !!(c && c.author && c.license && c.source);
+export function shownPeoplePhotos(dir = PEOPLE_DIR, file = CREDITS) {
+  const all = listPeoplePhotos(dir); const credits = readPhotoCredits(file);
+  const files = {}; const pending = [];
+  Object.entries(all).forEach(([id, f]) => { if (credited(credits[id])) files[id] = f; else pending.push(id); });
+  return { files, credits, pending };
+}
 
 // записи пьес: id пьесы (имя файла без .mp3, маленькими буквами) — как в src/audio/tracks.js
 export const listMusicFiles = (dir = MUSIC_DIR) => [...new Set(listVoiceFiles(dir).map((f) => f.trim().toLowerCase()))].sort();
@@ -59,7 +69,7 @@ export const listMusicFiles = (dir = MUSIC_DIR) => [...new Set(listVoiceFiles(di
 const LISTS = {
   'virtual:voice-files': { watch: [VOICE_DIR], value: () => listVoiceFiles() },
   'virtual:book-audio': { watch: [BOOKS_DIR], value: () => listBookAudio() },
-  'virtual:people-files': { watch: [PEOPLE_DIR, CREDITS], value: () => ({ files: listPeoplePhotos(), credits: readPhotoCredits() }) },
+  'virtual:people-files': { watch: [PEOPLE_DIR, CREDITS], value: () => { const { files, credits } = shownPeoplePhotos(); return { files, credits }; } },
   'virtual:music-files': { watch: [MUSIC_DIR], value: () => listMusicFiles() },
 };
 

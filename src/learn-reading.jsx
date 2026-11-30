@@ -26,7 +26,7 @@ import { ExtraResult, payExtra } from './learn-extra-result.jsx';
 
 const CSS = `
   .rd-root { position: fixed; inset: 0; z-index: 300; overflow-y: auto; overscroll-behavior: contain; color: var(--ds-ink);
-    background: radial-gradient(120% 80% at 50% 0%, color-mix(in srgb, var(--rd) 7%, var(--ds-paper)) 0%, var(--ds-paper) 60%), var(--ds-paper); }
+    background: var(--ds-paper); }
   .rd-top { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 10px; padding: 10px 14px;
     background: color-mix(in srgb, var(--ds-paper) 88%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--ds-rule2); }
   .rd-title { flex: 1; min-width: 0; font: 700 15px var(--ds-head); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

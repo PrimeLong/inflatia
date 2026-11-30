@@ -537,6 +537,32 @@ test('лига: неделя кончилась — церемония «Ито�
   expect(errors).toEqual([]);
 });
 
+// пункт владельца 30.11, п. 6: «на телефоне при входе проиграли, что я на 17-м месте и понижен, хотя я на 5-м, — и тут же
+// исчезло»: до синхронизации на устройстве лишь часть опыта недели — итоги лиги ждут, пока профиль с сервера не приедет
+test('лига: у аккаунта итоги недели — только после синхронизации с сервером; связи нет — сцены нет', async ({ page }) => {
+  await withTestFlag(page);
+  await page.clock.setFixedTime(new Date('2026-10-19T10:00:00Z'));
+  await page.addInitScript(() => {
+    localStorage.setItem('ems-celebrate-test', '1');
+    localStorage.setItem('ems-account', JSON.stringify({ login: 'synthetic-user', token: 'synthetic-token' }));
+    if (localStorage.getItem('ems-textbook-v1')) return;
+    localStorage.setItem('ems-celebrated', '{}');
+    const at = Date.parse('2026-10-12T08:00:00Z');
+    localStorage.setItem('ems-textbook-v1', JSON.stringify({ learn: { lessons: { 'sc-i1': { at, runs: 1, best: 90 }, 'sc-i1b': { at, runs: 1, best: 90 } }, xp: { '2026-10-12': 900 }, done: { '2026-10-12': 1 } } }));
+  });
+  const { errors } = await openApp(page, '/', '{}', { tab: 'path' });
+  // синхронизация не прошла (сервер недоступен) — места недели не знаем: сцены нет
+  await page.route('**/api/solo', async (r) => {
+    const b = r.request().postDataJSON() || {};
+    return b.action === 'progress' ? r.fulfill({ status: 503, contentType: 'application/json', body: '{"error":"down"}' }) : r.fallback();
+  });
+  await page.reload();
+  await expect(page.getByTestId('path')).toBeVisible();
+  await page.waitForTimeout(1500);
+  await expect(page.getByTestId('celebrate')).toHaveCount(0);
+  expect(errors.filter((e) => !/503|Failed to load resource/.test(e))).toEqual([]);
+});
+
 test('открытия: новичку лиги, лавка, копилка и сад открываются по урокам; открытие — сцена «Открылось»', async ({ page }) => {
   // замки и церемонии в автотесте включаются явно
   await page.addInitScript(() => {
@@ -902,7 +928,7 @@ test('юнит пройден — после «Дальше» на итогах 
   const { errors } = await openApp(page, '/', '{}', { tab: 'path' });
   await expect(page.getByTestId('chest')).toHaveCount(0);
   // урок, который ничего не завершает (повтор первого), сундук не открывает
-  await startLesson(page, 'sc-i1', /Повторить/);
+  await startLesson(page, 'sc-i1', /Пройти ещё раз/);
   await playLesson(page);
   await page.getByTestId('lesson-result').getByRole('button', { name: 'Дальше', exact: true }).click();
   await expect(page.getByTestId('lesson')).toHaveCount(0);
@@ -975,7 +1001,7 @@ test('после урока: «Забег с другом?» — компакт�
     localStorage.setItem('ems-textbook-v1', JSON.stringify({ learn: { lessons: { 'sc-i1': { at: Date.now() - 86400000, runs: 1, best: 90 }, 'sc-i1b': { at: Date.now() - 86400000, runs: 1, best: 90 } } } }));
   });
   const { errors } = await openApp(page, '/', accountApi, { tab: 'path' });
-  await startLesson(page, 'sc-l1', /Начать|Повторить/);
+  await startLesson(page, 'sc-l1', /Начать|Пройти ещё раз/);
   await playLesson(page);
   const offer = page.getByTestId('race-offer');
   await offer.scrollIntoViewIfNeeded();
@@ -1012,7 +1038,7 @@ test('после урока: «Забег с другом?» — «Больше 
     localStorage.setItem('ems-textbook-v1', JSON.stringify({ learn: { lessons: { 'sc-i1': { at: Date.now() - 86400000, runs: 1, best: 90 }, 'sc-i1b': { at: Date.now() - 86400000, runs: 1, best: 90 } } } }));
   });
   const { errors } = await openApp(page, '/', accountApi, { tab: 'path' });
-  await startLesson(page, 'sc-l1', /Начать|Повторить/);
+  await startLesson(page, 'sc-l1', /Начать|Пройти ещё раз/);
   await playLesson(page);
   const offer = page.getByTestId('race-offer');
   await offer.scrollIntoViewIfNeeded();
@@ -1022,7 +1048,7 @@ test('после урока: «Забег с другом?» — «Больше 
   // следующий урок — карточки нет (хотя автотест просит её каждый раз)
   await page.evaluate(() => localStorage.removeItem('ems-race-offer'));
   await page.goto('/', { waitUntil: 'networkidle' });
-  await startLesson(page, 'sc-l1', /Начать|Повторить/);
+  await startLesson(page, 'sc-l1', /Начать|Пройти ещё раз/);
   await playLesson(page);
   await expect(page.getByTestId('lesson-result')).toBeVisible();
   await expect(page.getByTestId('race-offer')).toHaveCount(0);

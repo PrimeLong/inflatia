@@ -21,7 +21,7 @@ import { isChunkError, reloadOnce, reloadPending } from './lib/chunk-reload.js';
 import { checkReturn } from './lib/retention.js';
 import {
   DS_THEMES, appColors, learnThemeId, dsThemeId, learnMusic, learnSfx, worldMusic, setWorldMusic, worldSfx,
-  setWorldSfx, worldVolume, setWorldVolume, worldThemeId, setWorldTheme, setLearnMusic, setLearnSfx, musicLikes, toggleMusicLike, musicDislikes, toggleMusicDislike, MOOD_TINT, setMusicPaused,
+  setWorldSfx, worldVolume, setWorldVolume, learnMix, setLearnMix, worldThemeId, setWorldTheme, setLearnMusic, setLearnSfx, musicLikes, toggleMusicLike, musicDislikes, toggleMusicDislike, MOOD_TINT, setMusicPaused,
 } from './ds-tokens.js';
 import { DsRoot, Tabs } from './ds.jsx';
 import {
@@ -522,7 +522,7 @@ export const playerCss = () => `
   .mp.sheet.out { animation: mp-sheet-out .22s cubic-bezier(.4,0,.8,.4) forwards; }
   .mp.sheet.pulling { transition: none; animation: none; }
   @keyframes mp-sheet-in { from { opacity: 0; transform: translateY(36px); } }
-  @keyframes mp-sheet-out { to { opacity: 0; transform: translateY(48px); } }
+  @keyframes mp-sheet-out { from { opacity: var(--mp-po, 1); transform: translateY(var(--mp-py, 0px)); } to { opacity: 0; transform: translateY(calc(var(--mp-py, 0px) + 48px)); } }
   /* живой свет: три размытых пятна цвета настроения медленно плывут за содержимым */
   .mp-aura { position: absolute; inset: 0; z-index: -1; overflow: hidden; border-radius: inherit; pointer-events: none; }
   .mp-aura i { position: absolute; width: 220px; height: 220px; border-radius: 50%; filter: blur(46px); opacity: .34; background: var(--mp); animation: mp-float 14s ease-in-out infinite alternate; }
@@ -693,6 +693,9 @@ function MusicTime({ np }) {
 }
 
 /* «Волна» играет в учебнике; в партии музыка снова следует за экономикой (docs/mechanics.md, «Музыка») */
+/* микс обучения после перезагрузки — тот, что выбрали (ds-tokens learnMix); пропал из списка (пластинку вернули, классики
+   нет) — «Волна» */
+export const learnMixNow = () => { const m = learnMix(); const meta = Audio.meta && Audio.meta(); return m !== 'wave' && meta && meta.MOOD_LABEL && !meta.MOOD_LABEL[m] ? 'wave' : m; };
 export const leaveWave = () => { if (Audio.loaded() && Audio.nowPlaying().locked === 'wave') Audio.setPlaylist(null); };
 
 /* wave — экран без экономики (учебник): вместо «По режиму экономики» — «Волна», пьесы сами сменяют друг друга;
@@ -711,18 +714,25 @@ export function AudioControls({ wave = false, buttonStyle = null, learn = false,
   const { open, setOpen, toggle, btnRef, pos } = useExclusiveDropdown(DD_WIDTH);
   /* закрытие — тоже с анимацией (пункт владельца 21.11, п. 4: «нет анимации у закрытия проигрывателя»): панель ещё 200 мс
      на экране и уходит так же, как пришла, — вниз и в прозрачность; «Уменьшить движение» — сразу */
+  /* вспышка на закрытии (пункт владельца 30.11, п. 4: «затухает, на долю секунды вспыхивает и снова затухает»): в кадре,
+     где open уже false, а leaving ещё не true, панель снималась и тут же ставилась заново — с полной яркостью; теперь в
+     этом кадре её держит wasOpen (ref обновляется после отрисовки), и уход идёт на том же элементе. Смахнули вниз на
+     телефоне — уход начинается оттуда, где панель отпустили (--mp-py, --mp-po), а не с полной яркости на месте */
   const [leaving, setLeaving] = useState(false);
+  const [, bump] = useState(0);
   const wasOpen = React.useRef(open);
+  const lastPull = React.useRef(0);
   React.useEffect(() => {
     const was = wasOpen.current; wasOpen.current = open;
-    if (open) { setLeaving(false); return undefined; }
+    if (open) { setLeaving(false); lastPull.current = 0; return undefined; }
     if (!was) return undefined;
     const calm = typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (calm) return undefined;
+    if (calm) { bump((n) => n + 1); return undefined; }
     setLeaving(true);
-    const t = window.setTimeout(() => setLeaving(false), 200);
+    const t = window.setTimeout(() => { setLeaving(false); lastPull.current = 0; }, 230);
     return () => window.clearTimeout(t);
   }, [open]);
+  const mounted = open || leaving || wasOpen.current;
   /* панель — в портале на body: внутри плашки музыки и шапки урока есть transform, и position: fixed считался бы от них
      (на телефоне панель уезжала за верх экрана). Тема урока и шрифты переезжают с кнопки на обёртку портала */
   const portalTarget = typeof document !== 'undefined' ? document.body : null;
@@ -757,8 +767,8 @@ export function AudioControls({ wave = false, buttonStyle = null, learn = false,
       const move = (ev) => { dy = Math.max(0, ev.clientY - y0); setPull(dy); };
       const up = () => {
         window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up);
+        if (dy > 70) { lastPull.current = dy; Audio.play('click'); setOpen(false); }
         setPull(0);
-        if (dy > 70) { Audio.play('click'); setOpen(false); }
       };
       window.addEventListener('pointermove', move); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
       e.preventDefault();
@@ -792,7 +802,7 @@ export function AudioControls({ wave = false, buttonStyle = null, learn = false,
   const waveNow = wave && (!np.locked || np.locked === 'wave');
   // место, куда панель перетащили на ПК, на телефоне не действует: там она всегда во всю ширину над плашкой
   const dragPos = sheet ? null : drag;
-  React.useEffect(() => { if (open && wave && Audio.loaded() && !Audio.nowPlaying().locked) Audio.setPlaylist('wave'); }, [open, wave]);
+  React.useEffect(() => { if (open && wave && Audio.loaded() && !Audio.nowPlaying().locked) Audio.setPlaylist(learnMixNow()); }, [open, wave]);
   const list = waveNow ? [] : Audio.playlist();
   // названия настроений приезжают вместе с движком (см. audio/lazy.js)
   const { MOOD_LABEL = {}, TRACKS: TRACK_META = {} } = Audio.meta() || {};
@@ -809,11 +819,12 @@ export function AudioControls({ wave = false, buttonStyle = null, learn = false,
         aria-expanded={open} onClick={() => { Audio.prime(); Audio.play('click'); toggle(); }}>
         {icon ? React.createElement(icon, { size: 17, 'aria-hidden': true }) : anyOn ? <Volume2 size={14} /> : <VolumeX size={14} color={COLOR.faint} />}
       </button>
-      {(open || leaving) && portalTarget && createPortal(
+      {mounted && portalTarget && createPortal(
         <div className="mp-portal" data-skin={host.skin || undefined} style={host.vars}>
         <div ref={panelRef} className={`mp${sheet ? ' sheet' : ''}${pull ? ' pulling' : ''}${dragging ? ' dragging' : ''}${music ? ' playing' : ''}${!open ? ' out' : ''}`} data-sheet={sheet ? 'true' : undefined} data-testid={open ? 'music-panel' : 'music-panel-out'} data-closing={!open ? 'true' : undefined} data-moved={dragPos ? 'true' : 'false'} role="dialog" aria-label="Сейчас играет"
           style={{ top: dragPos ? dragPos.top : pos.top, bottom: dragPos ? 'auto' : pos.bottom, left: dragPos ? dragPos.left : pos.left, width: DD_WIDTH, zIndex: 1300, maxHeight: dragPos ? `calc(100vh - ${Math.round(dragPos.top) + 8}px)` : pos.maxHeight,
             ...(pull ? { transform: `translateY(${pull}px)`, opacity: Math.max(0.4, 1 - pull / 260) } : null),
+            ...(!open && lastPull.current ? { '--mp-py': `${lastPull.current}px`, '--mp-po': Math.max(0.4, 1 - lastPull.current / 260) } : null),
             '--mp': MOOD_TINT[np.mood] || MOOD_TINT.calm, '--mp2': `color-mix(in srgb, ${MOOD_TINT[np.mood] || MOOD_TINT.calm} 55%, #6A5BFF)` }}>
           <style>{playerCss()}</style>
           <div className="mp-aura" aria-hidden="true"><i /><i /><i /></div>
@@ -878,7 +889,7 @@ export function AudioControls({ wave = false, buttonStyle = null, learn = false,
                 const cur = (waveNow ? 'wave' : np.locked || 'auto') === id;
                 return (
                   <button key={id} type="button" role="radio" aria-checked={cur} className="mp-mood" data-testid="music-mood" data-mood={id} style={{ '--m': MOOD_TINT[id] || MOOD_TINT.calm }}
-                    onClick={() => { Audio.play('tab'); Audio.setPlaylist(id === 'auto' ? null : id); }}><i aria-hidden="true" />{label}</button>
+                    onClick={() => { Audio.play('tab'); Audio.setPlaylist(id === 'auto' ? null : id); if (wave) setLearnMix(id); }}><i aria-hidden="true" />{label}</button>
                 );
               })}
             </div>
@@ -1516,7 +1527,8 @@ export default function MacroSimulator() {
     const music = learning ? learnMusic() : worldMusic(); const sfx = learning ? learnSfx() : worldSfx();
     if (Audio.opts.music !== music) Audio.setMusic(music);
     if (Audio.opts.sfx !== sfx) Audio.setSfx(sfx);
-    if (!learning && Audio.opts.volume !== worldVolume()) Audio.setVolume(worldVolume());
+    // громкость — одна, и в обучении тоже из памяти (п. 13: «странно, что не сохраняется громкость музыки»)
+    if (Audio.opts.volume !== worldVolume()) Audio.setVolume(worldVolume());
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [learning, learnTick]);
   const setTheme = (id) => { setWorldTheme(id); applyTheme(id); setThemeState(id); };

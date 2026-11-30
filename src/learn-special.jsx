@@ -129,6 +129,13 @@ export function useAnswerRun(start = 0, startLog = [], onAnswer = null) {
    вечер: «нейросеть работает только в самых обычных уроках — ни в „Чтении“, нигде»). Помощник подключён — Инфля в шапке
    касанием открывает разговор (src/learn-ask.jsx), как в уроке; нет — Инфля обычная */
 const AskPanel = React.lazy(() => import('./learn-ask.jsx'));
+/* разговор особого урока — один на урок (как в обычном, src/learn-lesson.jsx): ключ шага «graph:id:3» → «graph:id»,
+   а о чём речь сейчас — шаг, вопрос или страница (строка-разделитель в разговоре, src/learn-ask.jsx) */
+const specialTopic = (talk) => {
+  const c = (talk && talk.context) || {};
+  const t = String(c.prompt || c.text || c.quote || c.lesson || '').replace(/\s+/g, ' ').trim();
+  return t ? `${t.slice(0, 64)}${t.length > 64 ? '…' : ''}` : '';
+};
 export function SpecialHead({ closeLabel = 'Выйти из урока', closeTestid, onClose, answers = [], total, run = null, children = null, onBack = null, onForward = null, ask = null }) {
   const [askOk, setAskOk] = useState(false);
   const [open, setOpen] = useState(false);
@@ -167,7 +174,7 @@ export function SpecialHead({ closeLabel = 'Выйти из урока', closeTe
       </div>
       {talk && (
         <React.Suspense fallback={null}>
-          <AskPanel key={talk.key} context={talk.context} mode={talk.mode} threadKey={talk.key} origin={from} onClose={() => setOpen(false)} />
+          <AskPanel key={talk.key} context={talk.context} mode={talk.mode} threadKey={talk.thread || String(talk.key).split(':').slice(0, 2).join(':')} topic={talk.topic || specialTopic(talk)} origin={from} onClose={() => setOpen(false)} />
         </React.Suspense>
       )}
     </div>

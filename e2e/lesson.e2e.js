@@ -1767,7 +1767,7 @@ test('«Соедините» — как «вставьте слово»: сло�
   });
   const { errors } = await openApp(page, '/', '{}', { tab: 'path' });
   // в «Словах» пары есть всегда
-  await startLesson(page, 'lm-w', /Начать|Повторить/);
+  await startLesson(page, 'lm-w', /Начать|Пройти ещё раз/);
   for (let i = 0; i < 30; i += 1) {
     await passCards(page);
     if (await page.getByTestId('ex').getAttribute('data-kind') === 'match') break;
@@ -1852,7 +1852,7 @@ test('тема урока перекрашивает и задания: карт
   });
   const { errors } = await openApp(page, '/', '{}', { tab: 'path' });
   const look = (sel) => page.locator(sel).first().evaluate((el) => { const c = getComputedStyle(el); return { bg: c.backgroundColor, top: c.borderTopColor, font: c.fontFamily }; });
-  await startLesson(page, 'hh-w', /Начать|Повторить/);
+  await startLesson(page, 'hh-w', /Начать|Пройти ещё раз/);
   const word = await look('.lp-word');
   expect(word.bg).toBe('rgba(8, 26, 18, 0.92)');
   expect(word.top).toBe('rgb(25, 195, 125)');
@@ -1860,7 +1860,7 @@ test('тема урока перекрашивает и задания: карт
   await page.getByTestId('lesson').getByRole('button', { name: 'Выйти из урока' }).click();
   const leave = page.getByRole('button', { name: /^Выйти$/ });
   if (await leave.count()) await leave.click();
-  await startLesson(page, 'hh-g', /Начать|Повторить/);
+  await startLesson(page, 'hh-g', /Начать|Пройти ещё раз/);
   const how = await look('.lp-howto');
   expect(how.bg).toBe('rgba(8, 26, 18, 0.92)');
   expect(how.font).toMatch(/Mono/i);
@@ -1918,6 +1918,41 @@ test('новые виды в практике: «Домино» без сцен�
   await page.reload({ waitUntil: 'networkidle' });
   await run('pr-e1-tiles');
   await answerExercise(page);
+  await expectNoSidewaysScroll(page);
+  expect(errors).toEqual([]);
+});
+
+// «Отчёт» (пункт владельца 30.11, п. 1: «дан финансовый отчёт — его надо проверить»): касание строки — «здесь ошибка», ещё раз —
+// снято; верно — отмечены ровно строки с ошибками; после проверки у ошибок — верная сумма и расчёт
+test('«Отчёт»: отметить строки с ошибками; ещё касание снимает; пропуск и лишняя отметка — неверно, у ошибок верная сумма', async ({ page }, info) => {
+  await withTestFlag(page);
+  const { errors } = await openApp(page, '/', '{}', { tab: 'path' });
+  const run = async () => {
+    await expect(async () => {
+      await page.evaluate(() => window.dispatchEvent(new CustomEvent('inflatia:test-run', { detail: { lessonId: 'bz-l2', only: ['bz-e2-report'] } })));
+      await expect(page.getByTestId('ex')).toHaveAttribute('data-id', 'bz-e2-report', { timeout: 1500 });
+    }).toPass({ timeout: 15000 });
+  };
+  await run();
+  const rep = page.getByTestId('report-ex');
+  const rows = rep.getByTestId('report-row');
+  await expect(rows).toHaveCount(7);
+  await expect(rep).toContainText('Ошибок в отчёте: 2');
+  // касание — отметка, ещё раз — снята
+  await rows.nth(5).click();
+  await expect(rows.nth(5)).toHaveAttribute('aria-pressed', 'true');
+  await rows.nth(5).click();
+  await expect(rows.nth(5)).toHaveAttribute('aria-pressed', 'false');
+  // верная строка и одна ошибка из двух — неверно: «здесь всё верно» и «пропустили»
+  await rows.nth(4).click(); await rows.nth(5).click();
+  await page.screenshot({ path: '/tmp/claude-0/-home-user-inflatia/8e446442-495e-5397-85f4-799143209a79/scratchpad/report-' + info.project.name + '-0.png' });
+  await page.getByRole('button', { name: 'Проверить', exact: true }).click();
+  await expect(rows.nth(5)).toHaveAttribute('data-state', 'extra');
+  await expect(rows.nth(6)).toHaveAttribute('data-state', 'miss');
+  await expect(rows.nth(4)).toHaveAttribute('data-state', 'hit');
+  await expect(rep.getByTestId('report-fix')).toHaveCount(2);
+  await expect(rep.getByTestId('report-fix').first()).toContainText('1000 кр.');
+  await page.screenshot({ path: '/tmp/claude-0/-home-user-inflatia/8e446442-495e-5397-85f4-799143209a79/scratchpad/report-' + info.project.name + '-1.png', fullPage: false });
   await expectNoSidewaysScroll(page);
   expect(errors).toEqual([]);
 });

@@ -56,6 +56,10 @@ export const GRAPH_CSS = `${STAGE_CSS}
   .gl-step { display: inline-block; margin-bottom: 6px; font: 700 12px var(--ds-sans); letter-spacing: .1em; text-transform: uppercase; color: var(--ds-ink2); }
   @keyframes gl-rise { from { opacity: 0; transform: translateY(10px) } }
   /* низ: вместо черты поперёк графика — мягкое затухание над кнопками (та же жалоба) */
+  .gl-return { display: inline-flex; align-items: center; gap: 6px; margin: 4px 0 6px; padding: 7px 12px 7px 9px; border: 0; border-radius: 999px; cursor: pointer;
+    font: 600 14px var(--ds-sans); color: var(--u-ink, var(--ds-ink)); background: color-mix(in srgb, var(--u, var(--ds-ok)) 12%, transparent); transition: background-color .15s; }
+  .gl-return:hover { background: color-mix(in srgb, var(--u, var(--ds-ok)) 20%, transparent); }
+  .gl-return:focus-visible { outline: 2px solid var(--u, var(--ds-ok)); outline-offset: 2px; }
   .gl-foot { position: fixed; left: 0; right: 0; bottom: 0; z-index: 3; padding: 10px 16px calc(12px + env(safe-area-inset-bottom)); background: var(--ds-paper); }
   .gl-foot::before { content: ''; position: absolute; left: 0; right: 0; bottom: 100%; height: 22px; pointer-events: none;
     background: linear-gradient(to bottom, transparent, var(--ds-paper)); }
@@ -103,6 +107,7 @@ export default function GraphLesson({ id, learn, update, onClose, peek = false, 
   const [k, setK] = useState(() => (was ? was.k : 0));
   const [replay, setReplay] = useState(0);
   const [phase, setPhase] = useState(() => (was ? was.phase : 'tour')); // tour → quiz → done
+  const quizK = g && g.quiz && Number.isInteger(g.quiz.step) ? Math.min(g.quiz.step, g.steps.length - 1) : (g ? g.steps.length - 1 : 0);
   const [order] = useState(() => (was && was.order ? was.order : g ? g.quiz.options.map((o, i) => ({ ...o, i })).sort(() => Math.random() - 0.5) : []));
   const [picked, setPicked] = useState(() => (was ? was.picked : null));
   const firstOk = useRef(was ? was.firstOk : null);
@@ -162,7 +167,9 @@ export default function GraphLesson({ id, learn, update, onClose, peek = false, 
       const apply = (s) => { const t = countAnswers(s, ok, all); return won && !had ? markGem(finishLesson(t, null, { xp: GRAPH_XP, accuracy: 100, seconds: activeMs() / 1000, kind: 'graph', extra: { fresh: false } }), id) : addStudySeconds(t, activeMs() / 1000); };
       const pay = payExtra(learn, update, apply, { id, diamond: true, won, gem: had, accuracy: (ok / all) * 100 });
       setResult({ xp: won && !had ? GRAPH_XP : 0, right: ok, total: all, ms: activeMs(), diamond: true, won, replay: won && had, ...pay });
-    } else if (!peek && update) {
+    } else if (update && (!peek || !already)) {
+      /* из урока (peek) — тоже засчитывается, если разобрали весь график впервые (жалоба 01.12, bz-i2: «прошёл целый урок —
+         ни награды, и „к нему можно вернуться“, хотя он закрыт»): опыт, монеты и отметка на дороге — как с дороги юнита */
       const right = firstOk.current ? 1 : 0; const accuracy = firstOk.current ? 100 : 60;
       const apply = (s) => { const t = countAnswers(s, right, 1); return already ? addStudySeconds(t, activeMs() / 1000) : markGraph(finishLesson(t, null, { xp: GRAPH_XP, accuracy, seconds: activeMs() / 1000, kind: 'graph', extra: { fresh: true } }), id); };
       const pay = payExtra(learn, update, apply, { id, fresh: !already, accuracy });
@@ -175,6 +182,21 @@ export default function GraphLesson({ id, learn, update, onClose, peek = false, 
     if (phase === 'tour') { if (k < n - 1) setK(k + 1); else setPhase('quiz'); return; }
     if (phase === 'quiz') finish();
   };
+  // на весь экран — то, что сейчас на сцене: шаг разбора или график вопроса
+  const stageK = phase === 'quiz' ? quizK : k;
+  const fullView = full && (() => {
+    const def = CHARTS[g.chart]; const v = stepView(g, stageK);
+    const defs = Object.fromEntries((def.controls ? def.controls(g.attrs) : []).filter((c) => !c.button).map((c) => [c.id, c.def]));
+    const build = (vv) => stepScene(sceneInCrowns(def.build(g.attrs, vv)), v);
+    const values = { ...defs, ...v.values };
+    return (
+      <React.Suspense fallback={null}>
+        <PlaneViewer title={`${g.title} · ${phase === 'quiz' ? 'вопрос' : `шаг ${k + 1} из ${n}`}`} scene={build(values)} caption={String(v.text || '').replace(/\*\*/g, '')}
+          model={def.controls ? { controls: def.controls(g.attrs), values, build, onButton: def.onButton ? (vv) => def.onButton(g.attrs, vv) : null } : null} focus={v.focus} from={root.current} onClose={() => setFull(false)}
+          report={() => ({ screen: 'graph', lesson: id, unit: g.unitId, kind: 'graph', step: `${phase === 'quiz' ? 'вопрос' : `шаг ${k + 1} из ${n}`}${gem ? ' (алмаз)' : ''}`, prompt: String(v.text || '').replace(/\*\*/g, '').slice(0, 1500) })} />
+      </React.Suspense>
+    );
+  })();
   const back = () => { Audio.play('paper'); if (phase === 'quiz') { setPhase('tour'); return; } if (k > 0) setK(k - 1); };
   const body = (
     <div className="gl" ref={root} role="dialog" aria-label={`Разбор графика: ${g.title}`} data-testid="graph-lesson" data-id={id} data-phase={phase}>
@@ -182,7 +204,7 @@ export default function GraphLesson({ id, learn, update, onClose, peek = false, 
       <div className="gl-head">
       {/* шапка как у урока: «✕», полоса прогресса по шагам и вопросу, молния «верно подряд» и Инфля (learn-special.jsx);
          подсказка из урока (peek) — без серии */}
-      <SpecialHead closeLabel="Закрыть" closeTestid="graph-close" onClose={() => { Audio.play('paper'); onClose(); }} run={peek ? null : run}
+      <SpecialHead closeLabel={peek ? 'Вернуться к уроку' : 'Закрыть'} closeTestid="graph-close" onClose={() => { Audio.play('paper'); onClose(); }} run={peek ? null : run}
         total={n + 1}
         answers={[...Array.from({ length: phase === 'tour' ? k : n }, (_, i) => !czMiss.current.has(i)), ...(firstOk.current != null ? [firstOk.current] : [])]}
         onBack={phase !== 'done' && !(phase === 'tour' && k === 0) ? back : null}
@@ -207,6 +229,13 @@ export default function GraphLesson({ id, learn, update, onClose, peek = false, 
         })} />
       </SpecialLabel>
       {!peek && <SpecialDesk learn={learn} />}
+      {/* открыли из урока — путь назад виден словами, как «Вернуться» в учебнике (жалоба 01.12: «попал в этот урок через другой —
+          почему нет кнопки „вернуться“») */}
+      {peek && phase !== 'done' && (
+        <div className="gl-page" style={{ paddingTop: 0, paddingBottom: 0 }}>
+          <button type="button" className="gl-return" data-testid="graph-return" onClick={() => { Audio.play('paper'); onClose(); }}><ArrowLeft size={16} aria-hidden="true" />Вернуться к уроку</button>
+        </div>
+      )}
       {phase === 'tour' && (
         <div className="gl-page">
           <div className="gl-stage">
@@ -218,19 +247,7 @@ export default function GraphLesson({ id, learn, update, onClose, peek = false, 
               <IconButton label="На весь экран" icon={Maximize2} data-testid="graph-full" onClick={() => { Audio.play('paper'); setFull(true); }} />
             </div>
           </div>
-          {full && (() => {
-            const def = CHARTS[g.chart]; const v = stepView(g, k);
-            const defs = Object.fromEntries((def.controls ? def.controls(g.attrs) : []).filter((c) => !c.button).map((c) => [c.id, c.def]));
-            const build = (vv) => stepScene(sceneInCrowns(def.build(g.attrs, vv)), v);
-            const values = { ...defs, ...v.values };
-            return (
-              <React.Suspense fallback={null}>
-                <PlaneViewer title={`${g.title} · шаг ${k + 1} из ${n}`} scene={build(values)} caption={String(v.text || '').replace(/\*\*/g, '')}
-                  model={def.controls ? { controls: def.controls(g.attrs), values, build, onButton: def.onButton ? (vv) => def.onButton(g.attrs, vv) : null } : null} focus={v.focus} from={root.current} onClose={() => setFull(false)}
-                  report={() => ({ screen: 'graph', lesson: id, unit: g.unitId, kind: 'graph', step: `шаг ${k + 1} из ${n}${gem ? ' (алмаз)' : ''}`, prompt: String(v.text || '').replace(/\*\*/g, '').slice(0, 1500) })} />
-              </React.Suspense>
-            );
-          })()}
+          {fullView}
           <div className="gl-text" key={k} data-testid="graph-text" aria-live="polite">
             <span className="gl-step">Шаг {k + 1} из {n}</span>
             {cq && !cOk
@@ -249,7 +266,15 @@ export default function GraphLesson({ id, learn, update, onClose, peek = false, 
       )}
       {phase === 'quiz' && (
         <div className="gl-page gl-quiz" data-testid="graph-quiz">
-          <div className="gl-stage"><GraphStage g={g} k={n - 1} /></div>
+          {/* вопрос — на том графике, о котором спрашивают (quiz.step; по умолчанию — последний шаг), без повторной анимации
+              линий, и с «На весь экран» (жалоба 01.12: «куда исчезли кнопки; проигралась пунктирная линия — к чему это») */}
+          <div className="gl-stage">
+            <GraphStage g={g} k={quizK} alsoHide={g.quiz.hide || null} still hover />
+            <div className="gl-replay">
+              <IconButton label="На весь экран" icon={Maximize2} data-testid="graph-full" onClick={() => { Audio.play('paper'); setFull(true); }} />
+            </div>
+          </div>
+          {fullView}
           <h2>{g.quiz.q}</h2>
           <div className="gl-opts" role="group" aria-label="Варианты ответа">
             {order.map((o, i) => {
@@ -271,7 +296,7 @@ export default function GraphLesson({ id, learn, update, onClose, peek = false, 
           <div className="gl-medal" aria-hidden="true"><ChartSpline size={58} strokeWidth={1.8} /></div>
           <div className="ds-eyebrow">Разбор графика</div>
           <h2>{g.title}</h2>
-          <div className="ds-sub" style={{ fontSize: 15 }}>{peek || already ? 'График разобран — к нему можно вернуться на дороге юнита.' : `+${GRAPH_XP} опыта · график разобран`}</div>
+          <div className="ds-sub" style={{ fontSize: 15 }}>{peek ? 'График уже разобран — урок ждёт там, где вы остановились.' : already ? 'График разобран — к нему можно вернуться на дороге юнита.' : `+${GRAPH_XP} опыта · график разобран`}</div>
         </div>
       )}
       {sketch && <><style>{SKETCH_CSS}</style><Sketch mode="graph" /></>}
@@ -288,9 +313,9 @@ export default function GraphLesson({ id, learn, update, onClose, peek = false, 
       <div className="ln-foot sp-foot" data-testid="graph-foot">
         <div className="ln-inner">
           {phase === 'done'
-            ? <Button wide data-testid="graph-finish" onClick={() => { Audio.play('click'); onClose(); }}>{result ? 'Дальше' : 'Готово'}</Button>
+            ? <Button wide data-testid="graph-finish" onClick={() => { Audio.play('click'); onClose(); }}>{peek ? 'Вернуться к уроку' : result ? 'Дальше' : 'Готово'}</Button>
             : <>
-              <Button variant="secondary" icon={ArrowLeft} disabled={phase === 'tour' && k === 0} data-testid="graph-back" onClick={back}>Назад</Button>
+              {/* «Назад» — стрелкой у шкалы шагов наверху; второй такой же кнопки внизу нет (жалоба 01.12, graph-business) */}
               {phase === 'quiz'
                 ? <Button wide icon={Check} disabled={sel == null} data-testid="graph-check" onClick={() => pick(sel)}>Проверить</Button>
                 : <Button wide icon={ArrowRight} disabled={phase === 'tour' && !cOk} data-testid="graph-next" onClick={next}>

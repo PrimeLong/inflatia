@@ -402,7 +402,7 @@ export const EXAM_FORMS = ['pick', 'match', 'one'];
 export const LESSON_KINDS = ['intro', 'practice', 'words', 'story', 'listen', 'game', 'review', 'summary'];
 // шаги «Откройте сами»: demand — день в кофейне, точки «цена — сколько купили» складываются в кривую спроса
 export const DISCOVER_KINDS = ['demand'];
-const EX_KINDS = ['choice', 'gap', 'tf', 'match', 'sort', 'calc', 'shift', 'news', 'tiles', 'curve', 'price', 'point', 'open', 'domino', 'exam', 'data'];
+const EX_KINDS = ['choice', 'gap', 'tf', 'match', 'sort', 'calc', 'shift', 'news', 'tiles', 'curve', 'price', 'point', 'open', 'domino', 'exam', 'data', 'report'];
 export const DOMINO_EFFECTS = ['D+', 'D-', 'S+', 'S-', 'P', 'Q', 'ceil', 'street'];
 const MARKET = ['a', 'b', 'c', 'd', 'dA', 'dC'];
 const market = (attrs) => Object.fromEntries(MARKET.map((k) => [k, attrs[k] != null ? Number(attrs[k]) : (k === 'dA' || k === 'dC' ? 0 : NaN)]));
@@ -591,6 +591,23 @@ function parseExercise(kind, attrs, body) {
     if (kind === 'price') ex.start = Number(attrs.start || 0);
   }
   if (kind === 'match') ex.pairs = opts.map((o) => { const [l, r] = o.raw.split(/\s↔\s/); return [{ raw: l.trim(), text: parseInline(l.trim()) }, { raw: (r || '').trim(), text: parseInline((r || '').trim()) }]; });
+  /* ОТЧЁТ (пункт владельца 30.11, п. 1: «тип задания — тебе даётся финансовый отчёт, и его надо проверить»): строки «- статья |
+     значение»; строка с ошибкой — «- статья | значение !! верное значение | почему». Ученик отмечает строки с ошибками */
+  if (kind === 'report') {
+    ex.title = attrs.title || 'Отчёт';
+    ex.ledger = main.filter((l) => /^-\s/.test(l.trim())).map((l) => {
+      const [left, right] = l.trim().slice(1).trim().split(/\s!!\s/);
+      const [label, value] = left.split(/\s\|\s/).map((x) => (x || '').trim());
+      const [fix, w] = right ? right.split(/\s\|\s/).map((x) => (x || '').trim()) : [null, null];
+      if (!label || !value) throw new Error(`В отчёте ${attrs.id}: строка «- статья | значение» — ${l.trim()}`);
+      if (right && (!fix || !w)) throw new Error(`В отчёте ${attrs.id}: у ошибки «${label}» — «!! верное значение | почему»`);
+      return { raw: label, text: parseInline(label), value, fix: fix || null, why: w || null };
+    });
+    const wrong = ex.ledger.filter((r) => r.fix).length;
+    if (ex.ledger.length < 4) throw new Error(`В отчёте ${attrs.id} строк ${ex.ledger.length}, нужно от 4`);
+    if (wrong < 1 || wrong > ex.ledger.length - 2) throw new Error(`В отчёте ${attrs.id} ошибок ${wrong}: нужно от одной и не больше ${ex.ledger.length - 2}`);
+    if (!explain) throw new Error(`У отчёта ${attrs.id} нет разбора после ---`);
+  }
   if (kind === 'sort') {
     ex.bins = (attrs.bins || '').split('|').map((x) => x.trim()).filter(Boolean);
     ex.items = opts.map((o) => { const [t, bin] = o.raw.split(/\s>>\s/); return { raw: t.trim(), text: parseInline(t.trim()), bin: (bin || '').trim() }; });
@@ -761,7 +778,7 @@ const inlinesOf = (b) => [
   ...(b.type === 'idea' ? [b.text] : []),
   ...(b.type === 'recall' ? b.parts.flatMap((x) => x.options.flatMap((o) => [o.text, o.why])).filter(Boolean) : []),
   ...(b.type === 'ex' || b.type === 'round' ? [...(b.options || []).flatMap((o) => [o.text, o.why]), ...(b.items || []).map((x) => x.text), ...(b.pairs || []).flat().map((x) => x.text),
-    ...(b.links || []).map((x) => x.text), ...(b.decoys || []).flatMap((x) => [x.text, x.why])].filter(Boolean) : []),
+    ...(b.links || []).map((x) => x.text), ...(b.decoys || []).flatMap((x) => [x.text, x.why]), ...(b.ledger || []).map((x) => x.text)].filter(Boolean) : []),
 ];
 function walkInline(nodes, fn) {
   nodes.forEach((n) => { fn(n); if (n.c) walkInline(n.c, fn); });

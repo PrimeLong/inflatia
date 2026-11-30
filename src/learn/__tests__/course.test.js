@@ -387,6 +387,21 @@ describe('упражнения: ровно один верный ответ', ()
           expect(inst.explain && inst.explain.length, `${ex.id}: разбор после ---`).toBeTruthy();
           break;
         }
+        // «Отчёт» (пункт владельца 30.11, п. 1): верно — отмечены ровно строки с ошибками; пропуск и лишняя отметка — неверно
+        case 'report': {
+          const wrong = inst.rows.filter((r) => r.fix);
+          expect(wrong.length).toBeGreaterThan(0);
+          const all = Object.fromEntries(wrong.map((r) => [r.key, true]));
+          expect(check(inst, all).ok).toBe(true);
+          expect(check(inst, { ...all, [wrong[0].key]: false }).ok).toBe(false);
+          expect(plain(check(inst, { ...all, [wrong[0].key]: false }).why)).toMatch(/Ошибка осталась/);
+          const right = inst.rows.find((r) => !r.fix);
+          expect(plain(check(inst, { ...all, [right.key]: true }).why)).toMatch(/Здесь всё верно/);
+          expect(ready(inst, {})).toBe(false); expect(ready(inst, all)).toBe(true);
+          wrong.forEach((r) => expect(r.why, `${ex.id}: у ошибки «${r.raw}» нет «почему»`).toBeTruthy());
+          expect(inst.explain && inst.explain.length, `${ex.id}: разбор после ---`).toBeTruthy();
+          break;
+        }
         default: throw new Error(inst.kind);
       }
       expect(answerText(inst).length).toBeGreaterThan(0);

@@ -198,11 +198,19 @@ describe('портреты «Персоналий» руками: файл в pu
       ostrom: { author: 'Prolineserver', license: 'CC BY-SA 3.0', source: '' },
     });
   });
-  it('у каждого фото в public/people — автор, лицензия и https-ссылка в credits.csv; заметка (5-й столбец) на экран не идёт', async () => {
-    const { listPeoplePhotos, parseCredits, readPhotoCredits } = await import('../../../scripts/voice-files-plugin.js');
+  it('на сайт идёт только фото с автором, лицензией и https-ссылкой в credits.csv; без подписи — медальон; заметка (5-й столбец) на экран не идёт', async () => {
+    const { listPeoplePhotos, parseCredits, readPhotoCredits, shownPeoplePhotos } = await import('../../../scripts/voice-files-plugin.js');
     expect(parseCredits('robbins;LSE Library;No known copyright restrictions;https://example.org/x;для владельца'))
       .toEqual({ robbins: { author: 'LSE Library', license: 'No known copyright restrictions', source: 'https://example.org/x' } });
-    const files = listPeoplePhotos();
+    // фото без подписи не показывается (pending), пока строку в credits.csv не заполнят
+    const fs = await import('node:fs'); const os = await import('node:os'); const path = await import('node:path');
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'people-')); const csv = path.join(dir, 'credits.csv');
+    ['smith.jpg', 'say.jpg'].forEach((f) => fs.writeFileSync(path.join(dir, f), 'x'));
+    fs.writeFileSync(csv, 'smith;Джон Кэй;Public domain;https://commons.wikimedia.org/wiki/File:Smith.jpg\nsay;;;;\n');
+    expect(shownPeoplePhotos(dir, csv)).toMatchObject({ files: { smith: 'smith.jpg' }, pending: ['say'] });
+    const all = listPeoplePhotos();
+    const { files, pending } = shownPeoplePhotos();
+    expect(Object.keys(files).length + pending.length).toBe(Object.keys(all).length);
     const credits = readPhotoCredits();
     expect(Object.keys(files).length).toBeGreaterThan(0);
     Object.keys(files).forEach((id) => {
@@ -213,7 +221,7 @@ describe('портреты «Персоналий» руками: файл в pu
       expect(c.source, `${id}: ссылка`).toMatch(/^https:\/\//);
     });
     // подпись без файла — не подпись: удалённое фото не оставляет чужой строки
-    Object.keys(credits).forEach((id) => expect(files[id], `${id}: подпись есть, файла нет`).toBeTruthy());
+    Object.keys(credits).forEach((id) => expect(all[id], `${id}: подпись есть, файла нет`).toBeTruthy());
     // Робинсон — по решению владельца (1.11.2026): портрет Ramsey & Muspratt, общественное достояние по странице
     // файла в Википедии; подпись ведёт туда (docs/legal-todo.md, п. 13)
     expect(credits.robinson).toMatchObject({ license: 'Public domain', source: 'https://en.wikipedia.org/wiki/File:Joan_Robinson_Ramsey_Muspratt.jpg' });

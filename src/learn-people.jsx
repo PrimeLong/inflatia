@@ -6,7 +6,7 @@
 import { SpecialShell, SpecialDesk, SpecialHead, SpecialLabel, useAnswerRun, useSpecialResume, resumedState } from './learn-special.jsx';
 import { useActiveMs } from './learn-clock.js';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { X, ArrowLeft, ArrowRight, Sparkles, Lightbulb, Check } from 'lucide-react';
+import { X, ArrowRight, Sparkles, Lightbulb, Check } from 'lucide-react';
 import { Audio } from './MacroSimulator.jsx';
 import { Button, AnswerBar } from './ds.jsx';
 import { useReducedMotion } from './ds-art.jsx';
@@ -20,7 +20,7 @@ import { Zoomable } from './zoom-view.jsx';
 
 export const PEOPLE_CSS = `
   .pp-root { position: fixed; inset: 0; z-index: 300; overflow-y: auto; overscroll-behavior: contain; color: var(--ds-ink);
-    background: radial-gradient(130% 70% at 50% -10%, color-mix(in srgb, var(--pp) 16%, var(--ds-paper)) 0%, var(--ds-paper) 62%), var(--ds-paper); }
+    background: var(--ds-paper); }
   .pp-top { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; gap: 10px; padding: 10px 14px;
     background: color-mix(in srgb, var(--ds-paper) 86%, transparent); backdrop-filter: blur(10px); border-bottom: 1px solid var(--ds-rule2); }
   .pp-title { flex: 1; min-width: 0; font: 700 15px var(--ds-head); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -33,7 +33,23 @@ export const PEOPLE_CSS = `
   .pp-page { max-width: 720px; margin: 0 auto; padding: 18px 16px 130px; }
 
   /* герой: портрет в раме слева, имя и роль справа; на телефоне — друг под другом */
-  .pp-hero { display: grid; grid-template-columns: auto 1fr; gap: 20px; align-items: center; animation: pp-in .55s cubic-bezier(.2, .9, .3, 1) backwards; }
+  /* редизайн (жалобы 30.11–01.12: «сделай редизайн персоналий», «убери полосу сверху», «плашки не по теме урока»): фон —
+     ровный, как у урока; портрет, имя, роль и шкала жизни — одной карточкой-досье с полосой цвета юнита сверху; рассказ —
+     колонкой с линией слева; в теме урока из лавки плашки, рамка и акценты — её цвета */
+  .pp-hero { position: relative; display: grid; grid-template-columns: auto 1fr; gap: 20px; align-items: center; padding: 22px 20px 14px; border-radius: 24px;
+    background: var(--ds-card); border: 1px solid var(--ds-rule2); box-shadow: 0 18px 40px -30px rgba(30, 20, 8, .45); overflow: hidden;
+    animation: pp-in .55s cubic-bezier(.2, .9, .3, 1) backwards; }
+  .pp-hero::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 5px; background: linear-gradient(90deg, var(--pp), color-mix(in srgb, var(--pp) 45%, #E8BC55)); }
+  .pp-hero::after { content: ''; position: absolute; right: -60px; top: -60px; width: 220px; height: 220px; border-radius: 50%; pointer-events: none;
+    background: repeating-radial-gradient(circle, color-mix(in srgb, var(--pp) 9%, transparent) 0 1px, transparent 1px 9px); opacity: .8; }
+  .pp-hero > * { position: relative; z-index: 1; }
+  .pp-hero-era { grid-column: 1 / -1; justify-self: stretch; width: 100%; margin-top: 2px; text-align: left; }
+  .pp-hero-era .pp-era { margin: 4px 0 0; }
+  .pp-story { margin-top: 18px; padding-left: 16px; border-left: 3px solid color-mix(in srgb, var(--pp) 45%, transparent); }
+  .sk-on .pp-root { --pp: var(--sk-accent); --pp-ink: var(--sk-accent); }
+  .sk-on .pp-hero { background: var(--sk-surface); border-color: var(--sk-edge); border-radius: var(--sk-radius); }
+  .sk-on .pp-role span { background: color-mix(in srgb, var(--sk-surface) 70%, transparent); border-color: var(--sk-edge); color: var(--sk-accent); border-radius: calc(var(--sk-radius) * .8); }
+  .sk-on .pp-role .pp-again { background: var(--sk-accent); color: var(--sk-on-accent, #fff); }
   @keyframes pp-in { from { opacity: 0; transform: translateY(16px) } }
   .pp-frame { position: relative; width: 168px; height: 208px; flex: none; border-radius: 84px 84px 18px 18px; padding: 7px;
     background: linear-gradient(145deg, color-mix(in srgb, var(--pp) 40%, #F3E3B5), color-mix(in srgb, var(--pp) 70%, #3A2A12));
@@ -412,8 +428,8 @@ export default function PeopleView({ id, learn, update, onClose, gem = false }) 
               {p.again && PEOPLE_BY_ID[p.firstGroup] && <div className="pp-again-note" data-testid="people-again-note">Вы встречали {p.name.split(' ').pop()} в «{PEOPLE_BY_ID[p.firstGroup].title}» — теперь о другом.</div>}
               <div className="pp-lead">{p.lead}</div>
             </div>
+            <div className="pp-hero-era"><Era p={p} /></div>
           </div>
-          <Era p={p} />
           <div className="pp-story">{p.story.map((t, i) => <p key={i}>{t}</p>)}</div>
           </div>
           <div className="pp-col-r">
@@ -457,11 +473,10 @@ export default function PeopleView({ id, learn, update, onClose, gem = false }) 
           {finished
             ? <Button wide data-testid="people-finish" onClick={() => { Audio.play('click'); onClose(); }}>Дальше</Button>
             : whoStage ? <>
-              <Button variant="secondary" icon={ArrowLeft} data-testid="people-back" onClick={back}>Назад</Button>
+              {/* «Назад» — стрелкой у шкалы наверху, как в уроке и разборе графика; второй кнопки внизу нет */}
               <Button wide icon={Check} disabled={!whoDone} data-testid="people-next" onClick={next}>{whoDone ? 'Готово' : 'Выберите автора у каждой идеи'}</Button>
             </>
             : <>
-              <Button variant="secondary" icon={ArrowLeft} disabled={k === 0} data-testid="people-back" onClick={back}>Назад</Button>
               <Button wide icon={ArrowRight} disabled={!answered} data-testid="people-next" onClick={next}>{k < g.people.length - 1 ? 'Следующий человек' : gem ? 'Чья это идея?' : 'В галерею'}</Button>
             </>}
         </div>

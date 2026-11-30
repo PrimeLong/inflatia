@@ -29,7 +29,7 @@ let n = 0;
 const rows = all.map((p) => {
   n += 1;
   const has = files[p.id];
-  return `| ${n} | ${p.name} | ${p.years} | ${p.group} | \`${p.id}.jpg\` | [статья](https://en.wikipedia.org/wiki/${encodeURI(p.wiki).replace(/\(/g, '%28').replace(/\)/g, '%29')}) | ${has ? `✓ ${has}${credits[p.id] ? ', подпись есть' : ''}` : '—'} |`;
+  return `| ${n} | ${p.name} | ${p.years} | ${p.group} | \`${p.id}.jpg\` | [статья](https://en.wikipedia.org/wiki/${encodeURI(p.wiki).replace(/\(/g, '%28').replace(/\)/g, '%29')}) | ${has ? `✓ ${has}${credits[p.id] && credits[p.id].author && credits[p.id].license && credits[p.id].source ? ', подпись есть' : ' — **нет подписи: на сайте медальон**'}` : '—'} |`;
 });
 const done = all.filter((p) => files[p.id]).length;
 
@@ -69,7 +69,7 @@ const readme = `# Портреты «Персоналий»
 ## Подпись: автор и лицензия
 
 Подпись нужна **у каждого фото** — и для «Public domain» тоже: без автора, лицензии и ссылки фото не
-проходит проверку (\`npm test\`). Откройте [\`credits.csv\`](credits.csv) и заполните строку человека:
+не показывается на сайте — у человека остаётся медальон, пока строку не заполнят. Откройте [\`credits.csv\`](credits.csv) и заполните строку человека:
 \`id;автор;лицензия;ссылка;заметка\`. Например:
 
 \`\`\`

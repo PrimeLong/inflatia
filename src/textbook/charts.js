@@ -1320,14 +1320,21 @@ const breakevenChart = {
     const p = beParams(A);
     const Q = p.q;
     const e = breakEven(v.P, v.c, v.F);
-    const X = e != null && e > Q && e <= 4 * Q ? Math.ceil((e * 1.2) / 10) * 10 : Q;
+    /* ось починок растёт с точкой безубыточности и не прыгает назад: дальше 4×Q — стоит на краю (жалоба 01.12, plane: «крутишь
+       ползунки — закрашенные области то есть, то обрываются»; раньше за 4×Q ось разом сжималась обратно до Q) */
+    const X = e != null && e > Q ? Math.ceil((Math.min(e, 4 * Q) * 1.2) / 10) * 10 : e == null && v.F > 0 ? Math.ceil((4 * Q * 1.2) / 10) * 10 : Q;
     const rev = (q) => v.P * q; const cost = (q) => v.F + v.c * q;
     const line = (fix, per) => [{ x: 0, y: fix }, { x: X, y: fix + per * X }];
     const top = num(A, 'max', Math.ceil((Math.max(rev(X), cost(X), p.P * Q, p.F + p.c * Q) * 1.08) / 1000) * 1000);
     const inside = e != null && e > 0 && e <= X + 1e-9;
     const polys = [];
+    // между линиями — всегда что-то: точка на графике — убыток слева, прибыль справа; нет точки — весь график убыток
+    // (цена не выше запчастей или точка за краем) или вся прибыль (постоянных расходов нет)
+    const band = [{ x: 0, y: 0 }, { x: X, y: rev(X) }, { x: X, y: cost(X) }, { x: 0, y: v.F }];
     if (inside && e < X) polys.push({ points: [{ x: e, y: rev(e) }, { x: X, y: rev(X) }, { x: X, y: cost(X) }], label: 'прибыль', tone: 'teal' });
     if (inside && v.F > 0) polys.push({ points: [{ x: 0, y: 0 }, { x: e, y: rev(e) }, { x: 0, y: v.F }], label: 'убыток', tone: 'rust' });
+    if (!inside && cost(X) > rev(X) + 1e-9) polys.push({ points: band, label: 'убыток', tone: 'rust' });
+    if (!inside && e != null && e <= 0 && rev(X) > cost(X) + 1e-9) polys.push({ points: band, label: 'прибыль', tone: 'teal' });
     return {
       xDomain: [0, X], yDomain: [0, top], xLabel: 'починки за месяц', yLabel: 'кроны',
       curves: [

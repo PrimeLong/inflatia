@@ -6,7 +6,7 @@
    книги. В обучении играет «Волна» (src/audio/tracks.js, waveNext). */
 import React, { useEffect, useRef, useState } from 'react';
 import { X, Play, Pause, SkipForward, SkipBack, Heart, ThumbsDown, ChevronUp, GripVertical } from 'lucide-react';
-import { Audio, AudioControls } from './MacroSimulator.jsx';
+import { Audio, AudioControls, learnMixNow } from './MacroSimulator.jsx';
 import { learnMusic, setLearnMusic, toggleMusicLike, toggleMusicDislike, musicLikes, musicDislikes, MOOD_TINT, musicPaused, setMusicPaused } from './ds-tokens.js';
 import { MINI_CSS, Bars } from './learn-bookdock.jsx';
 
@@ -89,7 +89,7 @@ export function MusicDock() {
   useEffect(() => {
     const st = musicPaused();
     if (!st || (Audio.loaded() && Audio.nowPlaying().id === st.id)) return;
-    Promise.resolve(Audio.preload()).then(() => { if (!Audio.loaded()) return; if (!Audio.nowPlaying().locked) Audio.setPlaylist('wave'); Audio.restorePaused(st); });
+    Promise.resolve(Audio.preload()).then(() => { if (!Audio.loaded()) return; if (!Audio.nowPlaying().locked) Audio.setPlaylist(learnMixNow()); Audio.restorePaused(st); });
   }, []);
   // ушли с сайта, пока играло, — запомнить пьесу и секунду: вернётесь — продолжит оттуда же
   useEffect(() => {
@@ -105,7 +105,7 @@ export function MusicDock() {
   const show = Audio.loaded() && (on || pausedNow || closing);
   const np = Audio.nowPlaying();
   // в обучении экономики нет — играет «Волна», если музыку не закрепили за настроением
-  useEffect(() => { if (on && Audio.loaded() && !Audio.nowPlaying().locked) Audio.setPlaylist('wave'); }, [on]);
+  useEffect(() => { if (on && Audio.loaded() && !Audio.nowPlaying().locked) Audio.setPlaylist(learnMixNow()); }, [on]);
   const [navH, setNavH] = useState(72);
   useEffect(() => {
     if (!show) return undefined;

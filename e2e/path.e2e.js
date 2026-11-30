@@ -146,7 +146,7 @@ test('путь: повтор пройденного урока — «Урок у
   const { errors, external } = await openApp(page, '/', '{}', { tab: 'path' });
   const path = page.getByTestId('path');
   await expect(pathNode(page, 'sc-i1')).toHaveAttribute('data-state', 'done');
-  await startLesson(page, 'sc-i1', 'Повторить');
+  await startLesson(page, 'sc-i1', 'Пройти ещё раз');
   await playLesson(page);
   await expect(page.getByTestId('lesson-result')).toContainText('Урок уже был пройден');
   await page.getByTestId('result-theory').click();
@@ -263,7 +263,7 @@ test('путь: выход после первого ответа — урок �
   await expect(page.getByTestId('unit-legend')).toHaveCount(0);
   await pathNode(page, 'sd-i1').click();
   await expect(page.getByTestId('lesson-sheet').getByTestId('lesson-diamond-info')).toContainText('теория глубже');
-  await expect(page.getByTestId('lesson-sheet').getByTestId('lesson-start')).toHaveText('Повторить без усложнения');
+  await expect(page.getByTestId('lesson-sheet').getByTestId('lesson-start')).toHaveText('Пройти ещё раз');
   // алмазный уровень — малиновый гранат из тёплой палитры, не холодный синий
   expect(await page.getByTestId('lesson-diamond').evaluate((el) => getComputedStyle(el).getPropertyValue('--u').trim().toLowerCase())).toBe('#b3123f');
   await page.getByTestId('lesson-diamond').click();

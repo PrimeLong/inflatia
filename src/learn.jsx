@@ -136,6 +136,13 @@ export const CSS = `
   @media (prefers-reduced-motion: reduce) { .ln-burst-flame, .ln-burst-flame::before, .ln-burst-num .new { animation: none; } .ln-burst-flame i, .ln-burst-num .old { display: none; } }
   .ln-atlas { position: relative; padding: 10px 10px 8px; margin: 4px 0 18px; }
   .ln-atlas svg text { font-family: var(--ds-head); }
+  .ln-here-ring { transform-box: fill-box; transform-origin: center; animation: ln-here-spin 24s linear infinite; }
+  @keyframes ln-here-spin { to { transform: rotate(360deg); } }
+  .ln-here-flag { animation: ln-flag-in .5s cubic-bezier(.3, 1.4, .5, 1) backwards .2s; transform-box: fill-box; }
+  @keyframes ln-flag-in { from { opacity: 0; translate: 0 8px; } }
+  .ln-ribbon rect { transition: fill .4s; }
+  [data-testid="atlas-place"]:hover .ln-ribbon rect { filter: brightness(1.04); }
+  @media (prefers-reduced-motion: reduce) { .ln-here-ring, .ln-here-flag { animation: none; } }
   /* области уровней: мягкая заливка цветом уровня, выбранный уровень — ярче; граница — пунктир */
   .ln-lvl { fill: color-mix(in srgb, var(--lv) 13%, var(--ds-paper)); stroke: color-mix(in srgb, var(--lv) 13%, var(--ds-paper)); stroke-width: 1; transition: fill .4s; }
   .ln-lvl[data-current="true"] { fill: color-mix(in srgb, var(--lv) 24%, var(--ds-paper)); stroke: color-mix(in srgb, var(--lv) 24%, var(--ds-paper)); }
@@ -355,7 +362,7 @@ export const CSS = `
   @keyframes ln-fire-out { 0% { transform: none; opacity: 1 } 30% { transform: rotate(-7deg) } 60% { transform: rotate(5deg); opacity: .8 } 100% { transform: scale(.6); opacity: 0 } }
   @keyframes ln-plus { 0% { transform: translateY(0); opacity: 0 } 15% { opacity: 1 } 100% { transform: translateY(-22px); opacity: 0 } }
   @keyframes ln-spark { from { transform: rotate(var(--a)) translateX(4px); opacity: 1 } to { transform: rotate(var(--a)) translateX(28px); opacity: 0 } }
-  .ln-xp-bonus { display: inline-flex; align-items: center; gap: 2px; margin-top: 3px; padding: 1px 7px 1px 5px; border-radius: 999px; font: 700 13px/1.4 var(--ds-sans); color: #C2490B; background: color-mix(in srgb, #C2490B 10%, transparent); white-space: nowrap; }
+  .ln-xp-bonus { display: inline-flex; align-items: center; gap: 2px; margin-top: 3px; padding: 1px 7px 1px 5px; border-radius: 999px; font: 700 13px/1.4 var(--ds-sans); color: #A63E08; background: color-mix(in srgb, #C2490B 10%, transparent); white-space: nowrap; }
   .ln-xp-note { display: flex; align-items: center; justify-content: center; gap: 5px; margin: 8px 0 0; font: 600 13.5px/1.35 var(--ds-sans); color: #C2490B; text-align: center; }
   .ds.ds-dark .ln-xp-bonus, .ds.ds-dark .ln-xp-note { color: #FFB27A; }
   @media (prefers-reduced-motion: reduce) { .ln-fire, .ln-fire b, .ln-fire-ic, .ln-fire-plus, .ln-fire-sparks i { animation: none !important; } .ln-fire-plus, .ln-fire-sparks { display: none; } }
@@ -645,6 +652,18 @@ export const bareTitle = (t) => { const x = String(t).replace(/^Знакомст
 const THEORY_KEY = 'ems-learn-theory-known';
 const readKnown = () => { try { const v = JSON.parse(localStorage.getItem(THEORY_KEY) || '[]'); return Array.isArray(v) ? v : []; } catch { return []; } };
 const addKnown = (id) => { try { localStorage.setItem(THEORY_KEY, JSON.stringify([...new Set([...readKnown(), id])].slice(-200))); } catch { /* приватный режим */ } };
+/* что внутри урока — строкой под билетом, как у особых уроков (пункт владельца 30.11, п. 14: «у практики, знакомства и особых
+   уроков два разных предпросмотра — приведи к одному дизайну») */
+const LESSON_INSIDE = {
+  intro: 'Новая тема шаг за шагом: короткое объяснение — и сразу задание на него.',
+  practice: 'Задания на то, что прошли: выбор, расчёт, графики. Ошибка вернётся в конце урока другой задачей.',
+  words: 'Новые слова темы: значение и пример, потом — определения из плиток и пары на время.',
+  story: 'История из жизни Инфляции: читаете по шагам и решаете, как поступить, — в конце свой ответ.',
+  listen: 'Эфир радио «Волна Велеграда»: слушаете сюжеты и отвечаете на вопросы ведущей, в конце — звонок в эфир.',
+  game: 'Мини-игра на минуту: быстрые решения по теме юнита.',
+  review: 'Повторение юнита: задания из разных уроков вперемешку.',
+  summary: 'Главное за юнит — по карточкам, и короткая проверка.',
+};
 function LessonSheet({ l, learn, weak = false, onStart, onClose, onOpenBook, onSkip = null }) {
   const lesson = LESSON_BY_ID[l.id];
   // уроку нужна теория из учебника, которой ученик ещё не видел — спросим перед стартом
@@ -680,7 +699,8 @@ function LessonSheet({ l, learn, weak = false, onStart, onClose, onOpenBook, onS
         </div>
       </div>
 
-      <div style={{ marginTop: 16 }}>
+      {LESSON_INSIDE[lesson.kind] && <p className="ds-sub" style={{ fontSize: 15, lineHeight: 1.45, margin: '14px 2px 0' }} data-testid="lesson-inside">{LESSON_INSIDE[lesson.kind]}</p>}
+      <div style={{ marginTop: 14 }}>
         {l.skipped && <div className="ds-sub" style={{ fontSize: 14, textAlign: 'center', marginBottom: 10 }} data-testid="lesson-skipped-note">Урок пропущен: следующие уже открыты. Вернитесь, когда сможете слушать, — или пройдите текстом: «Не могу слушать» внутри урока.</div>}
         {!l.open ? (
           <div className="ds-sub" style={{ fontSize: 15, textAlign: 'center' }} data-testid="lesson-sheet-locked">
@@ -709,26 +729,21 @@ function LessonSheet({ l, learn, weak = false, onStart, onClose, onOpenBook, onS
             </Button>
           </div>
         ) : (
+          /* пройденный урок — как у особых: «Алмазный уровень», под ним чем он сложнее, ниже «Пройти ещё раз»; порядок один
+             всегда (раньше при слабой теме кнопки менялись местами, и первой стояла то одна, то другая) */
           <div style={{ display: 'grid', gap: 8 }}>
-            {(() => {
-              const gemBtn = (
-                <Button key="gem" wide variant={weak ? 'secondary' : 'primary'} icon={Gem} data-testid="lesson-diamond" style={{ '--u': DIAMOND_COLOR }}
-                  onClick={() => { Audio.prime(); Audio.play('click'); onStart({ mode: 'lesson', lessonId: l.id, diamond: true }); }}>
-                  Алмазный уровень
-                </Button>
-              );
-              const plainBtn = (
-                <Button key="plain" wide variant={weak ? 'primary' : 'ghost'} data-testid="lesson-start" onClick={() => { Audio.prime(); Audio.play('click'); onStart({ mode: 'lesson', lessonId: l.id }); }}>
-                  Повторить без усложнения
-                </Button>
-              );
-              return weak ? [plainBtn, gemBtn] : [gemBtn, plainBtn];
-            })()}
-            <div className="ds-sub" style={{ fontSize: 13.5, textAlign: 'center' }} data-testid="lesson-diamond-info">
+            <Button wide icon={Gem} data-testid="lesson-diamond" style={{ '--u': DIAMOND_COLOR }}
+              onClick={() => { Audio.prime(); Audio.play('click'); onStart({ mode: 'lesson', lessonId: l.id, diamond: true }); }}>
+              {l.diamond ? 'Алмазный уровень — ещё раз' : 'Алмазный уровень'}
+            </Button>
+            <div className="ds-faint" style={{ fontSize: 13.5, lineHeight: 1.4, textAlign: 'center', margin: '-2px 6px 2px' }} data-testid="lesson-diamond-info">
               {/* число и единица — неразрывно: «≈4 мин» и «до 45 опыта» не рвутся на две строки */}
-              Алмазный уровень: задачи сложнее{lesson.gemTheory ? ', теория глубже' : ''}, <span className="nw">≈{gemInfo.min}{'\u00a0'}мин</span>, <span className="nw">до {gemInfo.xp}{'\u00a0'}опыта</span> и <span className="nw">{l.diamond ? indexed(COIN.diamondReplay) : `${indexed(COIN.diamond)}–${indexed(COIN.diamond + COIN.diamondPerfect)}`}{'\u00a0'}монет</span>.
-              {weak && ' Тема пока даётся трудно — сначала стоит повторить.'}
+              Алмаз: задачи сложнее{lesson.gemTheory ? ', теория глубже' : ''}, <span className="nw">≈{gemInfo.min}{'\u00a0'}мин</span>, <span className="nw">до {gemInfo.xp}{'\u00a0'}опыта</span> и <span className="nw">{l.diamond ? indexed(COIN.diamondReplay) : `${indexed(COIN.diamond)}–${indexed(COIN.diamond + COIN.diamondPerfect)}`}{'\u00a0'}монет</span>.
             </div>
+            <Button wide variant="ghost" data-testid="lesson-start" onClick={() => { Audio.prime(); Audio.play('click'); onStart({ mode: 'lesson', lessonId: l.id }); }}>
+              Пройти ещё раз
+            </Button>
+            {weak && <div className="ds-faint" style={{ fontSize: 13, textAlign: 'center' }} data-testid="lesson-weak-note">Тема пока даётся трудно — можно сначала пройти урок ещё раз, без усложнения.</div>}
           </div>
         )}
         {/* «Слушай» можно пропустить, не заходя в урок: следующий урок откроется (docs/mechanics.md) */}
@@ -824,7 +839,9 @@ function TopStats({ learn, bell = null }) {
    места юнитов. Здание места —
    гравюра; пройденный юнит его «оживляет» (цвет, свет в окнах, дым). Нажатие по месту —
    прокрутка к юниту на дороге ниже. */
-const MAP_BOX = { x: 130, y: 70, w: 780, h: 610 };
+/* поле карты — с морем вокруг суши (пункт владельца 30.11, п. 2: «ларёк выходит за границы карты»: здание «Ларька» и
+   кольцо текущего места уходили за верхний край, места слева упирались в рамку) */
+const MAP_BOX = { x: 96, y: 14, w: 846, h: 690 };
 // sel — юниты, которые сейчас на экране Пути (выбранный уровень): их места в сплошном кольце
 const LEVEL_MAP = levelRegions();
 // 25 мест по порядку дороги: юниты и места под будущие юниты уровня (по пять на уровень)
@@ -869,6 +886,29 @@ function Atlas({ states, sel = [], onPick }) {
           {LEVEL_MAP.borders.map((b, k) => <line key={k} x1={b.a[0]} y1={b.a[1]} x2={b.b[0]} y2={b.b[1]} className="ln-lvl-border" />)}
         </g>
         <path d={countryPath} fill="none" stroke="var(--ds-ink2)" strokeWidth="2.6" />
+        {/* редизайн карты (пункт владельца 30.11, п. 3): старинная карта — береговая кромка тонкой линией по воде, рамка с
+            уголками, картуш с названием страны и роза ветров в море */}
+        <path d={countryPath} fill="none" stroke="#5F82B3" strokeWidth="1.2" opacity=".35" transform="translate(0 0)" strokeDasharray="2 5" className="ln-coast" />
+        <g className="ln-frame" aria-hidden="true">
+          <rect x={MAP_BOX.x + 6} y={MAP_BOX.y + 6} width={MAP_BOX.w - 12} height={MAP_BOX.h - 12} fill="none" stroke="var(--ds-ink2)" strokeWidth="2" />
+          <rect x={MAP_BOX.x + 12} y={MAP_BOX.y + 12} width={MAP_BOX.w - 24} height={MAP_BOX.h - 24} fill="none" stroke="var(--ds-ink3)" strokeWidth="1" />
+          {[[MAP_BOX.x + 6, MAP_BOX.y + 6, 1, 1], [MAP_BOX.x + MAP_BOX.w - 6, MAP_BOX.y + 6, -1, 1], [MAP_BOX.x + 6, MAP_BOX.y + MAP_BOX.h - 6, 1, -1], [MAP_BOX.x + MAP_BOX.w - 6, MAP_BOX.y + MAP_BOX.h - 6, -1, -1]].map(([cx, cy, sx, sy], k) => (
+            <g key={k} transform={`translate(${cx} ${cy}) scale(${sx} ${sy})`}><path d="M0,0 h22 M0,0 v22 M6,6 l10,10" stroke="var(--ds-ink2)" strokeWidth="2" fill="none" /><circle cx="6" cy="6" r="3" fill="var(--ds-ink2)" /></g>
+          ))}
+        </g>
+        <g className="ln-cartouche" aria-hidden="true" transform={`translate(${MAP_BOX.x + MAP_BOX.w - 196} ${MAP_BOX.y + MAP_BOX.h - 92})`}>
+          <rect x="0" y="0" width="168" height="56" rx="6" fill="var(--ds-card)" stroke="var(--ds-ink2)" strokeWidth="1.6" />
+          <rect x="4" y="4" width="160" height="48" rx="4" fill="none" stroke="var(--ds-ink3)" strokeWidth=".8" />
+          <text x="84" y="27" textAnchor="middle" fontSize="20" fontWeight="700" fill="var(--ds-ink)" letterSpacing="2">ИНФЛЯЦИЯ</text>
+          <text x="84" y="44" textAnchor="middle" fontSize="11" fill="var(--ds-ink2)" letterSpacing="1.5">карта учебного пути</text>
+        </g>
+        <g className="ln-compass" aria-hidden="true" transform={`translate(${MAP_BOX.x + 62} ${MAP_BOX.y + MAP_BOX.h - 66})`}>
+          <circle r="34" fill="var(--ds-card)" fillOpacity=".7" stroke="var(--ds-ink3)" strokeWidth="1" />
+          <circle r="26" fill="none" stroke="var(--ds-ink3)" strokeWidth=".8" strokeDasharray="2 3" />
+          <path d="M0,-30 L6,0 L0,30 L-6,0 Z" fill="var(--ds-ink2)" opacity=".85" /><path d="M-30,0 L0,-5 L30,0 L0,5 Z" fill="var(--ds-ink3)" opacity=".7" />
+          <path d="M0,-30 L6,0 L0,0 Z" fill="#B03A2E" />
+          <text y="-38" textAnchor="middle" fontSize="12" fontWeight="700" fill="var(--ds-ink2)">С</text>
+        </g>
         <path d={`M${RIVER[0][0]},${RIVER[0][1]}${curveTo(RIVER)}`} fill="none" stroke="#5F82B3" strokeWidth="3.2" opacity=".75" />
 
         {/* дорога через все места: пройденная часть — сплошная тушь, дальше — пунктир */}
@@ -897,11 +937,24 @@ function Atlas({ states, sel = [], onPick }) {
               onClick={() => onPick(u.id)} role="button" aria-label={`${pl.place}: к юниту`} aria-current={sel.includes(u.id) ? 'true' : undefined}>
               {/* спокойно: места уровня на экране — тонкое кольцо приглушённого цвета юнита, текущее — пунктир цвета юнита
                   (жалоба «карта вырвиглазная»: пять толстых ярких колец подряд кричали) */}
-              {here && <circle cx={x} cy={y - 26} r="57" fill="none" stroke="color-mix(in srgb, var(--u) 70%, var(--ds-card))" strokeWidth="2.5" strokeDasharray="5 6" />}
+              {here && <circle cx={x} cy={y - 26} r="57" fill="none" stroke="color-mix(in srgb, var(--u) 70%, var(--ds-card))" strokeWidth="2.5" strokeDasharray="5 6" className="ln-here-ring" />}
               {sel.includes(u.id) && <circle cx={x} cy={y - 26} r="51" fill="none" stroke="color-mix(in srgb, var(--u) 45%, var(--ds-card))" strokeWidth="2.5" />}
               <circle cx={x} cy={y - 26} r="49" fill="var(--ds-card)" opacity=".8" />
               <EngravingG kind={pl.building} alive={alive} x={x - 54} y={y - 72} scale={0.9} color={pl.color} />
-              <text x={x} y={y + 28} textAnchor="middle" fontSize="23" fontWeight="700" fill="var(--ds-ink)" stroke="var(--ds-paper)" strokeWidth="6" paintOrder="stroke">{pl.place}</text>
+              {/* название — на ленточке цвета юнита (пройдено — залитая, впереди — светлая) */}
+              {(() => { const w = pl.place.length * 13 + 26; return (
+                <g className="ln-ribbon" data-alive={String(alive)}>
+                  <path d={`M${x - w / 2 - 10},${y + 8} h10 v24 h-10 l6,-12 z M${x + w / 2 + 10},${y + 8} h-10 v24 h10 l-6,-12 z`} fill="color-mix(in srgb, var(--u) 55%, var(--ds-ink))" opacity=".55" />
+                  <rect x={x - w / 2} y={y + 6} width={w} height={28} rx="3" fill={alive ? 'var(--u)' : 'var(--ds-card)'} stroke="color-mix(in srgb, var(--u) 60%, var(--ds-ink))" strokeWidth="1.4" />
+                  <text x={x} y={y + 27} textAnchor="middle" fontSize="20" fontWeight="700" fill={alive ? '#fff' : 'var(--ds-ink)'}>{pl.place}</text>
+                </g>); })()}
+              {here && (
+                <g className="ln-here-flag" data-testid="atlas-here" transform={`translate(${x + 36} ${y - 84})`}>
+                  <line x1="0" y1="0" x2="0" y2="34" stroke="var(--ds-ink)" strokeWidth="2.2" strokeLinecap="round" />
+                  <path d="M1,1 h74 l-9,10 l9,10 h-74 z" fill="var(--u)" stroke="color-mix(in srgb, var(--u) 60%, var(--ds-ink))" strokeWidth="1" />
+                  <text x="34" y="15.5" textAnchor="middle" fontSize="12" fontWeight="700" fill="#fff" letterSpacing=".5">Вы здесь</text>
+                </g>
+              )}
             </g>
           );
         })}
@@ -1081,7 +1134,7 @@ function ExtraSheet({ x, onStart, onClose }) {
           </>
         )}
         {/* вышли посреди — «Продолжить», как у обычного урока (пункт владельца 16.11); внутри урока полосы «Продолжаем…» нет */}
-        <Button wide variant={x.done && EXTRA_GEM[x.type] && !resume ? 'ghost' : undefined} data-testid="extra-start" onClick={() => { Audio.prime(); Audio.play('click'); onStart(x); }}>{resume ? 'Продолжить' : x.done ? 'Открыть снова' : 'Начать'}</Button>
+        <Button wide variant={x.done && EXTRA_GEM[x.type] && !resume ? 'ghost' : undefined} data-testid="extra-start" onClick={() => { Audio.prime(); Audio.play('click'); onStart(x); }}>{resume ? 'Продолжить' : x.done ? 'Пройти ещё раз' : 'Начать'}</Button>
         {(resume || gemResume) && <div className="ds-faint" style={{ fontSize: 13, textAlign: 'center', marginTop: 2 }} data-testid="extra-resume-note">{resume && gemResume ? 'Урок и алмазный уровень сохранены' : gemResume ? 'Алмазный уровень сохранён' : 'Урок сохранён'} с того места, где вы вышли.</div>}
       </div>
     </Sheet>
@@ -1801,6 +1854,7 @@ const ShopView = React.lazy(() => import('./learn-shop.jsx'));
    navigator.webdriver) — без сцен, если тест сам их не включил (ems-celebrate-test): сцена во весь
    экран перехватывала бы касания остальных проверок. */
 const CELEBRATED_KEY = 'ems-celebrated';
+const hasAccount = () => { try { const a = JSON.parse(localStorage.getItem('ems-account') || 'null'); return !!(a && a.token); } catch { return false; } };
 /* Показанное — ещё и в профиле (learn.shown, ключи c:…): церемония, показанная на одном устройстве,
    не повторяется на другом (жалоба: «прошёл юнит на ПК — марка дублируется на телефоне») */
 function useCelebrations(learn, update) {
@@ -1815,7 +1869,19 @@ function useCelebrations(learn, update) {
     } catch { return null; }
   });
   const synced = useMemo(() => shownWith(learn, 'c:'), [learn.shown]); // eslint-disable-line react-hooks/exhaustive-deps
-  const pending = useMemo(() => (seen ? pendingMoments(learn, { ...seen, ...synced }) : []), [learn, seen, synced]);
+  /* итоги лиги — только после синхронизации с сервером (пункт владельца 30.11, п. 6: «на телефоне при входе проиграли, что я на
+     17-м месте и понижен, хотя я на 5-м, — и тут же исчезло»): место считается по опыту недели, а до синхронизации на этом
+     устройстве — только его часть. Без аккаунта синхронизации нет — ждать нечего */
+  const [ready, setReady] = useState(() => { const s = syncState(); return !hasAccount() || !!(s && s.ok); });
+  useEffect(() => {
+    if (ready) return undefined;
+    // профиль с сервера вливается в прогресс после события синхронизации (PROGRESS_EVENT) — даём ему доехать
+    let t = 0;
+    const on = (e) => { if (e.detail && e.detail.ok) { clearTimeout(t); t = setTimeout(() => setReady(true), 800); } };
+    window.addEventListener(SYNC_EVENT, on);
+    return () => { clearTimeout(t); window.removeEventListener(SYNC_EVENT, on); };
+  }, [ready]);
+  const pending = useMemo(() => (seen ? pendingMoments(learn, { ...seen, ...synced }).filter((m) => ready || m.kind !== 'league') : []), [learn, seen, synced, ready]);
   const mark = (keys) => {
     setSeen((m) => {
       const next = { ...m };

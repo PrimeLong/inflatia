@@ -16,6 +16,10 @@ export const STAGE_CSS = `
   .gl svg text { font-family: var(--ds-sans); }
   .g-el { transition: opacity .45s ease, stroke-width .3s ease, filter .3s ease; }
   .g-el.dim { opacity: .22; }
+  .g-hv { opacity: 1; transition: opacity .16s ease-out; animation: g-hv-in .16s ease-out; }
+  .g-hv.off { opacity: 0; transition-duration: .28s; }
+  @keyframes g-hv-in { from { opacity: 0; } }
+  .g-hv line, .g-hv circle, .g-hv rect, .g-hv text { transition: x1 .08s linear, x2 .08s linear, y1 .08s linear, y2 .08s linear; }
   .g-el.on path.c, .g-el.on line.c { stroke-width: 3.6; }
   /* без свечения (жалоба 19.11, «Налог»: «почему всё такое светящееся»): то, о чём речь, — толще и ярче, остальное бледнее */
   .g-in .draw { stroke-dasharray: 1; stroke-dashoffset: 1; animation: g-draw .95s cubic-bezier(.45, .05, .25, 1) forwards; }
@@ -110,10 +114,13 @@ function useTweenValues(target, reduced, start = null) {
 // vb — окно графика, когда его приблизили («Нарисуй сам», src/lib/view-zoom.js); по умолчанию — весь график
 /* мини-игра: g.def — своя модель вместо CHARTS[g.chart]; showAll — видно всё, без подсветки и без прорисовки заново
    на каждом ходу; lockLive — оси одни на всю игру (окно — по крайним состояниям в g.steps), хотя значения идут из live */
-export function GraphStage({ g, k, live = null, alsoShow = null, alsoHide = null, grid = null, vb = null, showAll = false, lockLive = false, replayFrom = null, hover = false }) {
+export function GraphStage({ g, k, live = null, alsoShow = null, alsoHide = null, grid = null, vb = null, showAll = false, lockLive = false, replayFrom = null, hover = false, still = false }) {
   /* наведение мышью (hover): у линии — точка на ней, пунктир к осям и значения, как на плоскости на весь экран (жалоба
      mwwzp4o3, graph-prices: «почему так не сделать в обычном режиме») */
-  const [hv, setHv] = useState(null); const svgEl = useRef(null);
+  /* значение под мышью появляется и уходит плавно (жалоба 01.12, graph-business: «убираешь мышку — моментально исчезает без
+     анимации, снова наводишь — моментально появляется»): последнее место остаётся, пока подсказка гаснет */
+  const [hv, setHvRaw] = useState(null); const [hvOff, setHvOff] = useState(true); const svgEl = useRef(null);
+  const setHv = (v) => { if (v) { setHvRaw(v); setHvOff(false); } else setHvOff(true); };
   const reduced = useReducedMotion();
   const def = g.def || CHARTS[g.chart];
   const view0 = showAll ? { shown: new Set(), focus: new Set(), added: new Set(), values: {}, marks: [], text: '' } : stepView(g, k);
@@ -156,7 +163,8 @@ export function GraphStage({ g, k, live = null, alsoShow = null, alsoHide = null
   const anyFocus = view.focus.size > 0;
   // состояние элемента: не показан — нет; новый — анимация; в фокусе — ярко; остальное — приглушено
   const cls = (id) => `g-el${view.focus.has(id) ? ' on' : anyFocus ? ' dim' : ''}`;
-  const isIn = (id) => view.added.has(id);
+  // still — без анимации появления (вопрос в конце разбора: график уже знаком, линии не чертятся заново)
+  const isIn = (id) => !still && view.added.has(id);
   const ptId = (p, i) => (view.shown.has(`pt#${i}`) ? `pt#${i}` : `pt:${p.label}`);
   const guideId = (p, i) => (view.shown.has(`guide#${i}`) ? `guide#${i}` : `guide:${p.label}`);
   const clip = `glc${g.id}`;
@@ -356,7 +364,7 @@ export function GraphStage({ g, k, live = null, alsoShow = null, alsoHide = null
           return <g><rect x={bx} y={y - 11} width={w} height={20} rx={6} fill="var(--g-blue)" /><text x={bx + w / 2} y={y + 4} fontSize="12.5" fontWeight="700" fill="#fff" textAnchor="middle">{text}</text></g>;
         };
         return (
-          <g pointerEvents="none" data-testid="graph-hover" data-x={xs} data-y={ys}>
+          <g pointerEvents="none" className={`g-hv${hvOff ? ' off' : ''}`} data-testid={hvOff ? 'graph-hover-out' : 'graph-hover'} data-x={xs} data-y={ys}>
             <line x1={hv.px} x2={hv.px} y1={hv.py} y2={H - M.b} stroke="var(--g-blue)" strokeWidth="1.3" strokeDasharray="4 4" />
             <line x1={M.l} x2={hv.px} y1={hv.py} y2={hv.py} stroke="var(--g-blue)" strokeWidth="1.3" strokeDasharray="4 4" />
             <circle cx={hv.px} cy={hv.py} r="5.5" fill="var(--ds-card)" stroke={col} strokeWidth="2.6" />
