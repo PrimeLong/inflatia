@@ -263,7 +263,7 @@ test('путь: выход после первого ответа — урок �
   await expect(page.getByTestId('unit-legend')).toHaveCount(0);
   await pathNode(page, 'sd-i1').click();
   await expect(page.getByTestId('lesson-sheet').getByTestId('lesson-diamond-info')).toContainText('теория глубже');
-  await expect(page.getByTestId('lesson-sheet').getByTestId('lesson-start')).toHaveText('Повторить без усложнения');
+  await expect(page.getByTestId('lesson-sheet').getByTestId('lesson-start')).toHaveText('Пройти ещё раз');
   // алмазный уровень — малиновый гранат из тёплой палитры, не холодный синий
   expect(await page.getByTestId('lesson-diamond').evaluate((el) => getComputedStyle(el).getPropertyValue('--u').trim().toLowerCase())).toBe('#b3123f');
   await page.getByTestId('lesson-diamond').click();

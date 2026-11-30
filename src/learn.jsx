@@ -645,6 +645,18 @@ export const bareTitle = (t) => { const x = String(t).replace(/^Знакомст
 const THEORY_KEY = 'ems-learn-theory-known';
 const readKnown = () => { try { const v = JSON.parse(localStorage.getItem(THEORY_KEY) || '[]'); return Array.isArray(v) ? v : []; } catch { return []; } };
 const addKnown = (id) => { try { localStorage.setItem(THEORY_KEY, JSON.stringify([...new Set([...readKnown(), id])].slice(-200))); } catch { /* приватный режим */ } };
+/* что внутри урока — строкой под билетом, как у особых уроков (пункт владельца 30.11, п. 14: «у практики, знакомства и особых
+   уроков два разных предпросмотра — приведи к одному дизайну») */
+const LESSON_INSIDE = {
+  intro: 'Новая тема шаг за шагом: короткое объяснение — и сразу задание на него.',
+  practice: 'Задания на то, что прошли: выбор, расчёт, графики. Ошибка вернётся в конце урока другой задачей.',
+  words: 'Новые слова темы: значение и пример, потом — определения из плиток и пары на время.',
+  story: 'История из жизни Инфляции: читаете по шагам и решаете, как поступить, — в конце свой ответ.',
+  listen: 'Эфир радио «Волна Велеграда»: слушаете сюжеты и отвечаете на вопросы ведущей, в конце — звонок в эфир.',
+  game: 'Мини-игра на минуту: быстрые решения по теме юнита.',
+  review: 'Повторение юнита: задания из разных уроков вперемешку.',
+  summary: 'Главное за юнит — по карточкам, и короткая проверка.',
+};
 function LessonSheet({ l, learn, weak = false, onStart, onClose, onOpenBook, onSkip = null }) {
   const lesson = LESSON_BY_ID[l.id];
   // уроку нужна теория из учебника, которой ученик ещё не видел — спросим перед стартом
@@ -680,7 +692,8 @@ function LessonSheet({ l, learn, weak = false, onStart, onClose, onOpenBook, onS
         </div>
       </div>
 
-      <div style={{ marginTop: 16 }}>
+      {LESSON_INSIDE[lesson.kind] && <p className="ds-sub" style={{ fontSize: 15, lineHeight: 1.45, margin: '14px 2px 0' }} data-testid="lesson-inside">{LESSON_INSIDE[lesson.kind]}</p>}
+      <div style={{ marginTop: 14 }}>
         {l.skipped && <div className="ds-sub" style={{ fontSize: 14, textAlign: 'center', marginBottom: 10 }} data-testid="lesson-skipped-note">Урок пропущен: следующие уже открыты. Вернитесь, когда сможете слушать, — или пройдите текстом: «Не могу слушать» внутри урока.</div>}
         {!l.open ? (
           <div className="ds-sub" style={{ fontSize: 15, textAlign: 'center' }} data-testid="lesson-sheet-locked">
@@ -709,26 +722,21 @@ function LessonSheet({ l, learn, weak = false, onStart, onClose, onOpenBook, onS
             </Button>
           </div>
         ) : (
+          /* пройденный урок — как у особых: «Алмазный уровень», под ним чем он сложнее, ниже «Пройти ещё раз»; порядок один
+             всегда (раньше при слабой теме кнопки менялись местами, и первой стояла то одна, то другая) */
           <div style={{ display: 'grid', gap: 8 }}>
-            {(() => {
-              const gemBtn = (
-                <Button key="gem" wide variant={weak ? 'secondary' : 'primary'} icon={Gem} data-testid="lesson-diamond" style={{ '--u': DIAMOND_COLOR }}
-                  onClick={() => { Audio.prime(); Audio.play('click'); onStart({ mode: 'lesson', lessonId: l.id, diamond: true }); }}>
-                  Алмазный уровень
-                </Button>
-              );
-              const plainBtn = (
-                <Button key="plain" wide variant={weak ? 'primary' : 'ghost'} data-testid="lesson-start" onClick={() => { Audio.prime(); Audio.play('click'); onStart({ mode: 'lesson', lessonId: l.id }); }}>
-                  Повторить без усложнения
-                </Button>
-              );
-              return weak ? [plainBtn, gemBtn] : [gemBtn, plainBtn];
-            })()}
-            <div className="ds-sub" style={{ fontSize: 13.5, textAlign: 'center' }} data-testid="lesson-diamond-info">
+            <Button wide icon={Gem} data-testid="lesson-diamond" style={{ '--u': DIAMOND_COLOR }}
+              onClick={() => { Audio.prime(); Audio.play('click'); onStart({ mode: 'lesson', lessonId: l.id, diamond: true }); }}>
+              {l.diamond ? 'Алмазный уровень — ещё раз' : 'Алмазный уровень'}
+            </Button>
+            <div className="ds-faint" style={{ fontSize: 13.5, lineHeight: 1.4, textAlign: 'center', margin: '-2px 6px 2px' }} data-testid="lesson-diamond-info">
               {/* число и единица — неразрывно: «≈4 мин» и «до 45 опыта» не рвутся на две строки */}
-              Алмазный уровень: задачи сложнее{lesson.gemTheory ? ', теория глубже' : ''}, <span className="nw">≈{gemInfo.min}{'\u00a0'}мин</span>, <span className="nw">до {gemInfo.xp}{'\u00a0'}опыта</span> и <span className="nw">{l.diamond ? indexed(COIN.diamondReplay) : `${indexed(COIN.diamond)}–${indexed(COIN.diamond + COIN.diamondPerfect)}`}{'\u00a0'}монет</span>.
-              {weak && ' Тема пока даётся трудно — сначала стоит повторить.'}
+              Алмаз: задачи сложнее{lesson.gemTheory ? ', теория глубже' : ''}, <span className="nw">≈{gemInfo.min}{'\u00a0'}мин</span>, <span className="nw">до {gemInfo.xp}{'\u00a0'}опыта</span> и <span className="nw">{l.diamond ? indexed(COIN.diamondReplay) : `${indexed(COIN.diamond)}–${indexed(COIN.diamond + COIN.diamondPerfect)}`}{'\u00a0'}монет</span>.
             </div>
+            <Button wide variant="ghost" data-testid="lesson-start" onClick={() => { Audio.prime(); Audio.play('click'); onStart({ mode: 'lesson', lessonId: l.id }); }}>
+              Пройти ещё раз
+            </Button>
+            {weak && <div className="ds-faint" style={{ fontSize: 13, textAlign: 'center' }} data-testid="lesson-weak-note">Тема пока даётся трудно — можно сначала пройти урок ещё раз, без усложнения.</div>}
           </div>
         )}
         {/* «Слушай» можно пропустить, не заходя в урок: следующий урок откроется (docs/mechanics.md) */}
@@ -1081,7 +1089,7 @@ function ExtraSheet({ x, onStart, onClose }) {
           </>
         )}
         {/* вышли посреди — «Продолжить», как у обычного урока (пункт владельца 16.11); внутри урока полосы «Продолжаем…» нет */}
-        <Button wide variant={x.done && EXTRA_GEM[x.type] && !resume ? 'ghost' : undefined} data-testid="extra-start" onClick={() => { Audio.prime(); Audio.play('click'); onStart(x); }}>{resume ? 'Продолжить' : x.done ? 'Открыть снова' : 'Начать'}</Button>
+        <Button wide variant={x.done && EXTRA_GEM[x.type] && !resume ? 'ghost' : undefined} data-testid="extra-start" onClick={() => { Audio.prime(); Audio.play('click'); onStart(x); }}>{resume ? 'Продолжить' : x.done ? 'Пройти ещё раз' : 'Начать'}</Button>
         {(resume || gemResume) && <div className="ds-faint" style={{ fontSize: 13, textAlign: 'center', marginTop: 2 }} data-testid="extra-resume-note">{resume && gemResume ? 'Урок и алмазный уровень сохранены' : gemResume ? 'Алмазный уровень сохранён' : 'Урок сохранён'} с того места, где вы вышли.</div>}
       </div>
     </Sheet>
