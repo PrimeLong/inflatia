@@ -1809,6 +1809,7 @@ const ShopView = React.lazy(() => import('./learn-shop.jsx'));
    navigator.webdriver) — без сцен, если тест сам их не включил (ems-celebrate-test): сцена во весь
    экран перехватывала бы касания остальных проверок. */
 const CELEBRATED_KEY = 'ems-celebrated';
+const hasAccount = () => { try { const a = JSON.parse(localStorage.getItem('ems-account') || 'null'); return !!(a && a.token); } catch { return false; } };
 /* Показанное — ещё и в профиле (learn.shown, ключи c:…): церемония, показанная на одном устройстве,
    не повторяется на другом (жалоба: «прошёл юнит на ПК — марка дублируется на телефоне») */
 function useCelebrations(learn, update) {
@@ -1823,7 +1824,19 @@ function useCelebrations(learn, update) {
     } catch { return null; }
   });
   const synced = useMemo(() => shownWith(learn, 'c:'), [learn.shown]); // eslint-disable-line react-hooks/exhaustive-deps
-  const pending = useMemo(() => (seen ? pendingMoments(learn, { ...seen, ...synced }) : []), [learn, seen, synced]);
+  /* итоги лиги — только после синхронизации с сервером (пункт владельца 30.11, п. 6: «на телефоне при входе проиграли, что я на
+     17-м месте и понижен, хотя я на 5-м, — и тут же исчезло»): место считается по опыту недели, а до синхронизации на этом
+     устройстве — только его часть. Без аккаунта синхронизации нет — ждать нечего */
+  const [ready, setReady] = useState(() => { const s = syncState(); return !hasAccount() || !!(s && s.ok); });
+  useEffect(() => {
+    if (ready) return undefined;
+    // профиль с сервера вливается в прогресс после события синхронизации (PROGRESS_EVENT) — даём ему доехать
+    let t = 0;
+    const on = (e) => { if (e.detail && e.detail.ok) { clearTimeout(t); t = setTimeout(() => setReady(true), 800); } };
+    window.addEventListener(SYNC_EVENT, on);
+    return () => { clearTimeout(t); window.removeEventListener(SYNC_EVENT, on); };
+  }, [ready]);
+  const pending = useMemo(() => (seen ? pendingMoments(learn, { ...seen, ...synced }).filter((m) => ready || m.kind !== 'league') : []), [learn, seen, synced, ready]);
   const mark = (keys) => {
     setSeen((m) => {
       const next = { ...m };

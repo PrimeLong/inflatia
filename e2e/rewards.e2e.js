@@ -537,6 +537,32 @@ test('лига: неделя кончилась — церемония «Ито�
   expect(errors).toEqual([]);
 });
 
+// пункт владельца 30.11, п. 6: «на телефоне при входе проиграли, что я на 17-м месте и понижен, хотя я на 5-м, — и тут же
+// исчезло»: до синхронизации на устройстве лишь часть опыта недели — итоги лиги ждут, пока профиль с сервера не приедет
+test('лига: у аккаунта итоги недели — только после синхронизации с сервером; связи нет — сцены нет', async ({ page }) => {
+  await withTestFlag(page);
+  await page.clock.setFixedTime(new Date('2026-10-19T10:00:00Z'));
+  await page.addInitScript(() => {
+    localStorage.setItem('ems-celebrate-test', '1');
+    localStorage.setItem('ems-account', JSON.stringify({ login: 'synthetic-user', token: 'synthetic-token' }));
+    if (localStorage.getItem('ems-textbook-v1')) return;
+    localStorage.setItem('ems-celebrated', '{}');
+    const at = Date.parse('2026-10-12T08:00:00Z');
+    localStorage.setItem('ems-textbook-v1', JSON.stringify({ learn: { lessons: { 'sc-i1': { at, runs: 1, best: 90 }, 'sc-i1b': { at, runs: 1, best: 90 } }, xp: { '2026-10-12': 900 }, done: { '2026-10-12': 1 } } }));
+  });
+  const { errors } = await openApp(page, '/', '{}', { tab: 'path' });
+  // синхронизация не прошла (сервер недоступен) — места недели не знаем: сцены нет
+  await page.route('**/api/solo', async (r) => {
+    const b = r.request().postDataJSON() || {};
+    return b.action === 'progress' ? r.fulfill({ status: 503, contentType: 'application/json', body: '{"error":"down"}' }) : r.fallback();
+  });
+  await page.reload();
+  await expect(page.getByTestId('path')).toBeVisible();
+  await page.waitForTimeout(1500);
+  await expect(page.getByTestId('celebrate')).toHaveCount(0);
+  expect(errors.filter((e) => !/503|Failed to load resource/.test(e))).toEqual([]);
+});
+
 test('открытия: новичку лиги, лавка, копилка и сад открываются по урокам; открытие — сцена «Открылось»', async ({ page }) => {
   // замки и церемонии в автотесте включаются явно
   await page.addInitScript(() => {
