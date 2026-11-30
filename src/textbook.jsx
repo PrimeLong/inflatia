@@ -8,7 +8,7 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 're
 import katex from 'katex';
 import 'katex/dist/katex.min.css';
 import { ArrowLeft, BookOpenText, BookOpen, Calculator, Gamepad2, Play, Check, RotateCcw, ChevronLeft, ChevronRight, Info, Target, ListChecks, TriangleAlert, Brain, ChevronDown, ChevronUp, ArrowDown, ArrowUp, Lightbulb, X, Lock } from 'lucide-react';
-import { COLOR, Audio, AudioControls, getPlayerId, syncProfile } from './MacroSimulator.jsx';
+import { COLOR, Audio, AudioControls, getPlayerId, syncProfile, learnMixNow } from './MacroSimulator.jsx';
 import { TrainerPage } from './trainer.jsx';
 import { TopBar, IconButton } from './ds.jsx';
 import { useWide, Engraving, Guilloche } from './ds-art.jsx';
@@ -2271,7 +2271,7 @@ export function TextbookScreen({ onBack, onExit = null, resume = false, startPag
   useEffect(() => { trackDaily('textbook_open'); }, []);
   /* музыка в учебнике — «Волна»: экономики здесь нет, «по режиму экономики» неуместно (docs/mechanics.md, «Музыка»);
      закреплённое настроение не трогаем; в партии снова по режиму экономики (leaveWave в src/MacroSimulator.jsx) */
-  useEffect(() => { if (!Audio.nowPlaying().locked) Audio.setPlaylist('wave'); }, []);
+  useEffect(() => { if (!Audio.nowPlaying().locked) Audio.setPlaylist(learnMixNow()); }, []);
   const [progress, setProgress] = useState(loadProgress);
   /* Вкладка «Учебник» живёт по адресу (src/lib/route.js; docs/mechanics.md, «Адреса и история»): /book — оглавление,
      /book/<id главы> — глава; остальные страницы (повторение, приложения, экзамен) — записи истории с адресом /book.

@@ -93,6 +93,50 @@ test('микс «Классика»: плитка в проигрывателе 
   expect(errors).toEqual([]);
 });
 
+// пункты владельца 30.11: 12 — на паузе выбрали микс, а написана другая пьеса (и после «Играть» играет не та); 13 — громкость и
+// микс не помнились; 4 — проигрыватель закрывался со вспышкой (панель снималась и ставилась заново)
+test('проигрыватель обучения: на паузе название — той пьесы, что заиграет; микс и громкость помнятся после перезагрузки', async ({ page }) => {
+  await withTestFlag(page);
+  await page.addInitScript((ids) => { window.__INFLATIA_MUSIC_FILES__ = ids; }, Object.keys(TRACKS));
+  const wav = testWav(8);
+  await page.route('**/music/*.mp3', (route) => fulfillRange(route, wav, 'audio/wav'));
+  const { errors } = await openApp(page);
+  const openPlayer = async () => {
+    await openBook(page);
+    await page.getByTestId('textbook').getByRole('button', { name: /Спрос и предложение/ }).click();
+    await page.getByTestId('tb-reader-bar').getByTestId('music-btn').click();
+    const panel = page.getByTestId('music-panel');
+    await expect(panel).toBeVisible();
+    return panel;
+  };
+  let panel = await openPlayer();
+  if ((await panel.getByTestId('music-toggle').textContent()) !== 'вкл') await panel.getByTestId('music-toggle').click();
+  const now = panel.getByTestId('music-now');
+  await expect(now).toHaveAttribute('data-file', 'true', { timeout: 15000 });
+  await panel.getByTestId('music-play').click();
+  await expect(panel.getByTestId('music-play')).toHaveAttribute('aria-label', 'Играть');
+  await panel.locator('[data-testid=music-mood][data-mood="classics"]').click();
+  // на паузе — сразу пьеса из выбранного микса, а не прежняя
+  await expect(now).toHaveAttribute('data-track', /^cl-/);
+  const shown = await now.getAttribute('data-track');
+  await panel.getByTestId('music-play').click();
+  await expect.poll(async () => now.getAttribute('data-track')).toBe(shown);
+  await panel.getByLabel('Громкость').fill('0.3');
+  // закрытие — тот же элемент уходит (music-panel-out), без второго появления
+  await page.getByTestId('tb-reader-bar').getByTestId('music-btn').click();
+  await expect(page.getByTestId('music-panel-out')).toHaveCount(1);
+  await expect(page.getByTestId('music-panel-out')).toHaveCount(0);
+  await expect(page.getByTestId('music-panel')).toHaveCount(0);
+  // перезагрузка — тот же адрес главы: учебник открывается сразу на ней
+  await page.reload();
+  await page.getByTestId('tb-reader-bar').getByTestId('music-btn').click();
+  panel = page.getByTestId('music-panel');
+  await expect(panel).toBeVisible();
+  await expect(panel.getByTestId('music-what')).toHaveAttribute('data-value', 'classics');
+  await expect(panel.getByLabel('Громкость')).toHaveValue('0.3');
+  expect(errors).toEqual([]);
+});
+
 // панель музыки (пункты владельца 08.11): без «Заставок событий» и справки о числе пьес
 // пункт владельца 16.11: «плашка музыки выглядит ужасно в тёмной теме» — название и подписи были тёмными на тёмной панели
 test('музыка в тёмной теме: панель тёмная, название пьесы, подписи и кнопки читаются (контраст ≥ 4,5)', async ({ page }) => {

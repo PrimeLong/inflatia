@@ -183,5 +183,9 @@ export const toggleMusicDislike = (id) => {
 };
 export const worldSfx = () => store.get('ems-world-sfx') !== '0';
 export const setWorldSfx = (on) => store.set('ems-world-sfx', on ? null : '0');
+/* микс музыки обучения (пункт владельца 30.11, п. 13: «странно, что не сохраняется выбранный плейлист»): какой микс выбрали в
+   проигрывателе обучения — «Волна», настроение, «Пластинки», «Классика»; после перезагрузки играет он же. Нет или недоступен — «Волна» */
+export const learnMix = () => { const v = store.get('ems-learn-mix'); return typeof v === 'string' && /^[a-z]{2,20}$/.test(v) ? v : 'wave'; };
+export const setLearnMix = (id) => store.set('ems-learn-mix', id && id !== 'wave' && id !== 'auto' ? id : null);
 export const worldVolume = () => { const v = parseFloat(store.get('ems-world-volume')); return Number.isFinite(v) && v >= 0 && v <= 1 ? v : 0.6; };
 export const setWorldVolume = (v) => store.set('ems-world-volume', String(v));

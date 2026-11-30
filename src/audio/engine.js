@@ -751,8 +751,16 @@ export function createAudioEngine(options = {}) {
     pending = list[playlistIdx]; pendingKind = 'cut';
   };
   // автоматическая смена (настроение, роль, плейлист): доиграть такт и связать пьесы
+  /* музыка стоит — пьеса меняется сразу, а не «в очереди» (пункт владельца 30.11, п. 12: «выбираю плейлист — написана
+     другая пластинка, только после „Играть“ пишется песня из выбранного; захожу на сайт — написана одна песня, нажимаю
+     „Играть“ — играет другая»): проигрыватель показывает ту пьесу, что заиграет. Пауза другой пьесы забывается */
   const queue = (id) => {
-    if (!running) { pending = id; pendingKind = 'cut'; return; }
+    if (!running) {
+      if (!TRACKS[id]) return;
+      if (id !== track.id) { setTrack(id); if (paused && paused.id !== id) paused = null; }
+      pending = null;
+      return;
+    }
     if (pending && pendingKind === 'outro' && outroEnd >= 0) { pending = id; return; }   // затихание уже идёт
     pending = id; pendingKind = 'outro'; outroEnd = -1;
   };
