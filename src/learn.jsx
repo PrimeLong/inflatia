@@ -136,6 +136,13 @@ export const CSS = `
   @media (prefers-reduced-motion: reduce) { .ln-burst-flame, .ln-burst-flame::before, .ln-burst-num .new { animation: none; } .ln-burst-flame i, .ln-burst-num .old { display: none; } }
   .ln-atlas { position: relative; padding: 10px 10px 8px; margin: 4px 0 18px; }
   .ln-atlas svg text { font-family: var(--ds-head); }
+  .ln-here-ring { transform-box: fill-box; transform-origin: center; animation: ln-here-spin 24s linear infinite; }
+  @keyframes ln-here-spin { to { transform: rotate(360deg); } }
+  .ln-here-flag { animation: ln-flag-in .5s cubic-bezier(.3, 1.4, .5, 1) backwards .2s; transform-box: fill-box; }
+  @keyframes ln-flag-in { from { opacity: 0; translate: 0 8px; } }
+  .ln-ribbon rect { transition: fill .4s; }
+  [data-testid="atlas-place"]:hover .ln-ribbon rect { filter: brightness(1.04); }
+  @media (prefers-reduced-motion: reduce) { .ln-here-ring, .ln-here-flag { animation: none; } }
   /* области уровней: мягкая заливка цветом уровня, выбранный уровень — ярче; граница — пунктир */
   .ln-lvl { fill: color-mix(in srgb, var(--lv) 13%, var(--ds-paper)); stroke: color-mix(in srgb, var(--lv) 13%, var(--ds-paper)); stroke-width: 1; transition: fill .4s; }
   .ln-lvl[data-current="true"] { fill: color-mix(in srgb, var(--lv) 24%, var(--ds-paper)); stroke: color-mix(in srgb, var(--lv) 24%, var(--ds-paper)); }
@@ -832,7 +839,9 @@ function TopStats({ learn, bell = null }) {
    места юнитов. Здание места —
    гравюра; пройденный юнит его «оживляет» (цвет, свет в окнах, дым). Нажатие по месту —
    прокрутка к юниту на дороге ниже. */
-const MAP_BOX = { x: 130, y: 70, w: 780, h: 610 };
+/* поле карты — с морем вокруг суши (пункт владельца 30.11, п. 2: «ларёк выходит за границы карты»: здание «Ларька» и
+   кольцо текущего места уходили за верхний край, места слева упирались в рамку) */
+const MAP_BOX = { x: 96, y: 14, w: 846, h: 690 };
 // sel — юниты, которые сейчас на экране Пути (выбранный уровень): их места в сплошном кольце
 const LEVEL_MAP = levelRegions();
 // 25 мест по порядку дороги: юниты и места под будущие юниты уровня (по пять на уровень)
@@ -877,6 +886,29 @@ function Atlas({ states, sel = [], onPick }) {
           {LEVEL_MAP.borders.map((b, k) => <line key={k} x1={b.a[0]} y1={b.a[1]} x2={b.b[0]} y2={b.b[1]} className="ln-lvl-border" />)}
         </g>
         <path d={countryPath} fill="none" stroke="var(--ds-ink2)" strokeWidth="2.6" />
+        {/* редизайн карты (пункт владельца 30.11, п. 3): старинная карта — береговая кромка тонкой линией по воде, рамка с
+            уголками, картуш с названием страны и роза ветров в море */}
+        <path d={countryPath} fill="none" stroke="#5F82B3" strokeWidth="1.2" opacity=".35" transform="translate(0 0)" strokeDasharray="2 5" className="ln-coast" />
+        <g className="ln-frame" aria-hidden="true">
+          <rect x={MAP_BOX.x + 6} y={MAP_BOX.y + 6} width={MAP_BOX.w - 12} height={MAP_BOX.h - 12} fill="none" stroke="var(--ds-ink2)" strokeWidth="2" />
+          <rect x={MAP_BOX.x + 12} y={MAP_BOX.y + 12} width={MAP_BOX.w - 24} height={MAP_BOX.h - 24} fill="none" stroke="var(--ds-ink3)" strokeWidth="1" />
+          {[[MAP_BOX.x + 6, MAP_BOX.y + 6, 1, 1], [MAP_BOX.x + MAP_BOX.w - 6, MAP_BOX.y + 6, -1, 1], [MAP_BOX.x + 6, MAP_BOX.y + MAP_BOX.h - 6, 1, -1], [MAP_BOX.x + MAP_BOX.w - 6, MAP_BOX.y + MAP_BOX.h - 6, -1, -1]].map(([cx, cy, sx, sy], k) => (
+            <g key={k} transform={`translate(${cx} ${cy}) scale(${sx} ${sy})`}><path d="M0,0 h22 M0,0 v22 M6,6 l10,10" stroke="var(--ds-ink2)" strokeWidth="2" fill="none" /><circle cx="6" cy="6" r="3" fill="var(--ds-ink2)" /></g>
+          ))}
+        </g>
+        <g className="ln-cartouche" aria-hidden="true" transform={`translate(${MAP_BOX.x + MAP_BOX.w - 196} ${MAP_BOX.y + MAP_BOX.h - 92})`}>
+          <rect x="0" y="0" width="168" height="56" rx="6" fill="var(--ds-card)" stroke="var(--ds-ink2)" strokeWidth="1.6" />
+          <rect x="4" y="4" width="160" height="48" rx="4" fill="none" stroke="var(--ds-ink3)" strokeWidth=".8" />
+          <text x="84" y="27" textAnchor="middle" fontSize="20" fontWeight="700" fill="var(--ds-ink)" letterSpacing="2">ИНФЛЯЦИЯ</text>
+          <text x="84" y="44" textAnchor="middle" fontSize="11" fill="var(--ds-ink2)" letterSpacing="1.5">карта учебного пути</text>
+        </g>
+        <g className="ln-compass" aria-hidden="true" transform={`translate(${MAP_BOX.x + 62} ${MAP_BOX.y + MAP_BOX.h - 66})`}>
+          <circle r="34" fill="var(--ds-card)" fillOpacity=".7" stroke="var(--ds-ink3)" strokeWidth="1" />
+          <circle r="26" fill="none" stroke="var(--ds-ink3)" strokeWidth=".8" strokeDasharray="2 3" />
+          <path d="M0,-30 L6,0 L0,30 L-6,0 Z" fill="var(--ds-ink2)" opacity=".85" /><path d="M-30,0 L0,-5 L30,0 L0,5 Z" fill="var(--ds-ink3)" opacity=".7" />
+          <path d="M0,-30 L6,0 L0,0 Z" fill="#B03A2E" />
+          <text y="-38" textAnchor="middle" fontSize="12" fontWeight="700" fill="var(--ds-ink2)">С</text>
+        </g>
         <path d={`M${RIVER[0][0]},${RIVER[0][1]}${curveTo(RIVER)}`} fill="none" stroke="#5F82B3" strokeWidth="3.2" opacity=".75" />
 
         {/* дорога через все места: пройденная часть — сплошная тушь, дальше — пунктир */}
@@ -905,11 +937,24 @@ function Atlas({ states, sel = [], onPick }) {
               onClick={() => onPick(u.id)} role="button" aria-label={`${pl.place}: к юниту`} aria-current={sel.includes(u.id) ? 'true' : undefined}>
               {/* спокойно: места уровня на экране — тонкое кольцо приглушённого цвета юнита, текущее — пунктир цвета юнита
                   (жалоба «карта вырвиглазная»: пять толстых ярких колец подряд кричали) */}
-              {here && <circle cx={x} cy={y - 26} r="57" fill="none" stroke="color-mix(in srgb, var(--u) 70%, var(--ds-card))" strokeWidth="2.5" strokeDasharray="5 6" />}
+              {here && <circle cx={x} cy={y - 26} r="57" fill="none" stroke="color-mix(in srgb, var(--u) 70%, var(--ds-card))" strokeWidth="2.5" strokeDasharray="5 6" className="ln-here-ring" />}
               {sel.includes(u.id) && <circle cx={x} cy={y - 26} r="51" fill="none" stroke="color-mix(in srgb, var(--u) 45%, var(--ds-card))" strokeWidth="2.5" />}
               <circle cx={x} cy={y - 26} r="49" fill="var(--ds-card)" opacity=".8" />
               <EngravingG kind={pl.building} alive={alive} x={x - 54} y={y - 72} scale={0.9} color={pl.color} />
-              <text x={x} y={y + 28} textAnchor="middle" fontSize="23" fontWeight="700" fill="var(--ds-ink)" stroke="var(--ds-paper)" strokeWidth="6" paintOrder="stroke">{pl.place}</text>
+              {/* название — на ленточке цвета юнита (пройдено — залитая, впереди — светлая) */}
+              {(() => { const w = pl.place.length * 13 + 26; return (
+                <g className="ln-ribbon" data-alive={String(alive)}>
+                  <path d={`M${x - w / 2 - 10},${y + 8} h10 v24 h-10 l6,-12 z M${x + w / 2 + 10},${y + 8} h-10 v24 h10 l-6,-12 z`} fill="color-mix(in srgb, var(--u) 55%, var(--ds-ink))" opacity=".55" />
+                  <rect x={x - w / 2} y={y + 6} width={w} height={28} rx="3" fill={alive ? 'var(--u)' : 'var(--ds-card)'} stroke="color-mix(in srgb, var(--u) 60%, var(--ds-ink))" strokeWidth="1.4" />
+                  <text x={x} y={y + 27} textAnchor="middle" fontSize="20" fontWeight="700" fill={alive ? '#fff' : 'var(--ds-ink)'}>{pl.place}</text>
+                </g>); })()}
+              {here && (
+                <g className="ln-here-flag" data-testid="atlas-here" transform={`translate(${x + 36} ${y - 84})`}>
+                  <line x1="0" y1="0" x2="0" y2="34" stroke="var(--ds-ink)" strokeWidth="2.2" strokeLinecap="round" />
+                  <path d="M1,1 h74 l-9,10 l9,10 h-74 z" fill="var(--u)" stroke="color-mix(in srgb, var(--u) 60%, var(--ds-ink))" strokeWidth="1" />
+                  <text x="34" y="15.5" textAnchor="middle" fontSize="12" fontWeight="700" fill="#fff" letterSpacing=".5">Вы здесь</text>
+                </g>
+              )}
             </g>
           );
         })}

@@ -372,6 +372,37 @@ export const TEXTBOOK_CSS = `
   .tbl-part:not(.locked) .tbl-ch.locked { opacity: .62; }
   @media (max-width: 520px) { .tbl-chs .tbl-ch { grid-template-columns: 28px minmax(0, 1fr); gap: 10px; } .tbl-chs .tbl-no { font-size: 19px; } .tbl-chs .tbl-ch-title { font-size: 16px; } .tbl-dots { display: none; } .tbl-ch-line { justify-content: space-between; } }
   @media (min-width: 1024px) { .ln-textbook.wide .tbl-parts { grid-template-columns: 1fr; } }
+  /* РЕДИЗАЙН ОГЛАВЛЕНИЯ (пункт владельца 30.11, п. 10: «сделай редизайн учебника»): главы — карточками, как книги на полке:
+     медальон с номером в цвете юнита, цветная кромка слева, полоса пройденного внизу; прочитанная — с зелёной печатью;
+     уровень — заголовком с крупным номером; сводка «главы · задачи» — плашками */
+  .tbl-stats { gap: 8px; }
+  .tbl-stats > span { display: inline-flex; align-items: baseline; gap: 4px; padding: 6px 12px; border-radius: 999px; background: var(--ds-card); border: 1px solid var(--ds-rule2); font-size: 13.5px; }
+  .tbl-part-title { display: flex; align-items: center; gap: 12px; }
+  .tbl-part-title .tbl-part-k { margin: 0; display: grid; place-items: center; flex: none; width: 46px; height: 46px; border-radius: 14px; letter-spacing: 0; font: 800 10px/1.1 var(--ds-sans);
+    text-align: center; color: var(--u-ink); background: color-mix(in srgb, var(--u, var(--ds-ok)) 12%, var(--ds-card)); border: 1.5px solid color-mix(in srgb, var(--u, var(--ds-ok)) 35%, transparent); }
+  .tbl-part-title .tbl-part-k b { display: block; font: 700 21px/1 var(--ds-head); }
+  .tbl-part.locked .tbl-part-title .tbl-part-k { color: var(--ds-ink3); background: var(--ds-card2); border-color: var(--ds-rule2); }
+  .tbl-level-text { padding-left: 58px; }
+  .tbl-chs { display: grid; gap: 10px; border-top: 0; margin-top: 8px; }
+  .tbl-chs .tbl-ch { position: relative; overflow: hidden; grid-template-columns: 48px minmax(0, 1fr); align-items: center; gap: 14px; padding: 14px 16px 16px 20px;
+    border: 1px solid var(--ds-rule2); border-radius: 16px; background: var(--ds-card); box-shadow: 0 1px 0 var(--ds-rule2), 0 12px 24px -22px rgba(30, 20, 8, .45);
+    transition: transform .18s cubic-bezier(.3, .8, .3, 1), box-shadow .18s, border-color .18s; }
+  .tbl-chs .tbl-ch::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; background: var(--u, var(--ds-rule2)); opacity: .85; }
+  .tbl-chs .tbl-ch:hover { background: var(--ds-card); transform: translateY(-2px); border-color: color-mix(in srgb, var(--u, var(--ds-ink)) 35%, var(--ds-rule2));
+    box-shadow: 0 1px 0 var(--ds-rule2), 0 18px 30px -22px rgba(30, 20, 8, .55); }
+  .tbl-chs .tbl-ch:hover .tbl-ch-title { text-decoration: none; }
+  .tbl-chs .tbl-no { width: 46px; height: 46px; border-radius: 50%; justify-content: center; border: 2px solid color-mix(in srgb, var(--u, var(--ds-ink2)) 45%, transparent);
+    background: color-mix(in srgb, var(--u, var(--ds-ink2)) 10%, var(--ds-card)); font: 700 20px/1 var(--ds-head); box-shadow: inset 0 0 0 3px var(--ds-card); }
+  .tbl-chs .tbl-no.done { background: var(--ds-ok); border-color: var(--ds-ok); color: #fff; }
+  .tbl-chs .tbl-ch-prog { position: absolute; left: 20px; right: 16px; bottom: 8px; margin: 0; max-width: none; height: 4px; }
+  .tbl-chs .tbl-ch[data-status] .tbl-ch-prog i { transition: width .6s cubic-bezier(.3, .8, .3, 1); }
+  .tbl-chs .tbl-ch.locked { background: var(--ds-card2); box-shadow: none; }
+  .tbl-chs .tbl-ch.locked::before { background: var(--ds-rule2); }
+  .tbl-chs .tbl-ch.locked .tbl-no { border-style: dashed; background: none; color: var(--ds-ink3); font-size: 14px; padding: 0; }
+  .tbl-chs .tbl-ch.locked:hover { transform: none; }
+  @media (max-width: 520px) { .tbl-chs .tbl-ch { grid-template-columns: 40px minmax(0, 1fr); gap: 12px; padding: 12px 14px 15px 18px; } .tbl-chs .tbl-no { width: 40px; height: 40px; font-size: 17px; } .tbl-level-text { padding-left: 0; } }
+  @media (prefers-reduced-motion: reduce) { .tbl-chs .tbl-ch, .tbl-chs .tbl-ch-prog i { transition: none; } .tbl-chs .tbl-ch:hover { transform: none; } }
+
   /* Глава на ПК: обложка тоньше, шрифт и музыка — в её строке справа (не отдельной строкой над ней), колонка текста —
      посередине свободного места, оглавление легче: без коробки, у открытой главы — её разделы прямо под ней */
   @media (min-width: 1024px) {
