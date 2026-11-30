@@ -89,6 +89,7 @@ const testAnswer = (inst) => {
     case 'curve': case 'price': case 'point': return JSON.stringify(inst.answer);
     case 'swipe': case 'rush': case 'wallet': return JSON.stringify('game');
     case 'open': return JSON.stringify('open');
+    case 'report': return JSON.stringify(Object.fromEntries(inst.rows.filter((r) => r.fix).map((r) => [r.key, true])));
     case 'domino': return JSON.stringify(inst.chain);
     case 'data': return JSON.stringify(inst.ask === 'choice' ? { ask: 'choice', key: inst.options.find((o) => o.correct).key }
       : inst.ask === 'number' ? { ask: 'number', value: String(Math.round(inst.answer * 100) / 100).replace('.', ',') } : { ask: 'pick', key: inst.answer });
@@ -204,6 +205,74 @@ function Pic({ name }) {
   const Icon = PICS[name];
   if (!Icon) return null;
   return <div style={{ display: 'flex', justifyContent: 'center', margin: '16px 0' }} aria-hidden="true"><Rosette size={132} opacity={0.45}><Icon size={50} color="var(--u-ink)" strokeWidth={1.6} /></Rosette></div>;
+}
+
+/* «ОТЧЁТ» — финансовый отчёт стажёра: статьи и суммы ведомостью, с точками до суммы. Касание строки — «здесь ошибка» (сумма
+   зачёркнута), ещё раз — отметка снята. После проверки: найденная ошибка — зачёркнута и рядом верная сумма с расчётом;
+   пропущенная — пунктирная рамка и верная сумма; отмеченная верная строка — «здесь всё верно» */
+export const REPORT_EX_CSS = `
+  .ln-rep { margin: 4px 0 2px; border-radius: 18px; background: var(--sk-surface, var(--ds-card)); border: 1px solid var(--sk-edge, var(--ds-rule2));
+    box-shadow: 0 14px 30px -24px rgba(30, 20, 8, .5); overflow: hidden; }
+  .ln-rep-head { display: flex; align-items: baseline; gap: 10px; padding: 14px 16px 10px; border-bottom: 2px solid var(--ds-ink); }
+  .ln-rep-head b { flex: 1; font: 700 16px/1.25 var(--ds-head); }
+  .ln-rep-head span { font: 700 10.5px var(--ds-mono, monospace); letter-spacing: .12em; text-transform: uppercase; color: var(--ds-ink3); }
+  .ln-rep-rows { display: grid; }
+  .ln-rep-row { display: grid; grid-template-columns: auto 1fr auto; align-items: baseline; gap: 6px; width: 100%; min-height: 48px; padding: 12px 16px; border: 0; margin: 0;
+    border-bottom: 1px dashed var(--ds-rule2); background: none; color: inherit; text-align: left; cursor: pointer; font: 500 15.5px/1.35 var(--ds-sans);
+    transition: background-color .18s, box-shadow .18s; position: relative; }
+  .ln-rep-row:last-child { border-bottom: 0; }
+  .ln-rep-row:hover:not(:disabled) { background: color-mix(in srgb, var(--ds-ink) 4%, transparent); }
+  .ln-rep-row:focus-visible { outline: 2px solid var(--u, var(--ds-ok)); outline-offset: -2px; }
+  .ln-rep-row:disabled { cursor: default; }
+  .ln-rep-dots { align-self: end; margin-bottom: 5px; border-bottom: 2px dotted color-mix(in srgb, var(--ds-ink) 22%, transparent); min-width: 12px; }
+  .ln-rep-val { font: 700 15.5px var(--ds-mono, monospace); white-space: nowrap; position: relative; transition: color .18s; }
+  .ln-rep-val::after { content: ''; position: absolute; left: -3px; right: -3px; top: 52%; height: 2px; border-radius: 2px; background: var(--ds-bad);
+    transform: scaleX(0); transform-origin: left; transition: transform .22s cubic-bezier(.3, .8, .3, 1); }
+  .ln-rep-row.marked .ln-rep-val, .ln-rep-row.hit .ln-rep-val { color: var(--ds-bad); }
+  .ln-rep-row.marked .ln-rep-val::after, .ln-rep-row.hit .ln-rep-val::after { transform: none; }
+  .ln-rep-row.marked { background: color-mix(in srgb, var(--ds-bad) 7%, transparent); }
+  .ln-rep-row.marked::before { content: '✕'; position: absolute; left: 4px; top: 50%; transform: translateY(-50%); font: 700 11px var(--ds-sans); color: var(--ds-bad); animation: ln-rep-pop .25s cubic-bezier(.3, 1.6, .5, 1); }
+  @keyframes ln-rep-pop { from { transform: translateY(-50%) scale(0); } }
+  .ln-rep-fix { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin-top: 2px; animation: ln-rep-in .3s ease-out both; }
+  .ln-rep-fix b { font: 700 15px var(--ds-mono, monospace); color: var(--ds-ok); }
+  .ln-rep-fix small { font: 400 13.5px/1.4 var(--ds-sans); color: var(--ds-ink2); }
+  @keyframes ln-rep-in { from { opacity: 0; transform: translateY(-3px); } }
+  .ln-rep-row.hit { background: color-mix(in srgb, var(--ds-ok) 8%, transparent); }
+  .ln-rep-row.miss { background: color-mix(in srgb, var(--ds-bad) 6%, transparent); box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--ds-bad) 45%, transparent); }
+  .ln-rep-row.extra { background: color-mix(in srgb, #C2780B 8%, transparent); }
+  .ln-rep-note { grid-column: 1 / -1; font: 600 13px var(--ds-sans); }
+  .ln-rep-row.miss .ln-rep-note { color: var(--ds-bad); } .ln-rep-row.extra .ln-rep-note { color: #A0620A; } .ln-rep-row.hit .ln-rep-note { color: var(--ds-ok); }
+  .ln-rep-hint { padding: 10px 16px 12px; font: 500 13px/1.4 var(--ds-sans); color: var(--ds-ink3); border-top: 1px solid var(--ds-rule2); }
+  @media (prefers-reduced-motion: reduce) { .ln-rep-val::after, .ln-rep-fix, .ln-rep-row.marked::before { transition: none; animation: none; } }
+`;
+function ReportEx({ inst, resp, setResp, locked, fb }) {
+  const r = resp || {};
+  const n = inst.rows.filter((x) => x.fix).length;
+  return (
+    <div className="ln-rep" data-testid="report-ex">
+      <style>{REPORT_EX_CSS}</style>
+      <div className="ln-rep-head"><b>{inst.title}</b><span>{fb ? 'проверено' : 'черновик'}</span></div>
+      <div className="ln-rep-rows" role="group" aria-label="Строки отчёта: отметьте ошибки">
+        {inst.rows.map((row) => {
+          const on = !!r[row.key];
+          const st = fb ? (row.fix ? (on ? 'hit' : 'miss') : on ? 'extra' : '') : on ? 'marked' : '';
+          return (
+            <button key={row.key} type="button" className={`ln-rep-row ${st}`} aria-pressed={on} disabled={locked} data-testid="report-row" data-key={row.key}
+              data-state={st || undefined} onClick={() => { Audio.play('tick'); setResp({ ...r, [row.key]: !on }); }}>
+              <span className="ln-rep-label"><Inline nodes={row.text} ctx={noopCtx} /></span>
+              <span className="ln-rep-dots" aria-hidden="true" />
+              <span className="ln-rep-val">{row.value}</span>
+              {fb && row.fix && <span className="ln-rep-fix" data-testid="report-fix"><b>{row.fix}</b><small>{row.why}</small></span>}
+              {fb && st === 'hit' && <span className="ln-rep-note">Ошибка найдена</span>}
+              {fb && st === 'miss' && <span className="ln-rep-note">Здесь ошибка — её пропустили</span>}
+              {fb && st === 'extra' && <span className="ln-rep-note">Здесь всё верно</span>}
+            </button>
+          );
+        })}
+      </div>
+      {!fb && <div className="ln-rep-hint">Коснитесь строки с ошибкой — сумма зачеркнётся; ещё раз — отметка снимется. {n === 1 ? 'Ошибка в отчёте одна.' : `Ошибок в отчёте: ${n}.`}</div>}
+    </div>
+  );
 }
 
 /* ------------------------------ УПРАЖНЕНИЯ ------------------------------ */
@@ -635,6 +704,14 @@ function ExerciseView({ inst, resp, setResp, locked, fb, ctx = noopCtx, onSubmit
         </div>
       );
     }
+    // «Отчёт»: строки финансового отчёта — касание отмечает ошибку, ещё раз — снимает (пункт владельца 30.11, п. 1)
+    case 'report':
+      return (
+        <div>
+          <div className="ln-prompt ds-text tb-body"><Blocks blocks={inst.prompt} ctx={ctx} /></div>
+          <ReportEx inst={inst} resp={resp} setResp={(v) => !locked && setResp(v)} locked={locked} fb={fb} />
+        </div>
+      );
     // открытый вопрос: свой ответ словами, потом — разбор (неверного ответа нет)
     case 'open': {
       const val = resp || '';
@@ -1656,6 +1733,7 @@ function answerOf(inst, resp) {
     case 'data': return inst.ask === 'choice' ? answerOf({ ...inst, kind: 'choice' }, resp) : inst.ask === 'number' ? answerOf({ ...inst, kind: 'calc' }, resp)
       : resp ? itemText(inst.data, resp, inst.vunit) : null;
     case 'open': return String(resp || '').trim() || null;
+    case 'report': { const m = (inst.rows || []).filter((r) => resp && resp[r.key]); return m.length ? `ошибки: ${m.map((r) => r.raw).join(', ')}` : null; }
     case 'domino': {
       const falls = resp && resp.falls ? resp.falls.length : 0;
       return resp && resp.done ? `цепочка собрана${falls ? `, домино падало ${falls} ${falls % 10 === 1 && falls % 100 !== 11 ? 'раз' : 'раза'}` : ''}` : null;

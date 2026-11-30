@@ -28,14 +28,14 @@ export {
 };
 
 // сколько секунд на упражнение: одно касание — около десяти, расчёт и сборка — дольше
-export const SECONDS = { choice: 12, gap: 12, tf: 10, shift: 12, news: 16, match: 22, sort: 22, calc: 28, tiles: 20, curve: 15, price: 18, point: 15, swipe: 60, rush: 60, wallet: 120, open: 30, domino: 35, exam: 45, data: 25 };
+export const SECONDS = { choice: 12, gap: 12, tf: 10, shift: 12, news: 16, match: 22, sort: 22, calc: 28, tiles: 20, curve: 15, price: 18, point: 15, swipe: 60, rush: 60, wallet: 120, open: 30, domino: 35, exam: 45, data: 25, report: 40 };
 export const IDEA_SECONDS = 25;
 export const KIND_LABEL = {
   choice: 'Выбор ответа', gap: 'Заполните пропуск', tf: 'Верно или неверно', shift: 'Куда сдвинется?',
   news: 'Газета', match: 'Сопоставьте пары', sort: 'Разложите по корзинам', calc: 'Быстрый расчёт',
   tiles: 'Соберите определение', curve: 'Сдвиньте кривую', price: 'Найдите цену', point: 'Отметьте равновесие',
   swipe: 'Мини-игра', rush: 'Мини-игра на время', wallet: 'Сбереги кошелёк', open: 'Как бы вы поступили?', domino: 'Домино',
-  exam: 'Задание экзамена', data: 'Данные',
+  exam: 'Задание экзамена', data: 'Данные', report: 'Проверьте отчёт',
 };
 /* Задание в формате ЕГЭ или ОГЭ (docs/mechanics.md, «Задания урока»): ответ — цифрами, как в бланке.
    Буквы пунктов соответствия — как на экзамене: А, Б, В, Г, Д, Е (без Ё и Й). */
@@ -174,6 +174,7 @@ function fromBlock(b) {
     case 'price': return { ...e, market: b.market, start: b.start, ...(b.names ? { names: b.names } : {}) };
     case 'point': return { ...e, market: b.market, ...(b.names ? { names: b.names } : {}) };
     case 'open': return e;
+    case 'report': return { ...e, title: b.title, rows: b.ledger };
     case 'domino': return { ...e, headline: b.headline, scene: b.scene, links: b.links, decoys: b.decoys };
     case 'data': return { ...e, data: b.data, view: b.view, ask: b.ask, title: b.title, vunit: b.vunit, note: b.note, ...(b.from != null ? { from: b.from } : {}),
       ...(b.ask === 'choice' ? { options: b.options } : { answer: b.answer, traps: b.traps || [], ...(b.ask === 'number' ? { tol: b.tol, unit: b.unit, ...(b.units ? { units: b.units } : {}) } : {}) }) };
@@ -329,6 +330,8 @@ export function instantiate(ex, rand = Math.random, extra = {}) {
       return { ...base, ...(ex.seconds ? { timer: ex.seconds } : {}), left: shuffle(pairs.map((p) => ({ key: p.key, text: p.left.text, raw: p.left.raw })), rand), right: shuffle(pairs.map((p) => ({ key: p.key, text: p.right.text, raw: p.right.raw })), rand) };
     }
     case 'sort': return { ...base, bins: ex.bins, items: shuffle(ex.items.map((it, k) => ({ key: `s${k}`, text: it.text, raw: it.raw, bin: it.bin })), rand) };
+    // строки отчёта — по порядку статей (отчёт читают сверху вниз), не перемешаны
+    case 'report': return { ...base, title: ex.title, rows: ex.rows.map((r, k) => ({ key: `r${k}`, ...r })) };
     // пункты перемешаны и пронумерованы заново — ответ цифрами не заучить
     case 'exam': {
       // задание 9 ЕГЭ и 12 ОГЭ: диаграмма или таблица над пунктами (рисунок «Данных», без касания)
@@ -400,6 +403,15 @@ export function check(inst, resp) {
     case 'tf': return { ok: resp === inst.answer, why: resp !== inst.answer ? inst.wrongWhy : null };
     case 'match': return { ok: !!resp && inst.left.every((l) => resp[l.key] === l.key), why: null };
     case 'sort': return { ok: !!resp && inst.items.every((it) => resp[it.key] === it.bin), why: null };
+    // верно — отмечены ровно строки с ошибками
+    case 'report': {
+      const marked = new Set(Object.keys(resp || {}).filter((k) => resp[k]));
+      const wrong = inst.rows.filter((r) => r.fix);
+      const missed = wrong.filter((r) => !marked.has(r.key)); const extra = inst.rows.filter((r) => !r.fix && marked.has(r.key));
+      const ok = !missed.length && !extra.length;
+      const name = (r) => `«${r.raw}»`;
+      return { ok, why: ok ? null : text([missed.length ? `Ошибка осталась: ${missed.map(name).join(', ')}.` : '', extra.length ? `Здесь всё верно: ${extra.map(name).join(', ')}.` : ''].filter(Boolean).join(' ')) };
+    }
     case 'exam': return checkExam(inst, resp);
     case 'calc': {
       const r = checkAnswer(resp, inst.answer, inst.tol, inst.unit);
@@ -502,6 +514,7 @@ export function ready(inst, resp) {
     case 'exam': return inst.form === 'match' ? Object.keys(resp).length === inst.items.length : inst.form === 'one' ? !!resp : Array.isArray(resp) && resp.length > 0;
     case 'match': return Object.keys(resp).length === inst.left.length;
     case 'sort': return Object.keys(resp).length === inst.items.length;
+    case 'report': return Object.values(resp).some(Boolean);
     case 'news': return inst.vars.every((v) => resp[v.key]);
     case 'calc': return String(resp).trim().length > 0;
     case 'data': return inst.ask === 'number' ? String(resp).trim().length > 0 : !!resp;
@@ -556,6 +569,7 @@ export function describeAnswer(inst, resp) {
       case 'calc': return String(resp);
       case 'match': return inst.left.map((l) => `${plain(l.text)} — ${resp[l.key] ? txt(inst.right, resp[l.key]) : '(не соединено)'}`).join('; ');
       case 'sort': return inst.bins.map((b) => `${b}: ${inst.items.filter((it) => resp[it.key] === b).map((it) => plain(it.text)).join(', ') || '—'}`).join('; ');
+      case 'report': return `ошибки: ${inst.rows.filter((r) => resp[r.key]).map((r) => r.raw).join(', ') || '—'}`;
       case 'exam': {
         if (resp.form === 'match' || inst.form === 'match') return inst.items.map((it) => `${plain(it.text)} → ${(resp.map || resp)[it.key] || '—'}`).join('; ');
         const keys = Array.isArray(resp) ? resp : resp.keys || (resp.key ? [resp.key] : []);
@@ -586,6 +600,7 @@ export function answerText(inst) {
     case 'tf': return inst.answer ? 'Верно' : 'Неверно';
     case 'match': return inst.left.map((l) => `${plain(l.text)} — ${plain(inst.right.find((r) => r.key === l.key).text)}`).join('; ');
     case 'sort': return inst.bins.map((b) => `${b}: ${inst.items.filter((it) => it.bin === b).map((it) => plain(it.text)).join(', ')}`).join('; ');
+    case 'report': return inst.rows.filter((r) => r.fix).map((r) => `${r.raw}: не ${r.value}, а ${r.fix}`).join('; ');
     // как в бланке: цифры подряд; у соответствия — ещё и «А1 Б2 …»
     case 'exam': return examAnswer(inst);
     // единица по числу: «2 чашки», «5 чашек», «2,5 чашки»
