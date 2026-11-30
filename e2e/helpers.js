@@ -335,7 +335,7 @@ export async function showUnit(page, id) {
 }
 
 // карточка урока → «Начать» (или «Продолжить»)
-export async function startLesson(page, id, button = /Начать|Повторить/) {
+export async function startLesson(page, id, button = /Начать|Пройти ещё раз/) {
   await showUnit(page, UNIT_OF[id.split('-')[0]]);
   await pathNode(page, id).click();
   const sheet = page.getByTestId('lesson-sheet');

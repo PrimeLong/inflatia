@@ -1767,7 +1767,7 @@ test('«Соедините» — как «вставьте слово»: сло�
   });
   const { errors } = await openApp(page, '/', '{}', { tab: 'path' });
   // в «Словах» пары есть всегда
-  await startLesson(page, 'lm-w', /Начать|Повторить/);
+  await startLesson(page, 'lm-w', /Начать|Пройти ещё раз/);
   for (let i = 0; i < 30; i += 1) {
     await passCards(page);
     if (await page.getByTestId('ex').getAttribute('data-kind') === 'match') break;
@@ -1852,7 +1852,7 @@ test('тема урока перекрашивает и задания: карт
   });
   const { errors } = await openApp(page, '/', '{}', { tab: 'path' });
   const look = (sel) => page.locator(sel).first().evaluate((el) => { const c = getComputedStyle(el); return { bg: c.backgroundColor, top: c.borderTopColor, font: c.fontFamily }; });
-  await startLesson(page, 'hh-w', /Начать|Повторить/);
+  await startLesson(page, 'hh-w', /Начать|Пройти ещё раз/);
   const word = await look('.lp-word');
   expect(word.bg).toBe('rgba(8, 26, 18, 0.92)');
   expect(word.top).toBe('rgb(25, 195, 125)');
@@ -1860,7 +1860,7 @@ test('тема урока перекрашивает и задания: карт
   await page.getByTestId('lesson').getByRole('button', { name: 'Выйти из урока' }).click();
   const leave = page.getByRole('button', { name: /^Выйти$/ });
   if (await leave.count()) await leave.click();
-  await startLesson(page, 'hh-g', /Начать|Повторить/);
+  await startLesson(page, 'hh-g', /Начать|Пройти ещё раз/);
   const how = await look('.lp-howto');
   expect(how.bg).toBe('rgba(8, 26, 18, 0.92)');
   expect(how.font).toMatch(/Mono/i);

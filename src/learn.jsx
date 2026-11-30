@@ -362,7 +362,7 @@ export const CSS = `
   @keyframes ln-fire-out { 0% { transform: none; opacity: 1 } 30% { transform: rotate(-7deg) } 60% { transform: rotate(5deg); opacity: .8 } 100% { transform: scale(.6); opacity: 0 } }
   @keyframes ln-plus { 0% { transform: translateY(0); opacity: 0 } 15% { opacity: 1 } 100% { transform: translateY(-22px); opacity: 0 } }
   @keyframes ln-spark { from { transform: rotate(var(--a)) translateX(4px); opacity: 1 } to { transform: rotate(var(--a)) translateX(28px); opacity: 0 } }
-  .ln-xp-bonus { display: inline-flex; align-items: center; gap: 2px; margin-top: 3px; padding: 1px 7px 1px 5px; border-radius: 999px; font: 700 13px/1.4 var(--ds-sans); color: #C2490B; background: color-mix(in srgb, #C2490B 10%, transparent); white-space: nowrap; }
+  .ln-xp-bonus { display: inline-flex; align-items: center; gap: 2px; margin-top: 3px; padding: 1px 7px 1px 5px; border-radius: 999px; font: 700 13px/1.4 var(--ds-sans); color: #A63E08; background: color-mix(in srgb, #C2490B 10%, transparent); white-space: nowrap; }
   .ln-xp-note { display: flex; align-items: center; justify-content: center; gap: 5px; margin: 8px 0 0; font: 600 13.5px/1.35 var(--ds-sans); color: #C2490B; text-align: center; }
   .ds.ds-dark .ln-xp-bonus, .ds.ds-dark .ln-xp-note { color: #FFB27A; }
   @media (prefers-reduced-motion: reduce) { .ln-fire, .ln-fire b, .ln-fire-ic, .ln-fire-plus, .ln-fire-sparks i { animation: none !important; } .ln-fire-plus, .ln-fire-sparks { display: none; } }

@@ -928,7 +928,7 @@ test('юнит пройден — после «Дальше» на итогах 
   const { errors } = await openApp(page, '/', '{}', { tab: 'path' });
   await expect(page.getByTestId('chest')).toHaveCount(0);
   // урок, который ничего не завершает (повтор первого), сундук не открывает
-  await startLesson(page, 'sc-i1', /Повторить/);
+  await startLesson(page, 'sc-i1', /Пройти ещё раз/);
   await playLesson(page);
   await page.getByTestId('lesson-result').getByRole('button', { name: 'Дальше', exact: true }).click();
   await expect(page.getByTestId('lesson')).toHaveCount(0);
@@ -1001,7 +1001,7 @@ test('после урока: «Забег с другом?» — компакт�
     localStorage.setItem('ems-textbook-v1', JSON.stringify({ learn: { lessons: { 'sc-i1': { at: Date.now() - 86400000, runs: 1, best: 90 }, 'sc-i1b': { at: Date.now() - 86400000, runs: 1, best: 90 } } } }));
   });
   const { errors } = await openApp(page, '/', accountApi, { tab: 'path' });
-  await startLesson(page, 'sc-l1', /Начать|Повторить/);
+  await startLesson(page, 'sc-l1', /Начать|Пройти ещё раз/);
   await playLesson(page);
   const offer = page.getByTestId('race-offer');
   await offer.scrollIntoViewIfNeeded();
@@ -1038,7 +1038,7 @@ test('после урока: «Забег с другом?» — «Больше 
     localStorage.setItem('ems-textbook-v1', JSON.stringify({ learn: { lessons: { 'sc-i1': { at: Date.now() - 86400000, runs: 1, best: 90 }, 'sc-i1b': { at: Date.now() - 86400000, runs: 1, best: 90 } } } }));
   });
   const { errors } = await openApp(page, '/', accountApi, { tab: 'path' });
-  await startLesson(page, 'sc-l1', /Начать|Повторить/);
+  await startLesson(page, 'sc-l1', /Начать|Пройти ещё раз/);
   await playLesson(page);
   const offer = page.getByTestId('race-offer');
   await offer.scrollIntoViewIfNeeded();
@@ -1048,7 +1048,7 @@ test('после урока: «Забег с другом?» — «Больше 
   // следующий урок — карточки нет (хотя автотест просит её каждый раз)
   await page.evaluate(() => localStorage.removeItem('ems-race-offer'));
   await page.goto('/', { waitUntil: 'networkidle' });
-  await startLesson(page, 'sc-l1', /Начать|Повторить/);
+  await startLesson(page, 'sc-l1', /Начать|Пройти ещё раз/);
   await playLesson(page);
   await expect(page.getByTestId('lesson-result')).toBeVisible();
   await expect(page.getByTestId('race-offer')).toHaveCount(0);

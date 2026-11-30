@@ -146,7 +146,7 @@ test('путь: повтор пройденного урока — «Урок у
   const { errors, external } = await openApp(page, '/', '{}', { tab: 'path' });
   const path = page.getByTestId('path');
   await expect(pathNode(page, 'sc-i1')).toHaveAttribute('data-state', 'done');
-  await startLesson(page, 'sc-i1', 'Повторить');
+  await startLesson(page, 'sc-i1', 'Пройти ещё раз');
   await playLesson(page);
   await expect(page.getByTestId('lesson-result')).toContainText('Урок уже был пройден');
   await page.getByTestId('result-theory').click();
