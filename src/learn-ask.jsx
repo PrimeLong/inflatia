@@ -21,7 +21,7 @@ import { Mascot } from './mascot.jsx';
 import { loadAccount } from './account.jsx';
 import { Audio } from './MacroSimulator.jsx';
 import { useReducedMotion, useMedia } from './ds-art.jsx';
-import { VoiceButton, appendSpoken } from './voice-input.jsx';
+import { VoiceButton, LiveText, appendSpoken } from './voice-input.jsx';
 
 const THREADS = new Map();
 const MAX_Q = 500;
@@ -684,7 +684,7 @@ export default function AskPanel({ context, mode, threadKey, topic = '', onAsked
               {chips.map((c, i) => <button key={c} type="button" className="ak-chip" style={{ animationDelay: `${i * 45}ms` }} disabled={busy || out} data-testid="ask-chip" onClick={() => send(c)}>{c}</button>)}
             </div>
           )}
-          {live && <div className="ak-live" aria-live="polite" data-testid="ask-live">{live}…</div>}
+          {live && <div className="ak-live" data-testid="ask-live"><LiveText text={live} testid="ask-live-text" /></div>}
           <form className="ak-form" onSubmit={(e) => { e.preventDefault(); send(text); }}>
             <textarea ref={input} rows={1} value={text} maxLength={MAX_Q} placeholder={face ? 'Ваш вопрос автору, без личных данных' : 'Свой вопрос, без личных данных'} aria-label={face ? `Вопрос: ${face.name}` : 'Вопрос Инфле'} data-testid="ask-input" disabled={out}
               onChange={(e) => setText(e.target.value)}

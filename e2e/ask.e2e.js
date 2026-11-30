@@ -564,9 +564,13 @@ test('голосовой ввод: полоса «Слушаю» с тем, чт
   await panel.getByTestId('ask-voice').click();
   const bar = page.getByTestId('ask-voice-bar');
   await expect(bar).toContainText('Слушаю');
+  await expect(page.getByTestId('ask-voice-clock')).toHaveText(/^0:0\d$/);
+  // что слышно — в самом разговоре, слово за словом; в полосе второго текста нет (жалоба 01.12)
   await page.evaluate(() => window.__say('почему угол', false));
-  await expect(page.getByTestId('ask-voice-heard')).toContainText('почему угол');
+  await expect(panel.getByTestId('ask-live-text')).toContainText('почему угол');
+  await expect(page.getByTestId('ask-voice-heard')).toHaveCount(0);
   await page.evaluate(() => window.__say('почему угол ограничен'));
+  await expect(panel.getByTestId('ask-live-text')).toHaveCount(0);
   // браузер сам закрыл сеанс (пауза) — запись идёт дальше: новый сеанс, полоса на месте
   await page.evaluate(() => window.__pause());
   await expect(bar).toBeVisible();
@@ -575,5 +579,35 @@ test('голосовой ввод: полоса «Слушаю» с тем, чт
   await page.getByTestId('ask-voice-done').click();
   await expect(bar).toHaveCount(0);
   await expect(panel.getByTestId('ask-input')).toHaveValue('Почему угол ограничен и что он теряет');
+  expect(errors).toEqual([]);
+});
+
+// «Сообщить об ошибке» голосом (пункт владельца 30.11, п. 11; жалоба 01.12: «уходит в троеточие, текст и в комментарии, и
+// внизу»): слышно — под полем, слово за словом; фраза готова — в поле, строка под ним пустеет; в полосе — только «Слушаю» и время
+test('сообщить об ошибке голосом: что слышно — под полем, готовая фраза — в поле, внизу текст не дублируется', async ({ page }) => {
+  await withTestFlag(page);
+  await seed(page);
+  await page.addInitScript(() => {
+    class FakeRec { constructor() { window.__rec = this; } start() { this.on = true; } stop() { this.on = false; setTimeout(() => this.onend && this.onend(), 0); } abort() { this.on = false; } }
+    window.SpeechRecognition = FakeRec; window.webkitSpeechRecognition = FakeRec;
+    const ev = (t, fin) => ({ resultIndex: 0, results: [Object.assign([{ transcript: t }], { isFinal: fin })] });
+    window.__say = (t, fin = true) => window.__rec.onresult(ev(t, fin));
+  });
+  const { errors } = await openApp(page, '/', '{}', { tab: 'path' });
+  await askMock(page);
+  await startLesson(page, 'sc-l1');
+  await page.getByTestId('report-flag').first().click();
+  await page.getByTestId('report-voice').click();
+  await expect(page.getByTestId('report-comment')).toHaveClass(/rp-on/);
+  await page.evaluate(() => window.__say('в ответе ошибка', false));
+  await expect(page.getByTestId('report-live')).toContainText('в ответе ошибка');
+  await expect(page.getByTestId('report-voice-bar')).toContainText('Текст появляется в поле');
+  await expect(page.getByTestId('report-voice-heard')).toHaveCount(0);
+  await page.evaluate(() => window.__say('в ответе ошибка в расчёте'));
+  await expect(page.getByTestId('report-comment')).toHaveValue('В ответе ошибка в расчёте');
+  await expect(page.getByTestId('report-live')).not.toContainText('ошибка');
+  await page.getByTestId('report-voice-done').click();
+  await expect(page.getByTestId('report-live')).toHaveCount(0);
+  await expect(page.getByTestId('report-comment')).not.toHaveClass(/rp-on/);
   expect(errors).toEqual([]);
 });
