@@ -87,13 +87,20 @@ test('«Спросить Инфлю»: до ответа — подсказка 
   await expect(panel).toHaveCount(0);
   await page.getByRole('button', { name: 'Дальше', exact: true }).click();
 
-  // следующее задание: сначала ответ, потом вопрос — «с подсказкой» не помечается
+  // следующее задание: сначала ответ, потом вопрос — «с подсказкой» не помечается. Разговор — один на урок (жалоба 01.12:
+  // «она не видит контекст, не помнит, что я писал»): прежние реплики на месте, новое задание — строкой-разделителем,
+  // а на сервер они уходят историей
   const secondId = await ex.getAttribute('data-id');
   await answerExercise(page);
   await page.getByTestId('ask-open').click();
+  await expect(panel.locator('[data-testid=ask-msg][data-role=assistant]')).toHaveCount(2);
+  await expect(panel.locator('[data-testid=ask-topic][data-now=true]')).toContainText('Теперь — задание');
   await panel.getByTestId('ask-chip').first().click();
-  await expect(panel.locator('[data-testid=ask-msg][data-role=assistant]')).toHaveCount(1);
+  await expect(panel.locator('[data-testid=ask-msg][data-role=assistant]')).toHaveCount(3);
+  await expect(panel.locator('[data-testid=ask-topic][data-now=true]')).toHaveCount(0);
+  await expect(panel.getByTestId('ask-topic')).toHaveCount(1);
   expect(sent[2].mode).toBe('after');
+  expect(sent[2].history.map((h) => h.role)).toEqual(['user', 'assistant', 'user', 'assistant']);
   expect(await hinted(page)).not.toContain(secondId);
   expect(errors).toEqual([]);
 });

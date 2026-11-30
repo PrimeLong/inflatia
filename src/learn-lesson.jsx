@@ -896,6 +896,14 @@ function Runner({ run, learn, update, onClose, onOpenBook, hidden, guest = false
   const gameOver = !!fb && !fb.empty;
   const askTarget = cardNow ? 'card' : cur && (!GAME_KINDS.includes(cur.kind) || gameOver) ? 'ex' : null;
   const askable = askOk && !guest && ['lesson', 'practice', 'fix', 'exam'].includes(run.mode) && !!askTarget;
+  /* разговор — один на весь урок (жалоба 01.12, bz-i2: «она не видит контекст, не помнит, что я писал до этого»); о чём
+     он сейчас — название карточки или начало условия задания (src/learn-ask.jsx, topic) */
+  const askThread = useRef(`run:${Date.now().toString(36)}:${Math.random().toString(36).slice(2, 7)}`);
+  const askTopic = (c, it) => {
+    if (c) return String(c.title || flatText(c.text) || 'Карточка').replace(/\s+/g, ' ').slice(0, 70);
+    const p = it ? flatText(it.prompt || it.text || it.q || '') : '';
+    return p ? `задание: ${p.replace(/\s+/g, ' ').slice(0, 60)}${p.length > 60 ? '…' : ''}` : 'задание';
+  };
   // новое задание или следующая карточка — разговор о прежнем закрывается
   useEffect(() => { setAsk(false); }, [cur && cur.uid, stage, cardIdx]);
   const asked = (m) => { if (m === 'before' && orig) acc.current.hinted[orig] = true; };
@@ -1273,8 +1281,8 @@ function Runner({ run, learn, update, onClose, onOpenBook, hidden, guest = false
       {ask && askable && (
         <React.Suspense fallback={null}>
           {askTarget === 'card'
-            ? <AskPanel context={cardAskContext(cardNow)} mode="book" threadKey={`card:${cur.uid}:${cardIdx}:${cardNow.id || ''}`} onClose={() => setAsk(false)} origin={inflaRef} onBuy={() => buyAskPack({ learn, update })} />
-            : <AskPanel context={askContext(inst || cur)} mode={fb && !fb.empty ? 'after' : 'before'} threadKey={(inst || cur).uid} onAsked={asked} onClose={() => setAsk(false)} origin={inflaRef} onBuy={() => buyAskPack({ learn, update })} />}
+            ? <AskPanel context={cardAskContext(cardNow)} mode="book" threadKey={askThread.current} topic={askTopic(cardNow, null)} onClose={() => setAsk(false)} origin={inflaRef} onBuy={() => buyAskPack({ learn, update })} />
+            : <AskPanel context={askContext(inst || cur)} mode={fb && !fb.empty ? 'after' : 'before'} threadKey={askThread.current} topic={askTopic(null, inst || cur)} onAsked={asked} onClose={() => setAsk(false)} origin={inflaRef} onBuy={() => buyAskPack({ learn, update })} />}
         </React.Suspense>
       )}
       {asking && (
