@@ -377,15 +377,17 @@ export const TEXTBOOK_CSS = `
      «главы · задачи» — плашками, у каждой главы — медальон номера в цвете юнита и полоса пройденного во всю строку */
   .tbl-stats { gap: 8px; }
   .tbl-stats > span { display: inline-flex; align-items: baseline; gap: 4px; padding: 6px 12px; border-radius: 999px; background: var(--ds-card); border: 1px solid var(--ds-rule2); font-size: 13.5px; }
-  .tbl-part-title { display: flex; align-items: center; gap: 12px; }
-  .tbl-part-title .tbl-part-k { margin: 0; display: grid; place-items: center; flex: none; width: 46px; height: 46px; border-radius: 14px; letter-spacing: 0; font: 800 9.5px/1.1 var(--ds-sans);
+  .tbl-part-title.lv { display: flex; align-items: center; gap: 12px; }
+  .tbl-part-title.lv .tbl-part-k { margin: 0; display: grid; place-items: center; flex: none; width: 46px; height: 46px; border-radius: 14px; letter-spacing: 0; font: 800 12px/1.1 var(--ds-sans);
     text-align: center; color: var(--u-ink); background: color-mix(in srgb, var(--u, var(--ds-ok)) 12%, var(--ds-card)); border: 1.5px solid color-mix(in srgb, var(--u, var(--ds-ok)) 35%, transparent); }
-  .tbl-part-title .tbl-part-k b { display: block; font: 700 21px/1 var(--ds-head); }
-  .tbl-part.locked .tbl-part-title .tbl-part-k { color: var(--ds-ink3); background: var(--ds-card2); border-color: var(--ds-rule2); }
+  .tbl-part-title.lv .tbl-part-k b { display: block; font: 700 21px/1 var(--ds-head); }
+  .tbl-part.locked .tbl-part-title.lv .tbl-part-k { color: var(--ds-ink3); background: var(--ds-card2); border-color: var(--ds-rule2); }
   .tbl-chs .tbl-ch { grid-template-columns: 44px minmax(0, 1fr); align-items: center; padding: 12px 4px 14px; }
   .tbl-chs .tbl-no { width: 40px; height: 40px; border-radius: 50%; justify-content: center; border: 1.5px solid color-mix(in srgb, var(--u, var(--ds-ink2)) 45%, transparent);
     background: color-mix(in srgb, var(--u, var(--ds-ink2)) 9%, transparent); font: 700 19px/1 var(--ds-head); }
   .tbl-chs .tbl-no.done { background: var(--ds-ok); border-color: var(--ds-ok); color: #fff; }
+  /* номер на подкраске — темнее цвета юнита: светлые цвета юнитов (оранжевый, жёлтый) не дотягивали до контраста 4,5 */
+  .tbl-chs .tbl-no:not(.done) { color: color-mix(in srgb, var(--u, var(--ds-ink2)) 60%, var(--ds-ink)); background: color-mix(in srgb, var(--u, var(--ds-ink2)) 6%, transparent); }
   .tbl-chs .tbl-ch-prog { max-width: none; height: 3px; margin-top: 9px; }
   .tbl-chs .tbl-ch-prog i { transition: width .6s cubic-bezier(.3, .8, .3, 1); }
   .tbl-chs .tbl-ch.locked .tbl-no { border-style: dashed; background: none; font-size: 14px; padding: 0; }

@@ -2030,7 +2030,7 @@ function LearnToc({ ctx }) {
       <div className="tbl-parts">
         {TOC_LEVELS.map((lv) => (
           <section key={lv.id} className={`tbl-part${ctx.levelOpen(lv.id) ? '' : ' locked'}`} data-testid="tb-level-group" data-level={lv.id} data-locked={ctx.levelOpen(lv.id) ? undefined : 'true'}>
-            <h2 className="tbl-part-title" style={{ '--u': (placeOf((lv.chapters[0] || {}).id) || {}).color }}><span className="tbl-part-k" aria-hidden="true">{!ctx.levelOpen(lv.id) ? <Lock size={14} /> : <b>{lv.no}</b>}уровень</span><span className="tbl-sep">Уровень {lv.no} · </span>{lv.title}</h2>
+            <h2 className="tbl-part-title lv" style={{ '--u': (placeOf((lv.chapters[0] || {}).id) || {}).color }}><span className="tbl-part-k" aria-hidden="true">{!ctx.levelOpen(lv.id) ? <Lock size={16} /> : <b>{lv.no}</b>}</span><span className="tbl-sep">Уровень {lv.no} · </span>{lv.title}</h2>
             <div className="tbl-level-text">{ctx.levelOpen(lv.id) ? lv.text : 'Откроется, когда вы дойдёте до этого уровня на Пути.'}</div>
             <div className="tbl-chs">
             {lv.chapters.map((c) => {

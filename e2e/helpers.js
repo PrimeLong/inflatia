@@ -189,6 +189,11 @@ export async function answerExercise(page, { wrong = false, skipOpen = false } =
   } else if (kind === 'sort') {
     const bins = await ex.locator('[data-bin]').evaluateAll((els) => [...new Set(els.map((e) => e.dataset.bin))]);
     for (const [it, b] of Object.entries(ans)) await ex.locator(`[data-item="${it}"][data-bin="${wrong ? bins.find((x) => x !== b) : b}"]`).click();
+  } else if (kind === 'report') {
+    // «Отчёт»: отметить строки с ошибками (неверно — первую верную строку)
+    const keys = Object.keys(ans);
+    if (wrong) { const all = await ex.locator('[data-testid=report-row]').evaluateAll((els) => els.map((e) => e.dataset.key)); await ex.locator(`[data-testid=report-row][data-key="${all.find((k) => !keys.includes(k))}"]`).click(); }
+    else for (const k of keys) await ex.locator(`[data-testid=report-row][data-key="${k}"]`).click();
   } else if (kind === 'exam') {
     // задание экзамена: соответствие — цифра под каждой буквой, «верные суждения» — отметить пункты, один ответ — один пункт
     if (ans.form === 'match') {
