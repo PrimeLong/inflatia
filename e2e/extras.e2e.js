@@ -4,7 +4,7 @@ import { test, expect } from '@playwright/test';
 import fs from 'node:fs';
 import { BOOK_BY_ID, bookSpeech, passageAt, passageStart } from '../src/learn/shelf.js';
 import { PEOPLE } from '../src/learn/people.js';
-import { listPeoplePhotos, readPhotoCredits } from '../scripts/voice-files-plugin.js';
+import { readPhotoCredits, shownPeoplePhotos } from '../scripts/voice-files-plugin.js';
 import { openApp, openTab, pathNode, installHooks, showUnit, startLesson } from './helpers.js';
 
 installHooks();
@@ -310,9 +310,11 @@ test('«Персоналии» — урок на дороге юнита: три
     await pg.locator('[data-testid=people-opt][data-ok="true"]').click();
     await expect(page.getByTestId('people-feedback')).toHaveAttribute('data-ok', 'true');
     // на первом человеке назад некуда; со второго — «Назад»: прошлый человек с его ответом и разбором
-    if (id === 'robbins') await expect(page.getByTestId('people-back')).toBeDisabled();
+    // «Назад» — стрелкой у шкалы наверху (нижней кнопки нет)
+    await expect(page.getByTestId('people-back')).toHaveCount(0);
+    if (id === 'robbins') await expect(page.getByTestId('lesson-back')).toHaveCount(0);
     if (id === 'malthus') {
-      await page.getByTestId('people-back').click();
+      await page.getByTestId('lesson-back').click();
       await expect(view.getByTestId('people-page')).toHaveAttribute('data-person', 'robbins');
       await expect(page.getByTestId('people-feedback')).toHaveAttribute('data-ok', 'true');
       await expect(page.getByTestId('people-next')).toBeEnabled();
@@ -898,7 +900,8 @@ test('«Персоналии на ПК»: страница в две колон�
 
 test('«Персоналии»: портрет — свой файл из public/people с подписью из people/credits.csv; нет файла — медальон; Википедию не спрашиваем', async ({ page }) => {
   // что лежит в public/people и что написано в people/credits.csv — тем же разбором, что и при сборке
-  const files = listPeoplePhotos();
+  // на сайте — только фото с подписью (people/credits.csv): без неё — медальон
+  const files = shownPeoplePhotos().files;
   const credits = readPhotoCredits();
   // знакомый, вернувшийся в другом юните, в галерее один
   const everyone = [...new Map(PEOPLE.flatMap((g) => g.people).map((p) => [p.id, p])).values()];

@@ -401,7 +401,11 @@ function ExerciseView({ inst, resp, setResp, locked, fb, ctx = noopCtx, onSubmit
       /* to= в задании — линия едет ровно на величину из условия (жалоба 29.11, tr-e2-shift: «доставка с 1500 до 2500», а линия
          уезжала до края ползунка — оси растягивались, подписи налезали); в другую сторону — на ту же величину */
       const toVal = ctl && inst.to != null ? (() => { const d = Math.abs(inst.to - ctl.def); return Math.max(ctl.min, Math.min(ctl.max, ctl.def + (shown[1] === '+' ? d : -d))); })() : null;
-      const values = ctl ? { [ctl.id]: toVal != null ? toVal : pv ? ctl[pv] : Math.round(ctl.max / 2) * (shown[1] === '+' ? 1 : -1) } : null;
+      /* у линии с исходным значением (постоянные расходы, ставка — preview) — сдвиг на треть хода ползунка от исходного, а не
+         до края: «ниже» ставило 0 крон постоянных, и с графика пропадали точка безубыточности и подписи (жалоба 01.12,
+         bz-q2-shift: «нажимаешь — съезжает вниз резко, текст исчезает») */
+      const pvVal = ctl && pv ? Math.max(ctl.min, Math.min(ctl.max, ctl.def + (pv === 'max' ? 1 : -1) * Math.max((ctl.max - ctl.min) * 0.3, ctl.step || 0))) : null;
+      const values = ctl ? { [ctl.id]: toVal != null ? toVal : pvVal != null ? pvVal : Math.round(ctl.max / 2) * (shown[1] === '+' ? 1 : -1) } : null;
       return (
         <div>
           <div className="ln-prompt ds-text tb-body"><Blocks blocks={inst.prompt} ctx={ctx} /></div>
@@ -409,7 +413,7 @@ function ExerciseView({ inst, resp, setResp, locked, fb, ctx = noopCtx, onSubmit
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
             {inst.choices.map((c) => (
               <button key={c.key} type="button" className={`ds-opt ${optClass(c.key, c.key === inst.answer)}`} style={{ textAlign: 'center', margin: 0 }}
-                aria-pressed={resp === c.key} data-key={c.key} disabled={locked} onClick={() => pick(c.key)}>
+                aria-pressed={resp === c.key} data-key={c.key} disabled={locked} onClick={() => pick(resp === c.key ? null : c.key)}>
                 {c.button}
               </button>
             ))}
@@ -1323,6 +1327,8 @@ function Runner({ run, learn, update, onClose, onOpenBook, hidden, guest = false
                 <h2 className="ds-h1" style={{ fontSize: 25 }}>{prevShot.heading}</h2>
                 <div className="ds-text" style={{ marginTop: 14 }}><Inline nodes={prevShot.card.text} ctx={noopCtx} /></div>
                 {prevShot.card.remember && <StepRemember tex={prevShot.card.remember} />}
+                {/* обозначения — и у карточки, к которой вернулись (жалоба 01.12, bz-i2-var: «куда исчезла расшифровка аббревиатур») */}
+                <StepLegend nodes={prevShot.card.remember ? [...prevShot.card.text, { t: 'math', v: prevShot.card.remember }] : prevShot.card.text} unitId={unitId} />
                 {prevShot.card.chart ? <MiniChart type={prevShot.card.chart} attrs={prevShot.card.attrs} /> : prevShot.card.pic ? <Pic name={prevShot.card.pic} /> : null}
               </>
             ) : (
