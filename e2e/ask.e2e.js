@@ -355,7 +355,12 @@ test('«Слушай»: звонок в эфир — свой ответ, Инф
   await ex.getByRole('textbox', { name: 'Ваш ответ' }).fill('Билет бесплатный, но за него платят временем в очереди.');
   await page.getByRole('button', { name: 'Ответить', exact: true }).click();
   const grade = page.getByTestId('grade-box');
+  // пока Инфля проверяет — «Дальше» не нажать (жалоба 30.11, tr-radio-air-q)
+  await expect(page.getByTestId('lesson-next')).toBeDisabled();
+  await expect(page.getByTestId('lesson-next')).toHaveText('Инфля проверяет…');
   await expect(grade).toHaveAttribute('data-phase', 'done');
+  await expect(page.getByTestId('lesson-next')).toBeEnabled();
+  await expect(page.getByTestId('lesson-next')).toHaveText('Дальше');
   await expect(grade.getByTestId('grade-score')).toContainText('2');
   await expect(grade.getByTestId('grade-score')).toContainText('из 3');
   await expect(grade.getByTestId('grade-comment')).toContainText('от чего придётся отказаться');
@@ -609,5 +614,21 @@ test('сообщить об ошибке голосом: что слышно —
   await page.getByTestId('report-voice-done').click();
   await expect(page.getByTestId('report-live')).toHaveCount(0);
   await expect(page.getByTestId('report-comment')).not.toHaveClass(/rp-on/);
+  expect(errors).toEqual([]);
+});
+
+// калькулятор, когда числа — в эфире или в вариантах (жалоба 30.11, tr-radio-ask: «Где калькулятор?»): «шампунь 400 мл за 240
+// крон или 250 мл за 160», а среди вариантов — «Одинаково»
+test('калькулятор — и когда числа в эфире и в вариантах, а не в самом вопросе', async ({ page }) => {
+  await withTestFlag(page);
+  const { errors } = await openApp(page, '/', '{}', { tab: 'path' });
+  await expect(async () => {
+    await page.evaluate(() => window.dispatchEvent(new CustomEvent('inflatia:test-run', { detail: { lessonId: 'tr-radio', only: ['tr-radio-ask'] } })));
+    await expect(page.getByTestId('ex')).toHaveAttribute('data-id', 'tr-radio-ask', { timeout: 1500 });
+  }).toPass({ timeout: 15000 });
+  await page.getByTestId('calc-open').click();
+  await expect(page.getByTestId('calc-free')).toBeVisible();
+  await page.getByTestId('calc-open').click();
+  await expect(page.getByTestId('calc-free')).toHaveCount(0);
   expect(errors).toEqual([]);
 });

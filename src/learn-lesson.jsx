@@ -38,7 +38,7 @@ import { saveResume, dropResume } from './learn/resume.js';
 import { Mascot } from './mascot.jsx';
 import { markTerms, termTitle, termText, termFormula, isWorldTerm } from './learn/terms.js';
 import { PLAY_CSS, CurveEx, PriceEx, PointEx, TilesEx, TimerBar, GameRound, WalletRound, WordDeck } from './learn-play.jsx';
-import { CalcPad } from './calc-pad.jsx';
+import { CalcPad, CalcReveal } from './calc-pad.jsx';
 import { DataView, PICK_HINT } from './learn-data.jsx';
 import { itemText } from './learn/data.js';
 import { Feed, FEED_CSS } from './learn-feed.jsx';
@@ -337,7 +337,11 @@ function ExerciseView({ inst, resp, setResp, locked, fb, ctx = noopCtx, onSubmit
       /* и когда числа — в условии (два и больше многозначных: «шампунь 400 мл за 240 крон…»), и в «Данных», где считают по
          таблице (жалобы 29.11, tr-radio-ask и bz-e1-months: «Где калькулятор?») */
       const promptNums = (flatText(inst.prompt).match(/\d{2,}/g) || []).length >= 2;
-      const counting = !numeric && (inst._forceCalc || promptNums
+      /* числа — в условии эфира (context: «шампунь 400 мл за 240 крон или 250 мл за 160») или в двух и больше вариантах при
+         варианте без чисел («Одинаково») — тоже задача на расчёт (жалоба 30.11, tr-radio-ask: «Где калькулятор?») */
+      const ctxNums = (String(inst.context || '').match(/\d{2,}/g) || []).length >= 2;
+      const optNums = inst.options.filter((o) => /\d{2,}/.test(String(o.raw))).length >= 2;
+      const counting = !numeric && (inst._forceCalc || promptNums || ctxNums || optNums
         || (inst.options.every((o) => /\d/.test(String(o.raw))) && inst.options.some((o) => /\d{2,}/.test(String(o.raw)))));
       return (
         <div>
@@ -354,7 +358,7 @@ function ExerciseView({ inst, resp, setResp, locked, fb, ctx = noopCtx, onSubmit
               <ChoiceCalc options={inst.options} numOf={numOf} onPick={(key) => { pick(key); inst._setCalc(false); }} />
             </div>
           )}
-          {counting && inst._calc && !locked && <div style={{ marginBottom: 12 }} data-testid="calc-free"><CalcPad /></div>}
+          {counting && !locked && <CalcReveal open={!!inst._calc}><div style={{ marginBottom: 12 }} data-testid="calc-free"><CalcPad /></div></CalcReveal>}
           {inst.options.map((o) => (
             <button key={o.key} type="button" className={`ds-opt ${optClass(o.key, o.correct)}`} aria-pressed={resp === o.key} data-key={o.key} disabled={locked}
               onClick={() => pick(o.key)}><Inline nodes={o.text} ctx={ctx} /></button>
@@ -898,6 +902,8 @@ function Runner({ run, learn, update, onClose, onOpenBook, hidden, guest = false
   const askable = askOk && !guest && ['lesson', 'practice', 'fix', 'exam'].includes(run.mode) && !!askTarget;
   /* разговор — один на весь урок (жалоба 01.12, bz-i2: «она не видит контекст, не помнит, что я писал до этого»); о чём
      он сейчас — название карточки или начало условия задания (src/learn-ask.jsx, topic) */
+  const [gradePhase, setGradePhase] = useState('');
+  useEffect(() => { setGradePhase(''); }, [cur && cur.uid]);
   const askThread = useRef(`run:${Date.now().toString(36)}:${Math.random().toString(36).slice(2, 7)}`);
   const askTopic = (c, it) => {
     if (c) return String(c.title || flatText(c.text) || 'Карточка').replace(/\s+/g, ' ').slice(0, 70);
@@ -1172,7 +1178,7 @@ function Runner({ run, learn, update, onClose, onOpenBook, hidden, guest = false
         )}
         {/* свой ответ проверяет Инфля — баллы по критериям и что добавить (src/grade-box.jsx); без помощника — только разбор */}
         {inst.kind === 'open' && !fb.skipped && typeof resp === 'string' && (
-          <GradeBox key={inst.uid} task={{ id: inst.id, prompt: flatText(inst.prompt), criteria: inst.criteria || OPEN_CRITERIA, sample: flatText(inst.explain) }} work={resp} />
+          <GradeBox key={inst.uid} task={{ id: inst.id, prompt: flatText(inst.prompt), criteria: inst.criteria || OPEN_CRITERIA, sample: flatText(inst.explain) }} work={resp} onPhase={setGradePhase} />
         )}
         {GAME_KINDS.includes(inst.kind) && <div style={{ fontSize: 15 }} data-testid="game-result">{gameLine(inst, resp)}{!fb.ok && ` Для зачёта нужно: ${answerText(inst)}.`}</div>}
         {/* «не засчитано» читалось как «урок не засчитан» — а урок с игрой пройден в любом случае (docs/mechanics.md) */}
@@ -1212,7 +1218,10 @@ function Runner({ run, learn, update, onClose, onOpenBook, hidden, guest = false
         )}
       </div>
       {/* «Дальше» — под прокруткой разбора, всегда на виду (жалоба mvssly7o: «Как решать» на весь экран, не закрыть) */}
-      <Button variant={fb.ok ? 'ok' : 'warm'} wide onClick={next} autoFocus style={{ marginTop: 12, flex: 'none' }}>Дальше</Button>
+      {/* письменный ответ — «Дальше» после разбора Инфли (жалоба 30.11, tr-radio-air-q: «почему „Дальше“ доступна до того, как
+          был проведён разбор»); помощник недоступен или ответил ошибкой — сразу */}
+      <Button variant={fb.ok ? 'ok' : 'warm'} wide onClick={next} autoFocus disabled={inst.kind === 'open' && gradePhase === 'wait'} data-testid="lesson-next" style={{ marginTop: 12, flex: 'none' }}>
+        {inst.kind === 'open' && gradePhase === 'wait' ? 'Инфля проверяет…' : 'Дальше'}</Button>
     </AnswerBar>
   ) : null;
   const unitId = lesson ? lesson.unitId : run.unitId;

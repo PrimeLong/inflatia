@@ -28,6 +28,13 @@ const CARD = 'var(--ds-card, var(--c-panel, #fff))';
 const CARD2 = 'var(--ds-card2, var(--c-panel-alt, rgba(0,0,0,.045)))';
 const RULE = 'var(--ds-rule2, var(--c-border, #d9cfbd))';
 export const CALC_CSS = `
+  /* калькулятор раскрывается и сворачивается плавно (жалоба 01.12, bz-l2: «нет никаких анимаций, когда открываю калькулятор — резко
+     и грубо»): выезжает сверху вниз из-под кнопки, при закрытии (CalcReveal) — уходит обратно */
+  .cp { animation: cp-in .32s cubic-bezier(.2, .9, .3, 1.05) both; transform-origin: 50% 0; }
+  @keyframes cp-in { from { opacity: 0; transform: translateY(-10px) scaleY(.92); clip-path: inset(0 0 100% 0 round 18px); } to { clip-path: inset(0 0 0 0 round 18px); } }
+  .cp-reveal.out .cp { animation: cp-out .2s cubic-bezier(.4, 0, .8, .4) forwards; }
+  @keyframes cp-out { to { opacity: 0; transform: translateY(-8px) scaleY(.94); clip-path: inset(0 0 100% 0 round 18px); } }
+  @media (prefers-reduced-motion: reduce) { .cp, .cp-reveal.out .cp { animation: none; } }
   .cp { max-width: 340px; margin: 6px auto 2px; padding: 9px; border-radius: 18px; background: ${CARD}; border: 1px solid ${RULE};
     box-shadow: 0 12px 26px -20px var(--ds-shade, rgba(0,0,0,.4)); color: var(--ds-ink, var(--c-text, #2a2118)); box-sizing: border-box; }
   .cp-screen { display: block; border-radius: 12px; padding: 5px 12px 6px; margin-bottom: 8px; background: ${CARD2}; border: 1px solid ${RULE};
@@ -60,6 +67,18 @@ export const CALC_CSS = `
 `;
 
 /* onUse — «В ответ» (без него последней строкой «=» во всю ширину); book — названия для автотестов учебника */
+// открыт — показать; закрыли — ещё 200 мс на экране, пока уходит (.cp-reveal.out)
+export function CalcReveal({ open, children }) {
+  const [shown, setShown] = React.useState(open); const [out, setOut] = React.useState(false);
+  React.useEffect(() => {
+    if (open) { setShown(true); setOut(false); return undefined; }
+    if (!shown) return undefined;
+    setOut(true);
+    const t = setTimeout(() => { setShown(false); setOut(false); }, 200);
+    return () => clearTimeout(t);
+  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  return shown ? <div className={`cp-reveal${out ? ' out' : ''}`}>{children}</div> : null;
+}
 export function CalcPad({ onUse = null, useLabel = 'В ответ', disabled = false, book = false }) {
   const [expr, setExpr] = useState('');
   const v = evalExpr(expr);

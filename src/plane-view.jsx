@@ -58,6 +58,15 @@ const CSS = `
   .pv-body > .pv-stage { flex: 1; }
   .pv-side { width: 300px; flex: none; overflow-y: auto; padding: 14px 16px; border-left: 1px solid var(--ds-rule2, #d9cdb8); background: var(--ds-paper, #FBF6EC); display: flex; flex-direction: column; gap: 12px; }
   @media (max-width: 760px) { .pv-body { flex-direction: column; } .pv-side { width: auto; max-height: 42vh; border-left: 0; border-top: 1px solid var(--ds-rule2, #d9cdb8); padding: 10px 14px; gap: 8px; } .pv-side.closed { max-height: 46px; overflow: hidden; } }
+  /* «Свернуть» и на ПК (жалоба 01.12: «зачем кнопка „Свернуть“, если ничего не меняет» — сворачивалось только на телефоне):
+     панель уходит в узкую колонку с «Модель», график занимает освободившееся место */
+  @media (min-width: 761px) {
+    .pv-side { transition: width .26s cubic-bezier(.3, .8, .3, 1), padding .26s; }
+    .pv-side.closed { width: 116px; padding: 14px 10px; overflow: hidden; }
+    .pv-side.closed > :not(.pv-side-t) { display: none; }
+    .pv-side.closed .pv-side-name { display: none; }
+    .pv-side.closed .pv-side-t button { margin: 0; width: 100%; }
+  }
   .pv-side-t { display: flex; align-items: center; gap: 8px; font: 800 11px var(--ds-sans, sans-serif); letter-spacing: .12em; text-transform: uppercase; color: var(--ds-ink3, #888); }
   .pv-side-t button { margin-left: auto; }
   .pv-ctl { display: grid; gap: 4px; }
@@ -376,7 +385,7 @@ export function PlaneViewer({ title, scene: scene0, caption = null, from = null,
       {side && <aside className="pv-side pv-side-draw" data-testid="plane-side" aria-label="Задание">{side}</aside>}
       {!side && (model || (scene.readout && scene.readout.length) || caption) && (
         <aside className={`pv-side${sideOpen ? '' : ' closed'}`} data-testid="plane-side" aria-label="Модель графика">
-          <div className="pv-side-t">{model ? 'Меняйте модель' : 'Значения'}
+          <div className="pv-side-t"><span className="pv-side-name">{model ? 'Меняйте модель' : 'Значения'}</span>
             <button type="button" className="pv-btn wide" style={{ height: 30 }} data-testid="plane-side-toggle" aria-expanded={sideOpen} onClick={() => setSideOpen((o) => !o)}>{sideOpen ? 'Свернуть' : 'Модель'}</button>
           </div>
           {caption && <div className="pv-step" data-testid="plane-caption">{caption}</div>}

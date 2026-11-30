@@ -8,7 +8,8 @@
 import { SpecialShell, SpecialDesk, SpecialHead, SpecialLabel, useAnswerRun, useSpecialResume, resumedState } from './learn-special.jsx';
 import { useActiveMs } from './learn-clock.js';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { X, ArrowLeft, ArrowRight, Check, RotateCcw, Lightbulb, Maximize2, Plus, Minus, Hand, Expand, Undo2, Paintbrush, Eraser } from 'lucide-react';
+import { X, ArrowLeft, ArrowRight, Check, RotateCcw, Lightbulb, Maximize2, Plus, Minus, Hand, Expand, Undo2, Paintbrush, Eraser, Calculator } from 'lucide-react';
+import { CalcPad, CalcReveal } from './calc-pad.jsx';
 import { Audio } from './MacroSimulator.jsx';
 import { Button } from './ds.jsx';
 import { GraphStage, GRAPH_CSS, W, H, M } from './learn-graph.jsx';
@@ -184,6 +185,7 @@ export default function DrawLesson({ id, learn, update, onClose, gem = false }) 
   const [rightErase, setRightErase] = useState(false);
   const [v, setV] = useState(0);
   const [hover, setHover] = useState(null);
+  const [calc, setCalc] = useState(false);
   const [tries, setTries] = useState(0);
   const [resNow, setRes] = useState(null); // { ok, why } | { shown: true }
   const [result, setResult] = useState(null); // итоги урока: опыт, монеты, выплаты
@@ -460,7 +462,7 @@ export default function DrawLesson({ id, learn, update, onClose, gem = false }) 
   const next = () => {
     if (i >= n - 1) { finish(); return; }
     Audio.play('paper');
-    setI(i + 1); setPts([]); strokes.current = 0; history.current = []; setTool('brush'); setV(0); setTries(0); setRes(null); setHover(null); setVb(fullVb(W, H)); setHand(false);
+    setCalc(false); setI(i + 1); setPts([]); strokes.current = 0; history.current = []; setTool('brush'); setV(0); setTries(0); setRes(null); setHover(null); setVb(fullVb(W, H)); setHand(false);
   };
   const reset = () => { Audio.play('tick'); if (pts.length) history.current = [...history.current, pts]; setPts([]); setV(0); touch(); };
 
@@ -673,6 +675,15 @@ export default function DrawLesson({ id, learn, update, onClose, gem = false }) 
               </table>
             )}
             {!resolved && <span className="dl-how">{HOW[t.do]}</span>}
+            {/* посчитать точку — калькулятором, как в уроке (жалоба 01.12, draw-business: «а где калькулятор, здесь же считать нужно») */}
+            {!resolved && /\d{2,}/.test(String(t.text)) && (
+              <div style={{ marginTop: 10 }}>
+                <button type="button" className="ds-chip" aria-pressed={calc} data-testid="calc-open" onClick={() => { Audio.play('tick'); setCalc((c) => !c); }}>
+                  <Calculator size={15} style={{ verticalAlign: -3, marginRight: 4 }} aria-hidden="true" />Калькулятор
+                </button>
+                <CalcReveal open={calc}><div data-testid="calc-free"><CalcPad /></div></CalcReveal>
+              </div>
+            )}
             {/* алмаз — одна попытка на шаг (так и сказано на карточке урока); отдельной плашки с правилами и запрета координат нет
                 (жалоба 19.11, draw-product: «к чему это пояснение про алмазный урок, а про то, что не пишутся координаты, — бред») */}
           </div>
@@ -704,7 +715,7 @@ export default function DrawLesson({ id, learn, update, onClose, gem = false }) 
             <div ref={wrap} className={`dl-wrap${zoomed ? ' zoomed' : ''}`} data-testid="draw-wrap">
               <GraphStage g={tour} k={k} grid={d.grid} vb={vbString(vb)} live={t.do === 'shift' && !resolved ? { [t.control]: v } : null}
                 alsoShow={!resolved && t.show ? t.show : null} alsoHide={!resolved && t.hide ? t.hide : null} />
-              <svg ref={ink} className={`dl-ink${t.do === 'shift' ? ' shift' : ''}${resolved ? ' off' : ''}${hand ? ' hand' : ''}${!resolved && t.do === 'area' && (tool === 'erase' || rightErase) ? ' erasing' : ''}${hover && !resolved && !hand && t.do !== 'area' && t.do !== 'shift' ? ' placing' : ''}`} viewBox={vbString(vb)} data-testid={full ? 'draw-ink-lesson' : 'draw-ink'}
+              <svg ref={ink} className={`dl-ink${t.do === 'shift' ? ' shift' : ''}${resolved ? ' off' : ''}${hand ? ' hand' : ''}${!resolved && t.do === 'area' && (tool === 'erase' || rightErase) ? ' erasing' : ''}${hover && !resolved && !hand && t.do !== 'area' && t.do !== 'shift' && pts.length < maxPts ? ' placing' : ''}`} viewBox={vbString(vb)} data-testid={full ? 'draw-ink-lesson' : 'draw-ink'}
                 data-answer={full ? undefined : testAnswerOf()} data-ready={String(ready)} aria-label="Поле для рисования"
                 onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={cancel} onPointerLeave={() => setHover(null)}
                 onContextMenu={(e) => { if (t.do === 'area') e.preventDefault(); }}>
