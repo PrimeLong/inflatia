@@ -10,7 +10,7 @@ test('олигополия открывается на Пути, теория и
   });
   const { errors } = await openApp(page, '/', '{}', { tab: 'path' });
   const unit = await showUnit(page, 'oligopoly');
-  await expect(unit.getByTestId('path-lesson')).toHaveCount(6);
+  await expect(unit.getByTestId('path-lesson')).toHaveCount(10);
   await pathNode(page, 'ol-i1').click();
   await page.getByTestId('lesson-start').click();
   const lesson = page.getByTestId('lesson');

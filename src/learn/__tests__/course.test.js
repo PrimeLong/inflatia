@@ -20,7 +20,7 @@ import { runCoins, runKey, COIN } from '../rewards.js';
 import { XP, addHinted, clearHinted, emptyLearn, finishLesson, passUnit, lessonXp, streak, longestStreak, bestWeek, recordAttempt, abandonLesson, startLesson, learnStats, normalizeLearn, mergeLearn, addMistake, resolveMistake, dayOf, setGoal, goalToday, missedYesterday } from '../../textbook/learn-state.js';
 
 // Путь идёт по уровням: Начальный (scarcity, labor), Базовый (supply-demand, elasticity, market-failures, money-banks, inflation), Средний (consumer, production, costs, competition-monopoly, monopolistic)
-const PATH = ['scarcity', 'labor', 'household', 'prices', 'business', 'supply-demand', 'elasticity', 'market-failures', 'money-banks', 'inflation', 'consumer', 'production', 'costs', 'competition-monopoly', 'monopolistic'];
+const PATH = ['scarcity', 'labor', 'household', 'prices', 'business', 'supply-demand', 'elasticity', 'market-failures', 'money-banks', 'inflation', 'consumer', 'production', 'costs', 'competition-monopoly', 'monopolistic', 'oligopoly'];
 const PILOT = 'supply-demand';
 const plain = (nodes) => plainText(nodes || []);
 const N = 30;

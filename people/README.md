@@ -99,3 +99,5 @@ robbins;Имя Фамилия автора;CC BY-SA 4.0;https://commons.wikimedi
 | 47 | Пьеро Сраффа | 1898–1983 | «Чтение» | `sraffa.jpg` | [статья](https://en.wikipedia.org/wiki/Piero_Sraffa) | ✓ sraffa.jpg, подпись есть |
 | 48 | Томас Соуэлл | род. 1930 | «Чтение» | `sowell.jpg` | [статья](https://en.wikipedia.org/wiki/Thomas_Sowell) | ✓ sowell.jpg, подпись есть |
 | 49 | Фредерик Бастиа | 1801–1850 | «Чтение» | `bastiat.jpg` | [статья](https://en.wikipedia.org/wiki/Fr%C3%A9d%C3%A9ric_Bastiat) | ✓ bastiat.jpg, подпись есть |
+| 50 | Жозеф Бертран | 1822–1900 | Три взгляда на соперничество | `bertrand.jpg` | [статья](https://en.wikipedia.org/wiki/Joseph_Bertrand) | — |
+| 51 | Джон Нэш | 1928–2015 | Три взгляда на соперничество | `nash.jpg` | [статья](https://en.wikipedia.org/wiki/John_Forbes_Nash_Jr.) | — |
