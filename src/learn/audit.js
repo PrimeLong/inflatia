@@ -98,6 +98,10 @@ export function coinCeiling(s, now = Date.now(), { bookFirst = null } = {}) {
   const mineKeys = Object.keys(s.claimed || {}).filter((k) => k.startsWith('mine:'));
   const msCoins = Object.fromEntries(MINE_MILESTONES.map(([d, coins]) => [`mine:d:${d}`, coins]));
   parts.mine = mineKeys.reduce((a, k) => a + (msCoins[k] || 1), 0);
+  parts.office = Object.keys(s.claimed || {}).filter((k) => /^office:\d{4}-\d{2}-\d{2}:[0-3]$/.test(k)).length * 4;
+  parts.winter = Object.keys(s.claimed || {}).filter((k) => /^winter26:\d+$/.test(k)).reduce((sum, k) => {
+    const d = Number(k.slice(9)); return sum + (d === 31 ? 12 : d % 7 === 0 ? 8 : 4);
+  }, 0);
   const raw = Object.values(parts).reduce((a, x) => a + x, 0);
   // индексация наград — не выше индекса цен на сегодня
   const index = Math.max(1, priceIndex(dayOf(now)));

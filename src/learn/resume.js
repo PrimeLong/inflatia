@@ -1,18 +1,31 @@
-/* НЕЗАКОНЧЕННЫЙ УРОК. Вышли из урока после первого ответа — урок сохраняется целиком (те же
-   упражнения с теми же числами, место, ответы) и его можно продолжить с того же места в
-   течение суток. Не продолжили за сутки — урок считается брошенным: только тогда он попадает
-   в статистику «не доведён до конца» (abandonLesson в learn-state.js). Хранится на
-   устройстве: продолжить урок можно там, где его начали. */
+import { loadProgress, saveProgress, mergeResumes } from '../textbook/progress.js';
 export const RESUME_MS = 24 * 3600 * 1000;
 const KEY = 'ems-learn-resume';
 
-const read = () => { try { const v = JSON.parse(localStorage.getItem(KEY) || '{}'); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; } catch { return {}; } };
-const write = (v) => { try { if (Object.keys(v).length) localStorage.setItem(KEY, JSON.stringify(v)); else localStorage.removeItem(KEY); } catch { /* приватный режим */ } };
-
+function read() {
+  const progress = loadProgress();
+  try {
+    const old = localStorage.getItem(KEY);
+    if (old) {
+      const resumes = mergeResumes(progress.resumes, JSON.parse(old));
+      saveProgress({ ...progress, resumes });
+      localStorage.removeItem(KEY);
+      return resumes;
+    }
+  } catch { /* local storage unavailable */ }
+  return progress.resumes || {};
+}
+function write(id, entry) {
+  const map = read();
+  const latest = loadProgress();
+  saveProgress({ ...latest, resumes: mergeResumes(map, { [id]: entry }) });
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event('ems-resume-change'));
+}
 // чистая часть: какие сохранённые уроки ещё можно продолжить, а какие просрочены
 export function pruneResumes(map, now = Date.now()) {
   const fresh = {}; const expired = [];
   Object.entries(map || {}).forEach(([id, r]) => {
+    if (r?.deleted) return;
     if (r && Number.isFinite(r.at) && now - r.at < RESUME_MS && now >= r.at - 60000) fresh[id] = r;
     else if (r) expired.push({ id, ...r });
   });
@@ -20,21 +33,19 @@ export function pruneResumes(map, now = Date.now()) {
 }
 
 export function saveResume(lessonId, data, now = Date.now()) {
-  const map = read();
-  map[lessonId] = { ...data, at: now };
-  write(map);
+  write(lessonId, { ...data, at: now });
 }
 export function dropResume(lessonId) {
-  const map = read();
-  if (map[lessonId]) { delete map[lessonId]; write(map); }
+  const prev = read()[lessonId];
+  if (prev && !prev.deleted) write(lessonId, { at: Math.max(Date.now(), prev.at + 1), deleted: true });
 }
 export function getResume(lessonId, now = Date.now()) {
   return pruneResumes(read(), now).fresh[lessonId] || null;
 }
 // просроченные уроки забираются из хранилища — вызывающий засчитывает их как брошенные
 export function takeExpiredResumes(now = Date.now()) {
-  const { fresh, expired } = pruneResumes(read(), now);
-  if (expired.length) write(fresh);
+  const { expired } = pruneResumes(read(), now);
+  expired.forEach(({ id }) => dropResume(id));
   return expired;
 }
 export const resumeIds = (now = Date.now()) => Object.keys(pruneResumes(read(), now).fresh);

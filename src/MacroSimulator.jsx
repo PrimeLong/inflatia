@@ -1109,6 +1109,7 @@ export const readLocalProgress = () => ({
 export const writeLocalProgress = (profile, { replace = false } = {}) => {
   if (!profile) return;
   try {
+    if (replace) localStorage.removeItem('ems-learn-resume');
     if (profile.achievements) localStorage.setItem(ACHIEVEMENTS_KEY, JSON.stringify(profile.achievements));
     if (profile.roles) localStorage.setItem(ROLES_PLAYED_KEY, JSON.stringify(profile.roles));
     if (profile.network) localStorage.setItem(NETWORK_PLAYED_KEY, '1');
