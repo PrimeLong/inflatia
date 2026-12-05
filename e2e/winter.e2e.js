@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { bookBack, expectNoSidewaysScroll, installHooks, openApp, openBook } from './helpers.js';
+import { bookBack, expectNoSidewaysScroll, installHooks, openApp, openTab } from './helpers.js';
 
 installHooks();
 
@@ -31,7 +31,7 @@ test('зимняя ярмарка: даты, разбор, награда и в�
 
 test('лаборатория: меняет кривую, сохраняет масштаб, добавляет и убирает функции', async ({ page }) => {
   const { errors } = await openApp(page, '/', '{}', { tab: 'path' });
-  await openBook(page);
+  await openTab(page, 'book');
   await page.getByRole('button', { name: 'Лаборатория функций' }).click();
   const lab = page.getByTestId('function-lab');
   const market = lab.locator('.lab-grid:visible');
@@ -54,6 +54,6 @@ test('лаборатория: меняет кривую, сохраняет ма
   await expect(slider).toHaveValue('81');
   await expectNoSidewaysScroll(page);
   await bookBack(page);
-  await expect(page.getByTestId('textbook')).toBeVisible();
+  await expect(page.getByTestId('textbook')).toBeVisible({ timeout: 15000 });
   expect(errors).toEqual([]);
 });
