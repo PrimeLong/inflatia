@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { BadgeCheck, Calculator, Check, ClipboardList, Coins, Landmark, Stamp } from 'lucide-react';
 import { Button, Card } from './ds.jsx';
+import { useWide } from './ds-art-core.jsx';
 import { CalcPad } from './calc-pad.jsx';
 import { dayOf } from './textbook/learn-state.js';
 import { earn, hasClaim } from './learn/rewards.js';
@@ -14,6 +15,7 @@ function Seal({ code }) {
 }
 
 function Desk({ file, onSign, receipt, onNext }) {
+  const wide = useWide();
   const [flags, setFlags] = useState(0);
   const [amount, setAmount] = useState('');
   const [checked, setChecked] = useState(false);
@@ -66,8 +68,10 @@ function Desk({ file, onSign, receipt, onNext }) {
       </div>
     </form>
     <Card className="office-guide">
-      <h3><ClipboardList size={17} aria-hidden="true" /> Инструкция</h3>
-      <ol><li>Сверьте назначение в сводке с реестром.</li><li>Умножьте количество на тариф и вычтите расходы.</li><li>Сравните печать с образцом. Нажмите на каждое расхождение прямо в отчёте.</li></ol>
+      <details open={wide}>
+        <summary><ClipboardList size={17} aria-hidden="true" /> Инструкция</summary>
+        <ol><li>Сверьте назначение в сводке с реестром.</li><li>Умножьте количество на тариф и вычтите расходы.</li><li>Сравните печать с образцом. Нажмите на каждое расхождение прямо в отчёте.</li></ol>
+      </details>
       <div className="office-register">
         <h4>Реестр ведомства</h4>
         <div><p>{file.issuer}<br />Назначение: <b>{file.purpose}</b></p><Seal code={file.seal} /></div>
