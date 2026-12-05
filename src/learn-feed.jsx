@@ -10,7 +10,7 @@
    Плашка «верно / не совсем» у живого вопроса — в нижней панели урока, как у остальных
    упражнений: её видно без прокрутки. */
 import React, { useEffect, useRef, useState } from 'react';
-import { Headphones, Eye, EyeOff, VolumeX, Square, Pause, Play, RotateCcw, ChevronRight } from 'lucide-react';
+import { Headphones, Eye, EyeOff, VolumeX, Square, Play, RotateCcw, ChevronRight } from 'lucide-react';
 import { Audio } from './MacroSimulator.jsx';
 import { Inline } from './textbook.jsx';
 import { Guilloche } from './ds-art.jsx';
@@ -137,24 +137,6 @@ function useSpeech() {
   const utter = useRef(null);
   // одна запись на ленту: тот же элемент для всех сюжетов — iPhone, разрешив ему звук один раз, не спрашивает снова
   const tape = useRef(null);
-  const [paused, setPaused] = useState(false);
-  const [volume, setVolumeState] = useState(() => {
-    try { const n = Number(localStorage.getItem('ems-radio-volume') ?? 0.8); return Number.isFinite(n) ? Math.max(0, Math.min(1, n)) : 0.8; } catch { return 0.8; }
-  });
-  const setVolume = (n) => {
-    setVolumeState(n);
-    if (tape.current) tape.current.volume = n;
-    if (utter.current) utter.current.volume = n;
-    try { localStorage.setItem('ems-radio-volume', String(n)); } catch { /* private mode */ }
-  };
-  const pauseRadio = () => {
-    if (utter.current) {
-      if (paused) window.speechSynthesis.resume(); else window.speechSynthesis.pause();
-    } else if (tape.current) {
-      if (paused) tape.current.play().catch(() => setPaused(true)); else tape.current.pause();
-    }
-    setPaused(!paused);
-  };
   const tapeRun = useRef(0);
   const stopTape = () => { tapeRun.current += 1; const a = tape.current; if (a) { try { a.pause(); } catch { /* не играла */ } } };
   const setMuted = (on) => {
@@ -189,7 +171,6 @@ function useSpeech() {
       speakBrowser(key, text, who);
     };
     a.onerror = fail;
-    a.volume = volume;
     a.src = recordingUrl(id);
     setNow({ key, at: 0 });
     const p = a.play();
@@ -198,7 +179,6 @@ function useSpeech() {
     if (p && p.catch) p.catch((e) => { const n = e && e.name; if (n === 'AbortError' || !mine()) return; if (n === 'NotAllowedError') idle(); else fail(); });
   };
   const speak = (key, text, who = 'narrator') => {
-    setPaused(false);
     Audio.prime();
     clearInterval(timer.current);
     stopTape();
@@ -225,7 +205,7 @@ function useSpeech() {
       const { say, map } = speechText(text);
       const u = new SpeechSynthesisUtterance(say);
       const v = voiceFor(who, voices);
-      u.volume = volume; u.voice = v.voice; u.lang = v.voice.lang; u.rate = v.rate; u.pitch = v.pitch;
+      u.voice = v.voice; u.lang = v.voice.lang; u.rate = v.rate; u.pitch = v.pitch;
       u.onboundary = (e) => {
         const at = map[Math.min(e.charIndex, map.length - 1)];
         const k = starts.findIndex((p, i) => at >= p && (i === starts.length - 1 || at < starts[i + 1]));
@@ -254,9 +234,9 @@ function useSpeech() {
   /* пока звучит сюжет (запись или голос браузера) — музыка тихнет и возвращается, когда он кончился или его остановили
      (замечание владельца 18.11, вечер: «в „Слушай“ когда воспроизводится запись, музыка должна притихать») */
   const speaking = now.key != null && voice;
-  useEffect(() => { Audio.duck(speaking && !paused); }, [speaking, paused]);
+  useEffect(() => { Audio.duck(speaking); }, [speaking]);
   useEffect(() => () => Audio.duck(false), []);
-  return { volume, setVolume, paused, pauseRadio, voice, voiced, canVoice, muted, setMuted, now, speak, stop, toggle, caption: voiceCaption(anyRecordings()) };
+  return { voice, voiced, canVoice, muted, setMuted, now, speak, stop, toggle, caption: voiceCaption(anyRecordings()) };
 }
 
 const msgText = (card) => plainText(card.text || []);
@@ -328,15 +308,14 @@ function RadioSet({ entry, speech, picture, skipTitle, flag }) {
         <span className="fd-onair">в эфире</span><span className="ln-kind fd-set-who" title={(CAST[card.who] || CAST[DEFAULT_VOICE.listen]).name}>{(CAST[card.who] || CAST[DEFAULT_VOICE.listen]).name.split(' ')[0]} · сюжет {index}</span><span style={{ flex: 1 }} />{flag}
       </div>
       <div className="fd-set-main">
-        <button type="button" className="fd-play" data-testid="feed-play" data-playing={String(speaking)} aria-label={`${speaking ? speech.paused ? 'Продолжить' : 'Пауза' : 'Слушать'}: сюжет ${index}`} onClick={() => speaking && voiced ? speech.pauseRadio() : speech.toggle(entry.key, text, whoId)}>
-          {speaking && !speech.paused ? <Pause size={24} aria-hidden="true" /> : <Play size={28} aria-hidden="true" style={{ marginLeft: 3 }} />}
+        <button type="button" className="fd-play" data-testid="feed-play" data-playing={String(speaking)} aria-label={`${speaking ? 'Остановить' : 'Слушать'}: сюжет ${index}`} onClick={() => speech.toggle(entry.key, text, whoId)}>
+          {speaking ? <Square size={24} aria-hidden="true" /> : <Play size={28} aria-hidden="true" style={{ marginLeft: 3 }} />}
         </button>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div className="fd-set-title">{card.title && card.title !== skipTitle ? card.title : index === 1 ? 'Начало эфира' : 'Эфир'}</div>
           <div className="fd-eq" aria-hidden="true">{Array.from({ length: 18 }, (_, i) => <i key={i} />)}</div>
         </div>
       </div>
-      <label className="radio-volume">Громкость речи <input type="range" min="0" max="100" value={Math.round(100 * speech.volume)} onChange={(e) => speech.setVolume(Number(e.target.value) / 100)} /></label>
       {visible ? (
         <div className="fd-text" data-testid="listen-text">
           {speaking ? <Words text={text} at={speech.now.at} /> : <Inline nodes={card.text} />}

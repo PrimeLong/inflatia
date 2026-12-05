@@ -170,7 +170,8 @@ function Goal({ go, plan, setPlan }) {
 
 /* Форма регистрации, входа или восстановления. После регистрации и восстановления
    показываем код восстановления — почты у игры нет, без кода забытый пароль не вернуть. */
-function AuthForm({ mode, go, plan, login, setLogin, onCancel = null }) {
+function AuthForm({ mode, go, plan, onCancel = null }) {
+  const [login, setLogin] = useState('');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
   const [code, setCode] = useState('');
@@ -228,7 +229,6 @@ function AuthForm({ mode, go, plan, login, setLogin, onCancel = null }) {
           <label className="ds-label">Логин
             <input className="ds-field" value={login} onChange={(e) => setLogin(e.target.value)} autoComplete="username" autoCapitalize="none" placeholder="латиница, цифры, _" />
           </label>
-          {mode === 'login' && <Button type="button" variant="ghost" wide onClick={() => go('recover')}>{login.trim().length >= 3 ? 'Задать новый пароль' : 'Забыли пароль?'}</Button>}
           {mode === 'recover' && (
             <label className="ds-label">Код восстановления
               <input className="ds-field" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} autoCapitalize="characters" placeholder="XXXX-XXXX-XXXX" />
@@ -249,6 +249,7 @@ function AuthForm({ mode, go, plan, login, setLogin, onCancel = null }) {
           <Button type="submit" wide disabled={busy || !canSubmit}>
             {busy ? 'Минутку…' : mode === 'register' ? (kidYear && !parentStep ? 'Дальше: подтверждение родителя' : 'Создать аккаунт') : mode === 'recover' ? 'Задать пароль' : 'Войти'}
           </Button>
+          {mode === 'login' && <Button variant="ghost" wide onClick={() => go('recover')}>Забыли пароль?</Button>}
           {/* войти и создать — друг из друга: гость, открывший «Сохраните прогресс», мог уже иметь аккаунт */}
           {mode === 'register' && !parentStep && <Button variant="ghost" wide data-testid="auth-to-login" onClick={() => { Audio.play('paper'); go('login'); }}>У меня уже есть аккаунт — войти</Button>}
           {mode === 'login' && <Button variant="ghost" wide data-testid="auth-to-register" onClick={() => { Audio.play('paper'); go(onCancel ? 'register' : 'goal'); }}>Нет аккаунта? Создать</Button>}
@@ -260,7 +261,6 @@ function AuthForm({ mode, go, plan, login, setLogin, onCancel = null }) {
 
 export function Welcome({ initialScreen = 'hello', onCancel = null }) {
   const [screen, setScreen] = useState(initialScreen);
-  const [login, setLogin] = useState('');
   const [plan, setPlan] = useState(() => loadOnboarding() || { goal: null, minutes: null, knows: false });
   const go = (s) => { setScreen(s); window.scrollTo(0, 0); };
   // шаги после приветствия (цель, вход, регистрация) — запись истории: «Назад» браузера возвращает на первый экран
@@ -271,7 +271,7 @@ export function Welcome({ initialScreen = 'hello', onCancel = null }) {
       <style>{CSS}</style>
       {screen === 'hello' && <Hello go={go} />}
       {screen === 'goal' && <Goal go={go} plan={plan} setPlan={setPlan} />}
-      {(screen === 'register' || screen === 'login' || screen === 'recover') && <AuthForm login={login} setLogin={setLogin} key={screen} mode={screen} go={go} plan={plan} onCancel={screen === initialScreen ? onCancel : null} />}
+      {(screen === 'register' || screen === 'login' || screen === 'recover') && <AuthForm key={screen} mode={screen} go={go} plan={plan} onCancel={screen === initialScreen ? onCancel : null} />}
     </DsRoot>
   );
 }

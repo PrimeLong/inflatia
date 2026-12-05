@@ -31,7 +31,7 @@ import { runCoins, runKey, earn, settle, indexed, hasClaim, deskOf, themeOf, boo
 import { DeskDecor, CradleStand, CRADLE_CSS, tellAnswer, DESK_QUERY } from './learn-decor.jsx';
 import { LessonSkin, SKINS, SKIN_CSS, skinTheme, skinVars, answerSound } from './learn-skins.jsx';
 import { pickPhrase, situation, endKind } from './learn/voice.js';
-import { lessonOpts, courseCtx } from './learn/program.js';
+import { lessonOpts, weakLessons, courseCtx } from './learn/program.js';
 import { GainsList } from './learn-rewards.jsx';
 import { StreakFlame } from './learn-flame.jsx';
 import { saveResume, dropResume } from './learn/resume.js';
@@ -831,7 +831,7 @@ function basePlan(run, learn) {
   if (run.mode === 'fix') return { items: buildFix(learn, run.unitId).items, cards: {} };
   // ЕГЭ и ОГЭ, часть 1: задания экзамена из пройденных уроков (src/learn-exam.jsx, src/learn/course.js — buildExamDrill)
   if (run.mode === 'exam') return { items: buildExamDrill(learn, Math.random, { test: run.test || null }).items, cards: {} };
-  return { items: buildPractice(practiceIds(learn)).items, cards: {} };
+  return { items: buildPractice(practiceIds(learn), Math.random, { weak: weakLessons(learn).map((w) => w.id), seen: learn.seen || {} }).items, cards: {} };
 }
 function Runner({ run, learn, update, onClose, onOpenBook, hidden, guest = false, backRef = { current: null } }) {
   const rs = run.resume || null;
@@ -940,7 +940,7 @@ function Runner({ run, learn, update, onClose, onOpenBook, hidden, guest = false
     els.forEach((el) => { el.style.overflow = 'hidden'; });
     return () => { els.forEach((el, k) => { el.style.overflow = was[k]; }); };
   }, [hidden]);
-  const retryable = run.mode === 'lesson';
+  const retryable = run.mode === 'lesson' || run.mode === 'practice' || run.mode === 'fix';
   /* дождь монет на итогах — один раз (жалоба ученика 24.11, tr-l1: «можно жать на подробности урока, потом возвращаться — и
      каждый раз анимация с монетами»): пока открыт учебник, урок скрыт, и после возврата CSS-анимация шла заново */
   const coinsAt = useRef(0);
@@ -978,8 +978,9 @@ function Runner({ run, learn, update, onClose, onOpenBook, hidden, guest = false
      открывало (панель рисовалась внутри экрана задания) */
   const cardList = stage === 'card' && cur ? cardFor(cur) : null;
   const cardNow = cardList ? cardList[Math.min(cardIdx, cardList.length - 1)] : null;
-  const askTarget = cardNow ? 'card' : cur ? 'ex' : null;
-  const askable = askOk && !guest && ['lesson', 'practice', 'fix', 'exam', 'try'].includes(run.mode) && !!askTarget;
+  const gameOver = !!fb && !fb.empty;
+  const askTarget = cardNow ? 'card' : cur && (!GAME_KINDS.includes(cur.kind) || gameOver) ? 'ex' : null;
+  const askable = askOk && !guest && ['lesson', 'practice', 'fix', 'exam'].includes(run.mode) && !!askTarget;
   /* разговор — один на весь урок (жалоба 01.12, bz-i2: «она не видит контекст, не помнит, что я писал до этого»); о чём
      он сейчас — название карточки или начало условия задания (src/learn-ask.jsx, topic) */
   const [gradePhase, setGradePhase] = useState('');
