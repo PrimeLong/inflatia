@@ -7,10 +7,10 @@ import { newGlide, glideAt, glideDecay, glideKeep } from './lib/glide.js';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import katex from 'katex';
 import 'katex/dist/katex.min.css';
-import { ArrowLeft, BookOpenText, BookOpen, Calculator, Gamepad2, Play, Check, RotateCcw, ChevronLeft, ChevronRight, Info, Target, ListChecks, TriangleAlert, Brain, ChevronDown, ChevronUp, ArrowDown, ArrowUp, Lightbulb, X, Lock } from 'lucide-react';
+import { ArrowLeft, BookOpenText, BookOpen, Calculator, Gamepad2, Play, Check, RotateCcw, ChevronLeft, ChevronRight, Info, Target, ListChecks, TriangleAlert, Brain, ChevronDown, ChevronUp, ArrowDown, ArrowUp, Lightbulb, X, Lock, ChartLine } from 'lucide-react';
 import { COLOR, Audio, AudioControls, getPlayerId, syncProfile, learnMixNow } from './MacroSimulator.jsx';
 import { TrainerPage } from './trainer.jsx';
-import { TopBar, IconButton } from './ds.jsx';
+import { TopBar, IconButton, Button } from './ds.jsx';
 import { useWide, Engraving, Guilloche } from './ds-art.jsx';
 import { Zoomable } from './zoom-view.jsx';
 import { placeOf } from './ds-tokens.js';
@@ -1223,7 +1223,14 @@ function ProblemCard(props) {
 
 /* ------------------------------ СТРАНИЦЫ ------------------------------ */
 // «Назад» — туда, откуда пришли по ссылке; «Оглавление» — всегда
-const PAGE_TITLE = { toc: 'Оглавление', review: 'Повторение', mixed: 'Задачи вперемешку', stats: 'Мой прогресс' };
+const FunctionLab = React.lazy(() => import('./textbook/function-lab.jsx'));
+function LabEntry({ ctx }) {
+  return <Button variant="secondary" icon={ChartLine} className="tb-lab-entry" onClick={() => {
+    Audio.play('paper');
+    ctx.go({ kind: 'functions' });
+  }}>Лаборатория функций</Button>;
+}
+const PAGE_TITLE = { functions: 'Лаборатория функций', toc: 'Оглавление', review: 'Повторение', mixed: 'Задачи вперемешку', stats: 'Мой прогресс' };
 const pageTitle = (pg) => (!pg ? '' : PAGE_TITLE[pg.kind] || (pg.kind === 'exam' ? (EXAMS[pg.id] || {}).title : pg.kind === 'chapter' ? (CHAPTER_BY_ID[pg.id] || {}).title : (APPENDIX_BY_ID[pg.id] || {}).title));
 /* Внутри обучения (embedded) у учебника ОДИН «назад» — кнопка в верхней панели: на прошлую
    страницу, а с первой — в оглавление (вкладка «Учебник») или туда, откуда учебник открыли.
@@ -2019,6 +2026,7 @@ function LearnToc({ ctx }) {
           {due > 0 && <button type="button" className="tb-link" data-testid="tb-review-link" onClick={() => { Audio.play('click'); ctx.go({ kind: 'review' }); }}>На повторение: {due}</button>}
         </div>
       </div>
+      <div style={{ marginBottom: 12 }}><LabEntry ctx={ctx} /></div>
       {last && (
         <button type="button" className="tbl-continue" style={{ '--u': (placeOf(last.id) || {}).color }} data-testid="tb-continue" aria-label={`Продолжить чтение главы ${chapterNo(last.id)}`} onClick={() => { Audio.play('click'); ctx.go({ kind: 'chapter', id: last.id }); }}>
           <BookOpen size={26} aria-hidden="true" />
@@ -2105,6 +2113,7 @@ function TocPage({ ctx }) {
   let n = 0;
   return (
     <div data-testid="textbook">
+      <div style={{ marginBottom: 12 }}><LabEntry ctx={ctx} /></div>
       <div className="ems-panel" style={{ padding: '12px 14px', marginBottom: 16, display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', fontSize: 13 }}>
         <span style={{ flex: 1, minWidth: 220, lineHeight: 1.6 }}>
           Разделов пройдено: <b>{secs.done}</b> из {secs.total} · прочитано глав: <b>{readCount}</b> из {ready.length} готовых · задач решено: <b>{solved}</b> из {allProblems.length}
@@ -2448,14 +2457,15 @@ export function TextbookScreen({ onBack, onExit = null, resume = false, startPag
   // «На сегодня» больше нет: старые ссылки на него ведут в повторение
   const pg = page.kind === 'today' ? { kind: 'review' } : page;
   const valid = pg.kind === 'chapter' ? !!CHAPTER_BY_ID[pg.id] : pg.kind === 'appendix' ? !!APPENDIX_BY_ID[pg.id] : pg.kind === 'exam' ? !!EXAMS[pg.id]
-    : ['toc', 'review', 'mixed', 'stats'].includes(pg.kind);
+    : ['toc', 'review', 'mixed', 'stats', 'functions'].includes(pg.kind);
   const cur = valid ? pg : { kind: 'toc' };
   const pages = (
     <>
       <style>{TEXTBOOK_CSS + STATS_CSS}</style>
-      {!(embedded && cur.kind === 'toc') && <ReaderBar scale={scale} setScale={setScale} learn={embedded} page={cur.kind} />}
-      <div style={{ zoom: scale, '--tb-zoom': scale }} data-testid="tb-content">
+      {cur.kind !== 'functions' && !(embedded && cur.kind === 'toc') && <ReaderBar scale={scale} setScale={setScale} learn={embedded} page={cur.kind} />}
+      <div style={cur.kind === 'functions' ? undefined : { zoom: scale, '--tb-zoom': scale }} data-testid="tb-content">
         {cur.kind === 'toc' && <TocPage ctx={ctx} />}
+        {cur.kind === 'functions' && <React.Suspense fallback={<p role="status">Открываем лабораторию…</p>}><FunctionLab /></React.Suspense>}
         {cur.kind === 'review' && <ReviewPage ctx={ctx} />}
         {cur.kind === 'exam' && <ExamPage key={cur.id} id={cur.id} ctx={ctx} />}
         {cur.kind === 'mixed' && <MixedPage ctx={ctx} />}

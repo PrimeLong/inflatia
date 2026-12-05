@@ -1,0 +1,65 @@
+.winter-entry {
+  position: relative; isolation: isolate; overflow: hidden; width: 100%; margin: 0 0 14px; padding: 14px 16px;
+  display: flex; align-items: center; gap: 14px; border-radius: 12px; border: 1px solid #365e54;
+  background: #123a33 url('/winter-market.webp') center 58% / cover; color: #fff9e9; text-align: left; cursor: pointer;
+  box-shadow: 0 4px 10px #153a362b;
+}
+.winter-entry::before { position:absolute; content:''; z-index:-1; inset:0; background:linear-gradient(90deg,#143b35 8%,#143b35ed 34%,#143b3555 76%,#143b3580); }
+.winter-entry:hover { border-color: #91ad9c; }
+.winter-ticket { flex:none; width: 48px; min-height: 67px; align-self:stretch; display:grid; justify-items:center; align-content:center; gap:1px; border:1px solid #d8e3ca92; border-radius:6px; color:#eee1b9; }
+.winter-ticket b { font:700 26px/.98 var(--ds-news); }
+.winter-ticket small { font: 12px var(--ds-sans); }
+.winter-entry-copy { display:grid; gap:2px; flex:1; }
+.winter-entry-copy > b { font:700 clamp(22px,4vw,31px)/1.06 var(--ds-news); }
+.winter-entry-copy > span { font:15px/1.35 var(--ds-sans); }
+.ds .winter-sheet { max-width: 870px; max-height: 94dvh; overflow:auto; overscroll-behavior:contain; }
+.winter-layout { display:grid; grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr); gap: clamp(12px,3vw,24px); padding-top: 12px; align-items:start; }
+.winter-month { min-width:0; }
+.winter-month > header, .winter-programme > header { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+.winter-month > header > span, .winter-programme > header > span { display:inline-flex; align-items:center; gap:5px; white-space:nowrap; font:700 13px var(--ds-mono); }
+.winter-month h2,.winter-programme h2 { margin: 0; font:700 clamp(24px,4vw,34px)/1.12 var(--ds-news); }
+.winter-month header div span, .winter-programme time { font:13px var(--ds-mono); color:var(--ds-ink2); }
+.winter-days { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:4px; margin:12px 0; }
+.winter-weekday { text-align:center; font-size:12px; color:var(--ds-ink2); padding:3px; }
+.winter-days button { aspect-ratio:1.08; min-height:36px; position:relative; display:grid; place-items:center; border:1px solid var(--ds-rule2); border-radius:7px; background:var(--ds-paper); color:var(--ds-ink); cursor:pointer; font:700 14px var(--ds-mono); }
+.winter-days button svg { position:absolute; right:2px; bottom:2px; }
+.winter-days button[aria-current=date] { box-shadow:inset 0 0 0 1px #416e5e; border-color:#416e5e; }
+.winter-days button[data-done] { background:color-mix(in srgb,#72a88d 20%,var(--ds-card)); }
+.winter-days button[aria-pressed=true] { background:#245747; color:#fff; border-color:#245747; }
+.winter-days button:disabled { background:transparent; opacity:.58; cursor:default; }
+.winter-month > p { font-size:13px; margin:8px 0; }
+.winter-programme { background:var(--ds-paper); border:1px solid var(--ds-rule2); border-radius:12px; padding:clamp(13px,2.3vw,21px); }
+.winter-programme h2 { margin-top:8px; }
+.winter-lecture { margin:10px 0 15px; color:var(--ds-ink2); line-height:1.55; }
+.winter-problem { border-top:1px solid var(--ds-rule2); padding-top:12px; }
+.winter-problem h3 { margin:0; color:var(--u-ink); font:700 14px var(--ds-sans); }
+.winter-problem p { margin:6px 0 12px; line-height:1.45; }
+.winter-problem form { display:flex; align-items:end; gap:8px; flex-wrap:wrap; }
+.winter-problem form label { min-width:90px; flex:1; }
+.winter-problem input { margin:4px 0 0; width:100%; }
+.winter-problem form .ds-btn { margin:0; }
+.winter-feedback { width:100%; color:var(--ds-bad); }
+.winter-earned { display:flex; gap:8px; padding:10px; background:color-mix(in srgb,#72a88d 18%,var(--ds-card)); border-radius:7px; }
+.winter-earned svg { flex:none; }
+.winter-earned p { margin:3px 0 0; }
+@keyframes winter-turn { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:none; } }
+@media(prefers-reduced-motion:no-preference) { .winter-programme,.winter-earned { animation:winter-turn .22s ease-out; } }
+@media(min-width:680px) { .ds [data-testid=winter-calendar-back] { align-items:center; padding:20px; } .ds .winter-sheet { border-radius:18px; } }
+@media(max-width:610px) { .winter-layout { grid-template-columns:1fr; } .winter-days button { aspect-ratio:1.3; } }
+
+.winter-shortcut {
+  position:fixed; left:max(12px, env(safe-area-inset-left)); bottom:calc(72px + env(safe-area-inset-bottom)); z-index:80;
+  display:flex; align-items:center; gap:7px; padding:9px 12px; min-height:40px; border:1px solid #638e7e;
+  border-radius:30px; background:#17483c; color:#fff9e9; font:700 13px var(--ds-sans); cursor:pointer; box-shadow:0 3px 10px #193d3740;
+}
+.winter-shortcut[hidden] { display:none; }
+.winter-programme > header {
+  padding:9px 10px; margin-bottom:12px; border-radius:6px;
+  background:#194438 linear-gradient(105deg,#194438 20%,#194438bd 67%,#19443888);
+  color:#fff9e9;
+}
+.winter-programme time { color:inherit; }
+@media(max-width:610px) {
+  .winter-programme { grid-row:1; }
+  .winter-month { padding-top:8px; }
+}

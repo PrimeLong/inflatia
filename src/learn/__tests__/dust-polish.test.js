@@ -9,12 +9,13 @@ const T = Date.UTC(2026, 10, 19, 12);
 const rich = () => ({ ...emptyLearn(), coins: { '2026-11-01': 200 } });
 
 describe('«Полироль»', () => {
-  it('продаётся только после микрофибры; один раз; деньги списываются', () => {
+  it('продаётся только после микрофибры; историческая покупка списана и возвращена в баланс', () => {
     expect(buyPolish(rich(), T)).toMatchObject({ ok: false, reason: 'Сначала — микрофибра' });
     const c = buyCloth(rich(), T).s;
     const r = buyPolish(c, T);
     expect(r.ok).toBe(true); expect(hasPolish(r.s)).toBe(true);
-    expect(balance(r.s)).toBe(200 - CLOTH.price - POLISH.price);
+    expect(r.s.spent['2026-11-19']).toBe(CLOTH.price + POLISH.price);
+    expect(balance(r.s)).toBe(200);
     expect(buyPolish(r.s, T).ok).toBe(false);
   });
   it('«Блестит!» — +1 за оплаченную витрину, второй раз за неё не платит; без полироли — ничего; микрофибре не мешает', () => {
