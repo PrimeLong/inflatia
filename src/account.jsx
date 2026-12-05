@@ -380,10 +380,6 @@ export function AuthModal({ onClose, onDone, reason, startTab = 'register' }) {
           <input value={login} onChange={(e) => setLogin(e.target.value)} autoComplete="username" autoCapitalize="none"
             placeholder="латиница, цифры, _" className="ds-field" style={{ marginTop: 5 }} />
         </label>
-        {tab === 'login' && (
-          <button type="button" className="ds-btn ds-btn--ghost"
-            onClick={() => { setTab('recover'); setError(''); setPassword(''); }}>{login.trim().length >= 3 ? 'Задать новый пароль' : 'Забыли пароль?'}</button>
-        )}
         {tab === 'recover' && (
           <label className="ds-label">Код восстановления
             <input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} autoCapitalize="characters" placeholder="XXXX-XXXX-XXXX"
@@ -410,7 +406,10 @@ export function AuthModal({ onClose, onDone, reason, startTab = 'register' }) {
         <button type="submit" className="ds-btn" disabled={busy || !canSubmit} style={{ marginTop: 2 }}>
           {busy ? 'Минутку…' : tab === 'register' ? (kidYear && !parentStep ? 'Дальше: подтверждение родителя' : 'Создать профиль') : tab === 'recover' ? 'Задать новый пароль' : 'Войти'}
         </button>
-
+        {tab === 'login' && (
+          <button type="button" className="ds-btn ds-btn--ghost" 
+            onClick={() => { setTab('recover'); setError(''); setPassword(''); }}>Забыли пароль?</button>
+        )}
         {tab === 'recover' && (
           <button type="button" className="ds-btn ds-btn--ghost" 
             onClick={() => { setTab('login'); setError(''); }}>← Ко входу</button>

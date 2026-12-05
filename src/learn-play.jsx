@@ -488,13 +488,9 @@ export function GameRound({ inst, onDone, locked, result = null, best = 0, intro
     const ok = side === sample.side;
     Audio.play(ok ? 'coin' : 'down');
     setTrial({ ok });
-    if (sample.effect) {
-      const next = applyEffect(inst.chart, startState(inst.chart), sample.effect);
-      setSt(next);
-      if (inst.market) setPrices([equilibrium(inst.market).p, equilibrium({ ...inst.market, dA: next.D, dC: next.S }).p]);
-    }
+    if (sample.effect) setSt(applyEffect(inst.chart, startState(inst.chart), sample.effect));
   };
-  const begin = () => { Audio.play('click'); setSt(startState(inst.chart)); if (inst.market) setPrices([equilibrium(inst.market).p]); t0.current = Date.now(); setPhase('play'); };
+  const begin = () => { Audio.play('click'); setSt(startState(inst.chart)); t0.current = Date.now(); setPhase('play'); };
   const sideHint = inst.kind === 'swipe' ? `кнопки внизу, стрелки ← → или смахните карточку` : 'кнопки внизу или стрелки ↑ ↓ на клавиатуре';
   const r = result || (phase === 'over' ? { right: answers.filter(Boolean).length, answered: answers.length, score: score + bonus, timeBonus: bonus, bestRun, record: false } : null);
   /* график игры — тот же, что в «Разборе графика» юнита (src/learn/game-graph.js): модель учебника, сцена GraphStage */

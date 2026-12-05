@@ -260,7 +260,7 @@ export function notificationsOf(learn, now = Date.now(), opts = {}) {
       title: `Сундук «${placeOf(s.course.id).place}» ждёт`, text: 'Юнит пройден — внутри монеты.' });
   });
   const mist = practiceIds(learn).length;
-  if (mist >= 5 && hour >= 12) {
+  if (mist >= 3 && hour >= 12) {
     add({ id: `mistakes:${day}`, kind: 'path', icon: 'repeat', tone: '#BF3A2B', at: at(day, 12), go: 'tasks',
       title: 'Ошибки ждут повторения', text: `${mist} ${plural(mist, 'упражнение', 'упражнения', 'упражнений')} из прошлых уроков — повторите в «Заданиях».` });
   }

@@ -29,10 +29,17 @@ export const GAME_KINDS = ['swipe', 'rush', 'wallet'];
 export const LESSON_KIND = {
   intro: 'Знакомство', practice: 'Практика', words: 'Слова', story: 'История', listen: 'Слушай', game: 'Мини-игра', review: 'Повторение', summary: 'Итоги юнита',
 };
+/* Практика: ошибки прошлых уроков (по id упражнения), не больше двенадцати. Если ошибок
+   мало — добираем до восьми упражнениями из слабых тем. */
+export const PRACTICE_MIN = 8;
+// «Повторить ошибки» — не короче стольких карточек: ошибки и похожие задания их уроков (пункт владельца 24.11, п. 10)
 export const PRACTICE_PAD = 5;
-export const PRACTICE_MIN = PRACTICE_PAD;
+/* сколько карточек будет в «Повторить ошибки» при n ошибках (как собирает buildPractice в course.js): ошибок восемь и
+   больше — они сами, не больше PRACTICE_MAX; меньше — со слабыми темами до PRACTICE_MIN, без слабых тем — похожими
+   заданиями до PRACTICE_PAD. Карточка «Повторить ошибки» пишет это число, а не только число ошибок (пункт владельца
+   28.11: «написано 3 упражнения, открываю — а их там 5») */
+export const practiceSize = (n, weak = 0) => (n <= 0 ? 0 : n >= PRACTICE_MIN ? Math.min(n, PRACTICE_MAX) : weak > 0 ? PRACTICE_MIN : Math.max(n, PRACTICE_PAD));
 export const PRACTICE_MAX = 12;
-export const practiceSize = (n) => n < PRACTICE_MIN ? 0 : Math.min(n, PRACTICE_MAX);
 export const LEVEL_REVIEW_SIZE = 15;
 
 /* ------------------------------ ЮНИТЫ И УРОКИ ------------------------------
