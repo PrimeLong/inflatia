@@ -91,6 +91,19 @@ const cleanPage = (v) => {
   if (okKey(v.id)) page.id = v.id;
   return page;
 };
+// Each checkpoint belongs to the profile. A newer deletion wins over a stale offline copy.
+export function mergeResumes(a = {}, b = {}, now = Date.now()) {
+  const map = new Map();
+  for (const [id, r] of [...Object.entries(a || {}), ...Object.entries(b || {})]) {
+    if (!/^[\w:-]{1,100}$/.test(id) || !Number.isFinite(r?.at) || r.at > now + 60000 || r.at < now - 7 * DAY) continue;
+    if (!r.deleted && !(r.special || (Array.isArray(r.plan?.items) && Array.isArray(r.queue)
+      && Number.isInteger(r.pos) && r.pos >= 0 && r.pos < r.queue.length))) continue;
+    const old = map.get(id);
+    if (!old || r.at > old.at || (r.at === old.at && r.deleted)) map.set(id, r.deleted ? { at: r.at, deleted: true } : r);
+  }
+  return Object.fromEntries([...map].sort((x, y) => y[1].at - x[1].at).slice(0, 48));
+}
+
 export function normalizeTextbook(raw) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return emptyProgress();
   const problems = {};
@@ -113,7 +126,7 @@ export function normalizeTextbook(raw) {
       lastAt: Math.max(0, fin(r.lastAt) || 0),
     };
   });
-  return { read: tsMap(raw.read), unread: tsMap(raw.unread), problems, last: cleanPage(raw.last), lastAt: Math.max(0, fin(raw.lastAt) || 0), days: cleanDays(raw.days), learn: normalizeLearn(raw.learn) };
+  return { ...(raw.resumes ? { resumes: mergeResumes(raw.resumes) } : {}), read: tsMap(raw.read), unread: tsMap(raw.unread), problems, last: cleanPage(raw.last), lastAt: Math.max(0, fin(raw.lastAt) || 0), days: cleanDays(raw.days), learn: normalizeLearn(raw.learn) };
 }
 // журнал: только даты вида ГГГГ-ММ-ДД, минуты — целые от 1 до суток, последние MAX_DAYS дней
 function cleanDays(v) {
@@ -159,7 +172,7 @@ export function mergeTextbook(a, b) {
   // журнал: минуты за день на двух устройствах — берём больше (одно и то же время не удваивается)
   const days = { ...x.days };
   Object.entries(y.days).forEach(([k, m]) => { days[k] = Math.max(days[k] || 0, m); });
-  return { read, unread, problems, last: pickY ? y.last : x.last, lastAt: Math.max(x.lastAt, y.lastAt), days: cleanDays(days), learn: mergeLearn(x.learn, y.learn) };
+  return { ...(x.resumes || y.resumes ? { resumes: mergeResumes(x.resumes, y.resumes) } : {}), read, unread, problems, last: pickY ? y.last : x.last, lastAt: Math.max(x.lastAt, y.lastAt), days: cleanDays(days), learn: mergeLearn(x.learn, y.learn) };
 }
 
 /* Расписание после ответа. Переносит повторение дальше только верный самостоятельный ответ

@@ -647,6 +647,9 @@ export function DominoEx({ inst, resp, setResp, locked, fb, onSubmit, prompt }) 
   const r = resp || { placed: [], falls: [], done: false };
   const [fall, setFall] = useState(null);
   const [fresh, setFresh] = useState(-1);
+  const [crossing, setCrossing] = useState(false);
+  const crossed = r.crossed || [];
+  const mark = (key) => setResp({ ...r, crossed: crossed.includes(key) ? crossed.filter((id) => id !== key) : [...crossed, key] });
   const byKey = Object.fromEntries(inst.deck.map((c) => [c.key, c]));
   const at = r.placed.length;
   const placedSet = new Set(r.placed);
@@ -678,7 +681,11 @@ export function DominoEx({ inst, resp, setResp, locked, fb, onSubmit, prompt }) 
       <div className="lm-dom-prompt">{prompt}</div>
       {/* scene=none — «Домино» не про кофейню (труд, деньги, издержки): только газета и цепочка */}
       {inst.scene !== 'none' && <DominoScene inst={inst} sc={sc} />}
-      <div className="lm-chain" aria-label="Цепочка">
+      <div className="lm-chain" aria-label="Цепочка" onDragOver={(e) => e.preventDefault()} onDrop={(e) => {
+        e.preventDefault();
+        const key = e.dataTransfer.getData('application/x-domino');
+        if (byKey[key] && !crossed.includes(key) && !goneSet.has(key) && !placedSet.has(key)) tap(byKey[key]);
+      }}>
         {inst.chain.map((k, i) => {
           const on = i < shown.length;
           const card = on ? byKey[shown[i]] : null;
@@ -700,12 +707,15 @@ export function DominoEx({ inst, resp, setResp, locked, fb, onSubmit, prompt }) 
         </div>
       )}
       {!locked && (
+        <div><button className="fd-tool" type="button" aria-pressed={crossing} onClick={() => setCrossing(!crossing)}>{crossing ? 'Готово · вернуться к цепочке' : 'Зачеркнуть варианты'}</button>
         <div className="lm-deck" aria-label="Колода">
           {inst.deck.filter((c) => !placedSet.has(c.key)).map((c) => (
             <button key={c.key} type="button" className={`lm-card ${goneSet.has(c.key) ? 'gone' : ''}`} data-testid="domino-card" data-key={c.key}
-              disabled={goneSet.has(c.key)} onClick={() => tap(c)}><Inline nodes={c.text} /></button>
+              draggable={!crossing && !crossed.includes(c.key)} onDragStart={(e) => e.dataTransfer.setData('application/x-domino', c.key)}
+              style={crossed.includes(c.key) ? { textDecoration: 'line-through', opacity: 0.6 } : undefined}
+              disabled={goneSet.has(c.key) || (!crossing && crossed.includes(c.key))} onClick={() => crossing ? mark(c.key) : tap(c)}><Inline nodes={c.text} /></button>
           ))}
-        </div>
+        </div>        </div>
       )}
     </div>
   );
