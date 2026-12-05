@@ -1,3 +1,4 @@
+import './lesson-ui.css';
 import { winterSeason } from './learn/season.js';
 /* ПУТЬ ПО ИНФЛАТИИ: главный экран учёбы — дорога по карте страны, юниты — места (Рынок,
    Мастерская, Банк…), уроки — остановки на дороге; пройденный юнит «оживляет» своё здание.
@@ -1588,7 +1589,7 @@ function PathView({ learn, update, onLesson, onStart, onOpenBook, onChest, onTas
     const el = lesson || (scrollTo.unit && document.getElementById(`unit-${scrollTo.unit}`));
     if (el && el.scrollIntoView) el.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: lesson ? 'center' : 'start' });
   }, [scrollTo]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => {
+  useLayoutEffect(() => {
     const center = () => {
       const el = focusLesson(rootRef.current);
       if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'auto', block: 'center' });
@@ -2068,7 +2069,7 @@ export function LearnTab({ tab, bookHandlers = {}, reopenBook = false, onBookReo
   }, [tab]);
   // нажата вкладка внизу, пока открыт учебник поверх (в том числе та же самая) — закрываем его
   useEffect(() => { if (closeTick) { setBook(null); setSheet(null); setSettings(false); setBell(false); setFriendsPage(false); setFriendLogin(null); } }, [closeTick]);
-  useEffect(() => { if (pathHome) { setTasks(false); setExamPrep(false); setBell(false); } }, [pathHome]);
+  useLayoutEffect(() => { if (pathHome) { setTasks(false); setExamPrep(false); setBell(false); } }, [pathHome]);
   // учебник поверх вкладки — нижняя панель отмечает «Учебник»
   useEffect(() => { onBookOver(!!book && !run); }, [book, run]); // eslint-disable-line react-hooks/exhaustive-deps
   // вернулись из Лаборатории или партии, открытой из учебника, — снова в учебник, на то же место

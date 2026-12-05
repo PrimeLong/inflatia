@@ -980,7 +980,7 @@ function Runner({ run, learn, update, onClose, onOpenBook, hidden, guest = false
   const cardNow = cardList ? cardList[Math.min(cardIdx, cardList.length - 1)] : null;
   const gameOver = !!fb && !fb.empty;
   const askTarget = cardNow ? 'card' : cur && (!GAME_KINDS.includes(cur.kind) || gameOver) ? 'ex' : null;
-  const askable = askOk && !guest && ['lesson', 'practice', 'fix', 'exam'].includes(run.mode) && !!askTarget;
+  const askable = askOk && !guest && ['lesson', 'practice', 'fix', 'exam', 'try'].includes(run.mode) && !!askTarget;
   /* разговор — один на весь урок (жалоба 01.12, bz-i2: «она не видит контекст, не помнит, что я писал до этого»); о чём
      он сейчас — название карточки или начало условия задания (src/learn-ask.jsx, topic) */
   const [gradePhase, setGradePhase] = useState('');
@@ -1327,7 +1327,7 @@ function Runner({ run, learn, update, onClose, onOpenBook, hidden, guest = false
   };
 
   return (
-    <DsRoot theme={skin ? skinTheme(skin) : dsThemeId()} accent={color} className={`ln-overlay${skin ? ' sk-on' : ''}`} data-testid="lesson" data-mode={run.mode} data-diamond={diamond ? 'true' : undefined} role="dialog" aria-label={title}
+    <DsRoot theme={skin ? skinTheme(skin) : dsThemeId()} accent={color} className={`ln-overlay lesson-ui${skin ? ' sk-on' : ''}`} data-testid="lesson" data-mode={run.mode} data-diamond={diamond ? 'true' : undefined} role="dialog" aria-label={title}
       data-peek={peek && prevShot && stage !== 'done' ? 'true' : undefined} data-skin={skin ? skin.key : undefined} style={{ ...(skin ? skinVars(skin) : null), display: hidden ? 'none' : undefined }}>
       <ArtStyle /><style>{CSS + PLAY_CSS + FEED_CSS + REPORT_CSS + MODEL_CSS + DOMINO_CSS + (sketch ? SKETCH_CSS : '') + (skin ? SKIN_CSS : '')}</style>
       {skin && <LessonSkin id={skin.id} />}
@@ -1392,7 +1392,7 @@ function Runner({ run, learn, update, onClose, onOpenBook, hidden, guest = false
           ложилась на строку «Предыдущая карточка» и флажок (жалоба ученика, mc-sum: «сломана предыдущая карточка с аксессуаром») */}
       {peek && prevShot && stage !== 'done' && (
         <div className="ln-peek" data-testid="lesson-peek-layer" style={{ top: (headRef.current ? headRef.current.offsetHeight : 64) + (deskRef.current && deskRef.current.isConnected ? deskRef.current.offsetHeight : 0) }}>
-          <div className="ln-body"><div className="ln-inner ds-rise" data-testid="lesson-peek" data-type={prevShot.type}>
+          <div className="ln-body"><div className="ln-inner lesson-surface lesson-enter" data-testid="lesson-peek" data-type={prevShot.type}>
             {/* и на прошлой карточке можно пожаловаться: нажали «Дальше» на автомате — вернулись и отметили */}
             <div className="ln-kind ds-eyebrow" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <ArrowLeft size={14} aria-hidden="true" />Предыдущая карточка<span style={{ flex: 1 }} />
@@ -1448,7 +1448,7 @@ function Runner({ run, learn, update, onClose, onOpenBook, hidden, guest = false
           return (
             <WordDeck key={cur.uid} cards={list} onDone={done}
               body={(inner) => (
-                <div className="ln-body"><div className="ln-inner ds-rise" data-testid="lesson-card" data-style="flash">
+                <div className="ln-body"><div className="ln-inner lesson-surface lesson-enter" data-testid="lesson-card" data-style="flash">
                   <div className="ds-eyebrow" style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
                     <span className="ln-kind" style={{ margin: 0 }}>{LESSON_KIND.words}</span><span style={{ flex: 1 }} />
                     <ReportFlag context={() => stepContext(c, lesson, 'Слова')} />
@@ -1464,7 +1464,7 @@ function Runner({ run, learn, update, onClose, onOpenBook, hidden, guest = false
           return (
             <DiscoverDay key={`${cur.uid}:${c.id}`} card={c} onDone={go}
               body={(inner) => (
-                <div className="ln-body"><div className="ln-inner ds-rise" data-testid="lesson-card" data-style="discover">
+                <div className="ln-body"><div className="ln-inner lesson-surface lesson-enter" data-testid="lesson-card" data-style="discover">
                   <div className="ds-eyebrow" style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
                     <span className="ln-kind" style={{ margin: 0 }}>Откройте сами</span><span style={{ flex: 1 }} />
                     <ReportFlag context={() => stepContext(c, lesson, 'Откройте сами')} />
@@ -1477,7 +1477,7 @@ function Runner({ run, learn, update, onClose, onOpenBook, hidden, guest = false
         }
         return (
           <>
-            <div className="ln-body"><div className="ln-inner ds-rise" data-testid="lesson-card" data-style={kind} key={c.id}>
+            <div className="ln-body"><div className="ln-inner lesson-surface lesson-enter" data-testid="lesson-card" data-style={kind} key={c.id}>
               <div className="ds-eyebrow" style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
                 <span className="ln-kind" style={{ margin: 0 }}>{eyebrow}</span><span style={{ flex: 1 }} />
                 <ReportFlag context={() => stepContext(c, lesson, eyebrow)} />
@@ -1514,7 +1514,7 @@ function Runner({ run, learn, update, onClose, onOpenBook, hidden, guest = false
 
       {!feed && stage === 'work' && inst && (
         <>
-          <div className="ln-body"><div className="ln-inner" ref={shakeRef} key={inst.uid}
+          <div className="ln-body"><div className="ln-inner lesson-surface" ref={shakeRef} key={inst.uid}
             data-testid="ex" data-kind={inst.kind} data-id={inst.id} data-answer={testAnswer(inst)}>
             <div className="ln-kind ds-eyebrow" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               {/* повтор ошибки — одна плашка: у повторённого задания из прошлых уроков «повторение» не дублируем */}
@@ -1533,8 +1533,8 @@ function Runner({ run, learn, update, onClose, onOpenBook, hidden, guest = false
                 <RotateCcw size={16} aria-hidden="true" /> {RETRY_TEXT[inst.fresh] || RETRY_TEXT.same}
               </div>
             )}
-            <ExerciseView inst={inst} ctx={termCtx} resp={resp} setResp={(v) => { setResp(v); if (fb && fb.empty) setFb(null); }} locked={!!fb && !fb.empty} fb={fb && !fb.empty ? fb : null}
-              onSubmit={(v) => doCheck(v)} />
+            <div className="lesson-enter"><ExerciseView inst={inst} ctx={termCtx} resp={resp} setResp={(v) => { setResp(v); if (fb && fb.empty) setFb(null); }} locked={!!fb && !fb.empty} fb={fb && !fb.empty ? fb : null}
+              onSubmit={(v) => doCheck(v)} /></div>
           </div></div>
           <div className={`ln-foot ${fb && !fb.empty ? `fb ${fb.ok ? 'ok' : 'bad'}` : ''}`} data-testid="lesson-foot">
             {fb && !fb.empty ? verdictBar : (
@@ -1611,7 +1611,7 @@ function Runner({ run, learn, update, onClose, onOpenBook, hidden, guest = false
       )}
 
       {stage === 'done' && result && result.tryOn && (
-        <div className="ln-body"><div className="ln-inner" data-testid="try-result">
+        <div className="ln-body"><div className="ln-inner lesson-surface lesson-enter" data-testid="try-result">
           <Card style={{ padding: 0, overflow: 'hidden', textAlign: 'center', position: 'relative' }}>
             <Guilloche height={22} />
             <div style={{ padding: '14px 16px 18px' }}>
@@ -1627,7 +1627,7 @@ function Runner({ run, learn, update, onClose, onOpenBook, hidden, guest = false
         </div></div>
       )}
       {stage === 'done' && result && !result.tryOn && (
-        <div className="ln-body"><div className="ln-inner" data-testid="lesson-result">
+        <div className="ln-body"><div className="ln-inner lesson-surface lesson-enter" data-testid="lesson-result">
           {(run.mode !== 'check' || result.pass) && coinsLive && <CoinShower seed={result.xp + 1} />}
           {/* итоги — как сертификат: гильош по краям, розетка-печать с Инфлей */}
           <Card style={{ padding: 0, overflow: 'hidden', textAlign: 'center', position: 'relative' }}>

@@ -199,7 +199,7 @@ export default function GraphLesson({ id, learn, update, onClose, peek = false, 
   })();
   const back = () => { Audio.play('paper'); if (phase === 'quiz') { setPhase('tour'); return; } if (k > 0) setK(k - 1); };
   const body = (
-    <div className="gl" ref={root} role="dialog" aria-label={`Разбор графика: ${g.title}`} data-testid="graph-lesson" data-id={id} data-phase={phase}>
+    <div className="gl lesson-ui" ref={root} role="dialog" aria-label={`Разбор графика: ${g.title}`} data-testid="graph-lesson" data-id={id} data-phase={phase}>
       <style>{GRAPH_CSS}</style>
       <div className="gl-head">
       {/* шапка как у урока: «✕», полоса прогресса по шагам и вопросу, молния «верно подряд» и Инфля (learn-special.jsx);
@@ -238,17 +238,7 @@ export default function GraphLesson({ id, learn, update, onClose, peek = false, 
       )}
       {phase === 'tour' && (
         <div className="gl-page">
-          <div className="gl-stage">
-            {/* «Ещё раз» — шаг заново: линии чертятся, а сдвиг модели (спрос влево, налог…) едет с прошлого шага, а не просто перерисовывается */}
-            <GraphStage g={g} k={k} key={replay} replayFrom={replay && k > 0 ? stepView(g, k - 1).values : null} hover />
-            <div className="gl-replay">
-              <IconButton label="Ещё раз" icon={RotateCcw} data-testid="graph-replay" onClick={() => { Audio.play('tick'); setReplay((x) => x + 1); }} />
-              {/* на весь экран — числовая плоскость этого шага: ползунки модели, выделенное шага (пункт владельца 18.11) */}
-              <IconButton label="На весь экран" icon={Maximize2} data-testid="graph-full" onClick={() => { Audio.play('paper'); setFull(true); }} />
-            </div>
-          </div>
-          {fullView}
-          <div className="gl-text" key={k} data-testid="graph-text" aria-live="polite">
+          <div className="gl-text lesson-surface lesson-enter" key={k} data-testid="graph-text" aria-live="polite">
             <span className="gl-step">Шаг {k + 1} из {n}</span>
             {cq && !cOk
               ? <div data-testid="graph-cloze-text">{rich(cq.before)}<span className="gl-blank" aria-label="пропуск">___</span>{rich(cq.after)}</div>
@@ -262,10 +252,21 @@ export default function GraphLesson({ id, learn, update, onClose, peek = false, 
               </div>
             )}
           </div>
+          <div className="gl-stage">
+            {/* «Ещё раз» — шаг заново: линии чертятся, а сдвиг модели (спрос влево, налог…) едет с прошлого шага, а не просто перерисовывается */}
+            <GraphStage g={g} k={k} key={replay} replayFrom={replay && k > 0 ? stepView(g, k - 1).values : null} hover />
+            <div className="gl-replay">
+              <IconButton label="Ещё раз" icon={RotateCcw} data-testid="graph-replay" onClick={() => { Audio.play('tick'); setReplay((x) => x + 1); }} />
+              {/* на весь экран — числовая плоскость этого шага: ползунки модели, выделенное шага (пункт владельца 18.11) */}
+              <IconButton label="На весь экран" icon={Maximize2} data-testid="graph-full" onClick={() => { Audio.play('paper'); setFull(true); }} />
+            </div>
+          </div>
+          {fullView}
         </div>
       )}
       {phase === 'quiz' && (
         <div className="gl-page gl-quiz" data-testid="graph-quiz">
+          <h2 className="lesson-surface lesson-enter">{g.quiz.q}</h2>
           {/* вопрос — на том графике, о котором спрашивают (quiz.step; по умолчанию — последний шаг), без повторной анимации
               линий, и с «На весь экран» (жалоба 01.12: «куда исчезли кнопки; проигралась пунктирная линия — к чему это») */}
           <div className="gl-stage">
@@ -275,7 +276,6 @@ export default function GraphLesson({ id, learn, update, onClose, peek = false, 
             </div>
           </div>
           {fullView}
-          <h2>{g.quiz.q}</h2>
           <div className="gl-opts" role="group" aria-label="Варианты ответа">
             {order.map((o, i) => {
               const st = picked === i && sel === i ? (o.ok ? 'ok' : 'bad') : answered && o.ok ? 'ok' : '';

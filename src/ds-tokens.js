@@ -51,7 +51,7 @@ export const PLACES = {
   costs: { place: 'Пекарня', building: 'bakery', color: '#9A6300', region: 'agri', at: [715, 505], note: 'издержки и прибыль' },
   'competition-monopoly': { place: 'Биржа', building: 'exchange', color: '#C9372C', region: 'finance', at: [610, 590], note: 'конкуренция и монополия' },
   monopolistic: { place: 'Ярмарка', building: 'fair', color: '#9B2C8F', region: 'agri', at: [490, 615], note: 'похожие товары' },
-  oligopoly: { place: 'Картель', building: 'factory', color: '#577A00', region: 'mining', at: [425, 530], note: 'несколько крупных' },
+  oligopoly: { place: 'Картель', building: 'tower', color: '#577A00', region: 'mining', at: [407, 515], note: 'несколько крупных' },
   // политология (проба для команды): на карте курса политологии — только оно, на месте «Мастерской»
   power: { place: 'Парламент', building: 'ministry', color: '#8C2337', region: 'capital', at: [306, 576], note: 'власть и государство' },
   labor: { place: 'Биржа труда', building: 'ministry', color: '#A9561A', region: 'industry', at: [212, 462], note: 'зарплаты и занятость' },

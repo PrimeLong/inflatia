@@ -747,6 +747,9 @@ export const DOMINO_CSS = `
   .lm-deck { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-top: 6px; }
   .lm-card { font: 14.5px/1.3 var(--ds-sans); text-align: left; padding: 9px 11px; border-radius: 4px; border: 1px solid var(--ds-rule2); border-bottom-width: 2px; background: var(--ds-card); color: var(--ds-ink); cursor: pointer; max-width: 100%; }
   .lm-card:disabled { cursor: default; }
+  .lm-mark-mode { margin: 2px 0 8px; }
+  .lm-mark-help { margin: 0 0 8px; font-size: 13px; }
+  .lm-card[data-crossed] { text-decoration: line-through; color: var(--ds-ink3); border-style: dashed; }
   .lm-card.gone { text-decoration: line-through; color: var(--ds-ink3); background: none; border-style: dashed; }
   .lm-done { border-left: 3px solid var(--ds-ok); background: var(--ds-ok-bg); color: var(--ds-ok-ink); font-weight: 700; padding: 8px 10px; font-size: 15px; margin: 6px 0; }
   .lm-why { border-left: 3px solid var(--ds-sel-rule); background: color-mix(in srgb, var(--ds-sel-rule) 12%, var(--ds-card)); padding: 8px 10px; font-size: 14.5px; line-height: 1.4; margin: 6px 0; }

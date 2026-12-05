@@ -502,12 +502,14 @@ test('«Слушай» с записями (FreeTTS): сюжет играет з
     } });
     // ход записи двигает сам тест: window.__tapeAt(доля) — «прослушано столько», 1 — запись кончилась
     window.Audio = class {
-      constructor() { this.src = ''; this.currentTime = 0; this.duration = 0; window.__tape = this; }
-      pause() {}
+      constructor() { this.currentTime = 0; this.duration = 0; this.paused = true; window.__tape = this; }
+      set src(value) { this.file = value; this.currentTime = 0; }
+      get src() { return this.file; }
+      pause() { this.paused = true; }
       play() {
         window.__tapes.push(this.src);
         if (window.__tapeFail) { setTimeout(() => this.onerror && this.onerror(), 20); return Promise.resolve(); }
-        this.duration = 2; this.currentTime = 0;
+        this.duration = 2; this.paused = false;
         return Promise.resolve();
       }
     };
@@ -532,18 +534,17 @@ test('«Слушай» с записями (FreeTTS): сюжет играет з
   const at = await live.locator('.fd-word').evaluateAll((els) => els.findIndex((e) => e.classList.contains('on')));
   expect(at).toBeGreaterThan(words * 0.3);
   expect(at).toBeLessThan(words * 0.7);
-  // «остановить» посреди сюжета (жалоба «не могу выключить звук»): подсветка гаснет, ход записи слова больше
-  // не двигает; касание снова — сюжет сначала
-  await expect(live.getByTestId('feed-play')).toHaveAttribute('data-playing', 'true');
-  await live.getByTestId('feed-play').click();
-  await expect(live.getByTestId('feed-play')).toHaveAttribute('data-playing', 'false');
-  await expect(live.locator('.fd-word')).toHaveCount(0);
-  await page.evaluate(() => window.__tapeAt(0.6));
-  await expect(live.locator('.fd-word')).toHaveCount(0);
-  const played = await page.evaluate(() => window.__tapes.length);
-  await live.getByTestId('feed-play').click();
-  await expect.poll(() => page.evaluate(() => window.__tapes.length)).toBe(played + 1);
-  await expect(live.locator('.fd-word').first()).toHaveClass(/\bon\b/);
+  // Пауза сохраняет текущую позицию, а регулятор меняет громкость той же записи.
+  const play = live.getByTestId('feed-play');
+  await expect(play).toHaveAccessibleName(/Пауза/);
+  await play.click();
+  await expect(play).toHaveAccessibleName(/Продолжить/);
+  expect(await page.evaluate(() => window.__tape.paused)).toBe(true);
+  await live.getByRole('slider', { name: 'Громкость речи' }).fill('25');
+  expect(await page.evaluate(() => window.__tape.volume)).toBe(0.25);
+  await play.click();
+  await expect(play).toHaveAccessibleName(/Пауза/);
+  expect(await page.evaluate(() => window.__tape.currentTime)).toBe(1);
   await page.evaluate(() => window.__tapeAt(1));
   await expect(live.locator('.fd-word')).toHaveCount(0);
   expect(await page.evaluate(() => window.__spoken.length)).toBe(0);
@@ -1906,6 +1907,18 @@ test('новые виды в практике: «Домино» без сцен�
   // не про кофейню — без улицы с чашками
   await expect(dom.getByTestId('domino-scene')).toHaveCount(0);
   await expectNoSidewaysScroll(page);
+  const mark = dom.getByRole('button', { name: 'Зачёркивать плитки' });
+  const distractor = dom.locator('[data-testid=domino-card][data-key^="f"]').first();
+  await mark.click();
+  await distractor.click();
+  await expect(distractor).toHaveAttribute('data-crossed', 'true');
+  await expect(dom).toHaveAttribute('data-falls', '0');
+  await mark.click();
+  await expect(distractor).toBeDisabled();
+  await mark.click();
+  await distractor.click();
+  await mark.click();
+  await expect(distractor).toBeEnabled();
   await answerExercise(page, { wrong: true });
   await page.reload({ waitUntil: 'networkidle' });
   await run('lm-e2-curve');

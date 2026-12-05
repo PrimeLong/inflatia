@@ -30,16 +30,16 @@ test('путь: карточка урока, «Знакомство» шагам
   // глав «в планах» в Начальном больше нет — «Рынок труда» вышел
   await expect(path.getByTestId('path-soon')).toHaveCount(0);
   // в списке уровней: Начальный открыт, Базовый — с тестом (по Начальному), Средний — после него,
-  // Продвинутый и Профессиональный строятся
+  // Продвинутый закрыт, Профессиональный строится
   await path.getByTestId('level-switch-open').click();
   const picker = page.getByTestId('level-picker');
   expect(await picker.getByTestId('level-pick').evaluateAll((els) => els.map((e) => `${e.dataset.level}:${e.dataset.state}`)))
-    .toEqual(['start:open', 'basic:locked', 'middle:locked', 'advanced:soon', 'pro:soon']);
+    .toEqual(['start:open', 'basic:locked', 'middle:locked', 'advanced:locked', 'pro:soon']);
   await expect(picker.getByTestId('level-pick-test')).toHaveCount(1);
   await expect(picker.locator('[data-testid=level-pick][data-level="basic"]')).toContainText('тест по уровню «Начальный»');
   await expect(picker.locator('[data-testid=level-pick][data-level="basic"]')).toContainText('Рынок · Кофейня · Порт · Банк · Гастроном');
   await expect(picker.locator('[data-testid=level-pick][data-level="middle"]')).toContainText('сначала откройте уровень «Базовый»');
-  await expect(picker.locator('[data-testid=level-pick][data-level="advanced"]')).toContainText('строится');
+  await expect(picker.locator('[data-testid=level-pick][data-level="advanced"]')).toContainText('закрыт');
   await expectNoSidewaysScroll(page);
   await picker.locator('[data-nav="back"]').click();
   await expect(picker).toHaveCount(0);
@@ -1100,8 +1100,8 @@ test('Путь: тест уровня — сдан, и Путь сразу на 
   await expect(pathNode(page, 'cs-i1')).toHaveAttribute('data-state', 'open');
   await path.getByTestId('level-switch-open').click();
   expect(await picker.getByTestId('level-pick').evaluateAll((els) => els.map((e) => `${e.dataset.level}:${e.dataset.state}`)))
-    .toEqual(['start:done', 'basic:open', 'middle:open', 'advanced:soon', 'pro:soon']);
-  await expect(picker.getByTestId('level-pick-test')).toHaveCount(0);
+    .toEqual(['start:done', 'basic:open', 'middle:open', 'advanced:locked', 'pro:soon']);
+  await expect(picker.getByTestId('level-pick-test')).toHaveCount(1);
   await picker.locator('[data-nav="back"]').click();
   // уровень назад — уроки сданного «Базового» открыты, но пройденными не стали
   await path.getByTestId('level-prev').click();
