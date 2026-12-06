@@ -1,7 +1,9 @@
 /* Клиент комнаты: создать, присоединиться, отправить решения, следить за версией. */
 const API = '/api/room';
-const post = async (payload, url = API) => {
-  const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+const post = async (payload, url = API, background = false) => {
+  const body = JSON.stringify(payload);
+  const keepalive = background && new TextEncoder().encode(body).length <= 64000;
+  const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, keepalive });
   const data = await r.json();
   // аккаунт заблокирован до смены ника (api/_lib/accounts.js) — экран блокировки покажет src/account.jsx
   if (r.status === 403 && data.blocked && typeof window !== 'undefined') window.dispatchEvent(new Event('ems-blocked'));
@@ -102,8 +104,8 @@ export const claimLinkCode = (playerId, code, progress) =>
 // разрыв связки с любой стороны: устройство забирает копию профиля на новый id
 export const revokeLink = (playerId, progress) => post({ action: 'link_revoke', playerId, progress }, SOLO_API);
 // слияние прогресса всегда двустороннее: отправляем своё, получаем общее
-export const syncProgress = (playerId, progress) =>
-  post({ action: 'progress', playerId, progress }, SOLO_API).then((d) => d.profile);
+export const syncProgress = (playerId, progress, background = false, session) =>
+  post({ action: 'progress', playerId, progress, session }, SOLO_API, background).then((d) => d.profile);
 
 /* Вызов дня: таблица результатов за сутки и отправка своего итога. */
 const DAILY_API = '/api/daily';

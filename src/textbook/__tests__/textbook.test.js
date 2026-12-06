@@ -791,6 +791,7 @@ const INDEPENDENT = {
     return [pay[eq][0], pay.HH[0] + pay.HH[1]];
   },
   'olig-reaction': () => { const e = bestResponseCournot(130, [10, 10]); return [(120 - 20) / 2, e[0], 130 - e[0] - e[1]]; },
+  'olig-cartel-profit': () => 1225 - 850,
   'olig-cartel-stab': () => {
     const e = bestResponseCournot(150, [30, 30]); const cournot = (150 - e[0] - e[1] - 30) * e[0];
     // наименьший δ перебором

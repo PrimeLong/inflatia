@@ -269,7 +269,7 @@ function WhoIdea({ items, picks, onPick, color }) {
         </div>
       </div>
       <div className="ds-sub" style={{ fontSize: 15, margin: '4px 0 14px' }}>Алмазный уровень: коснитесь портрета автора. Алмаз — без единой ошибки.</div>
-      <div className="pp-who-item" key={it.k} data-testid="people-who-item" data-answered={mine != null ? 'true' : 'false'}>
+      <div className="pp-who-item lesson-surface lesson-enter" key={it.k} data-testid="people-who-item" data-answered={mine != null ? 'true' : 'false'}>
         <blockquote className="pp-who-idea"><Lightbulb size={20} aria-hidden="true" />{it.idea}</blockquote>
         <div className="pp-who-grid" role="group" aria-label="Кто автор">
           {it.options.map((o) => {
@@ -386,7 +386,7 @@ export default function PeopleView({ id, learn, update, onClose, gem = false }) 
   const met = galleryOf({ ...learn, met: { ...learn.met, [id]: 1 } }).filter((x) => x.met).length;
   return (
     <SpecialShell learn={learn}>
-    <div className="pp-root" ref={root} style={style} data-testid="people" data-id={id} role="dialog" aria-label={`Персоналии: ${g.title}`}>
+    <div className="pp-root lesson-ui" ref={root} style={style} data-testid="people" data-id={id} role="dialog" aria-label={`Персоналии: ${g.title}`}>
       <style>{PEOPLE_CSS + REPORT_CSS}</style>
       {/* шапка как у урока: «✕», полоса прогресса по людям, молния «верно подряд» и Инфля (learn-special.jsx) */}
       <SpecialHead closeLabel="Закрыть" closeTestid="people-close" onClose={() => { Audio.play('paper'); onClose(); }} run={run}
@@ -417,7 +417,7 @@ export default function PeopleView({ id, learn, update, onClose, gem = false }) 
       {!finished && whoStage ? <WhoIdea items={who} picks={whoPicks} onPick={pickWho} color={g.color} /> : !finished ? (
         <div className="pp-page pp-two" key={p.id} data-testid="people-page" data-person={p.id}>
           <div className="pp-col-l">
-          <div className="pp-hero">
+          <div className="pp-hero lesson-surface lesson-enter">
             <div>
               <div className="pp-frame"><Portrait p={p} color={g.color} eager zoom /></div>
               <PhotoCredit p={p} />
@@ -435,7 +435,7 @@ export default function PeopleView({ id, learn, update, onClose, gem = false }) 
           <div className="pp-col-r">
           <div className="pp-idea ds-card" data-testid="people-idea"><Lightbulb size={22} aria-hidden="true" />{p.idea}</div>
           <div className="pp-fact ds-card"><Sparkles size={20} aria-hidden="true" /><b>Знаете ли вы</b>{p.fact}</div>
-          <div className="pp-ask">
+          <div className="pp-ask lesson-surface">
             <div className="pp-ask-q">{p.ask.prompt}</div>
             <div className="pp-opts" role="group" aria-label="Варианты ответа">
               {order[k].map((o, i) => {

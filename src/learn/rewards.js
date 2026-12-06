@@ -1,3 +1,4 @@
+import { officeRefund } from './office.js';
 /* НАГРАДЫ: монеты, курс и лавка, задания дня, сундук юнита, печати-достижения, испытание
    месяца. Это экономика, поэтому у монет есть курс: цены в лавке назначены в кронах, а
    платите вы монетами по курсу дня — он колеблется вокруг единицы и тянется к ней обратно.
@@ -43,7 +44,7 @@ export const earned = (s) => sum(s.coins);
 // списания (src/learn/audit.js): списано минус возвращённое за откаченные вещи
 export const finesNet = (s) => Object.values(s.fines || {}).reduce((a, f) => a + (f.coins || 0) - (f.refund || 0), 0);
 // кошелёк без нижней границы: минус бывает только после списания дюпа (src/learn/audit.js) — его покрывает копилка, потом покупки
-export const walletRaw = (s) => sum(s.coins) - sum(s.spent) - sum(s.premiums) - piggyLocked(s) + piggyGain(s) - finesNet(s);
+export const walletRaw = (s) => officeRefund(s) + sum(s.coins) - sum(s.spent) - sum(s.premiums) - piggyLocked(s) + piggyGain(s) - finesNet(s);
 export const balance = (s) => Math.max(0, walletRaw(s));
 export const hasClaim = (s, key) => !!(s.claimed || {})[key];
 // начислить монеты; с ключом — только один раз

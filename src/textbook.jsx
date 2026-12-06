@@ -7,10 +7,10 @@ import { newGlide, glideAt, glideDecay, glideKeep } from './lib/glide.js';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import katex from 'katex';
 import 'katex/dist/katex.min.css';
-import { ArrowLeft, BookOpenText, BookOpen, Calculator, Gamepad2, Play, Check, RotateCcw, ChevronLeft, ChevronRight, Info, Target, ListChecks, TriangleAlert, Brain, ChevronDown, ChevronUp, ArrowDown, ArrowUp, Lightbulb, X, Lock } from 'lucide-react';
+import { ArrowLeft, BookOpenText, BookOpen, Calculator, Gamepad2, Play, Check, RotateCcw, ChevronLeft, ChevronRight, Info, Target, ListChecks, TriangleAlert, Brain, ChevronDown, ChevronUp, ArrowDown, ArrowUp, Lightbulb, X, Lock, ChartLine } from 'lucide-react';
 import { COLOR, Audio, AudioControls, getPlayerId, syncProfile, learnMixNow } from './MacroSimulator.jsx';
 import { TrainerPage } from './trainer.jsx';
-import { TopBar, IconButton } from './ds.jsx';
+import { TopBar, IconButton, Button } from './ds.jsx';
 import { useWide, Engraving, Guilloche } from './ds-art.jsx';
 import { Zoomable } from './zoom-view.jsx';
 import { placeOf } from './ds-tokens.js';
@@ -1223,7 +1223,14 @@ function ProblemCard(props) {
 
 /* ------------------------------ СТРАНИЦЫ ------------------------------ */
 // «Назад» — туда, откуда пришли по ссылке; «Оглавление» — всегда
-const PAGE_TITLE = { toc: 'Оглавление', review: 'Повторение', mixed: 'Задачи вперемешку', stats: 'Мой прогресс' };
+const FunctionLab = React.lazy(() => import('./textbook/function-lab.jsx'));
+function LabEntry({ ctx }) {
+  return <Button variant="secondary" icon={ChartLine} className="tb-lab-entry" onClick={() => {
+    Audio.play('paper');
+    ctx.go({ kind: 'functions' });
+  }}>Лаборатория функций</Button>;
+}
+const PAGE_TITLE = { functions: 'Лаборатория функций', toc: 'Оглавление', review: 'Повторение', mixed: 'Задачи вперемешку', stats: 'Мой прогресс' };
 const pageTitle = (pg) => (!pg ? '' : PAGE_TITLE[pg.kind] || (pg.kind === 'exam' ? (EXAMS[pg.id] || {}).title : pg.kind === 'chapter' ? (CHAPTER_BY_ID[pg.id] || {}).title : (APPENDIX_BY_ID[pg.id] || {}).title));
 /* Внутри обучения (embedded) у учебника ОДИН «назад» — кнопка в верхней панели: на прошлую
    страницу, а с первой — в оглавление (вкладка «Учебник») или туда, откуда учебник открыли.
@@ -1347,9 +1354,10 @@ function ChapterCover({ id, ctx, lvl, read }) {
     <header className="tb-cover" style={{ '--u': pl.color }} data-testid="chapter-cover">
       <Guilloche height={18} lines={6} period={26} color="color-mix(in srgb, var(--u) 75%, #fff)" opacity={0.55} className="tb-cover-band" />
       <div className="tb-cover-in">
-        <div style={{ minWidth: 0 }}>
+        <div className="tb-cover-copy">
           <div className="tb-cover-eyebrow">Глава {chapterNo(id)}{lvl ? ` · ${lvl.title} уровень` : ''}</div>
           <h1 className="tb-cover-title">{ch.title}</h1>
+          <p className="tb-cover-summary">{ch.summary}</p>
           <div className="tb-cover-meta">
             {sp.total > 0 && <span><b>{sp.done}</b> из {sp.total} {plural(sp.total, 'раздела', 'разделов', 'разделов')}</span>}
             {sc.total > 0 && <span><b>{sc.solved}</b> из {sc.total} {plural(sc.total, 'задачи', 'задач', 'задач')}</span>}
@@ -1414,7 +1422,7 @@ function ChapterBody({ id, ctx }) {
   const secs = sectionProgress(ctx.progress, id);
   const auto = secs.total > 0 && secs.done === secs.total;
   return (
-    <div data-testid="chapter" data-chapter={id}>
+    <div className={ctx.embedded ? 'tb-reader-chapter' : undefined} style={{ '--book-accent': placeOf(id).color }} data-testid="chapter" data-chapter={id}>
       <PageNav ctx={ctx} />
       {ctx.embedded ? <ChapterCover id={id} ctx={ctx} lvl={lvl} read={read} /> : (<>
         <div style={{ fontSize: 12, color: COLOR.faint, letterSpacing: '.06em', textTransform: 'uppercase' }}>
@@ -1439,7 +1447,7 @@ function ChapterBody({ id, ctx }) {
                 : <SectionNav sections={CHAPTER_SECTIONS[id]} ctx={{ ...ctx, chapter: id }} />}
             </>)}
           </aside>
-          <div className="tb-ch-main tb-body"><Blocks blocks={blocks} ctx={{ ...ctx, chapter: id }} top /></div>
+          <article className="tb-ch-main tb-body" aria-label={ch.title}><Blocks blocks={blocks} ctx={{ ...ctx, chapter: id }} top /></article>
         </div>
       ) : (
         <div className="ems-panel" style={{ padding: 14, fontSize: 13.5, lineHeight: 1.6 }}>
@@ -2011,13 +2019,14 @@ function LearnToc({ ctx }) {
   let n = 0;
   return (
     <div data-testid="textbook" className="tbl">
-      <h1 className="ds-sr">Учебник: оглавление</h1>
       <div className="tbl-head">
+        <h1 className="tbl-title">Оглавление</h1>
         <div className="tbl-stats" data-testid="tb-stats">
           <span>Глав прочитано: <b>{readCount}</b> из {ready.length}</span>
           <span>Задач решено: <b>{solved}</b> из {allProblems.length}</span>
           {due > 0 && <button type="button" className="tb-link" data-testid="tb-review-link" onClick={() => { Audio.play('click'); ctx.go({ kind: 'review' }); }}>На повторение: {due}</button>}
         </div>
+        <LabEntry ctx={ctx} />
       </div>
       {last && (
         <button type="button" className="tbl-continue" style={{ '--u': (placeOf(last.id) || {}).color }} data-testid="tb-continue" aria-label={`Продолжить чтение главы ${chapterNo(last.id)}`} onClick={() => { Audio.play('click'); ctx.go({ kind: 'chapter', id: last.id }); }}>
@@ -2105,6 +2114,7 @@ function TocPage({ ctx }) {
   let n = 0;
   return (
     <div data-testid="textbook">
+      <div style={{ marginBottom: 12 }}><LabEntry ctx={ctx} /></div>
       <div className="ems-panel" style={{ padding: '12px 14px', marginBottom: 16, display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', fontSize: 13 }}>
         <span style={{ flex: 1, minWidth: 220, lineHeight: 1.6 }}>
           Разделов пройдено: <b>{secs.done}</b> из {secs.total} · прочитано глав: <b>{readCount}</b> из {ready.length} готовых · задач решено: <b>{solved}</b> из {allProblems.length}
@@ -2448,14 +2458,15 @@ export function TextbookScreen({ onBack, onExit = null, resume = false, startPag
   // «На сегодня» больше нет: старые ссылки на него ведут в повторение
   const pg = page.kind === 'today' ? { kind: 'review' } : page;
   const valid = pg.kind === 'chapter' ? !!CHAPTER_BY_ID[pg.id] : pg.kind === 'appendix' ? !!APPENDIX_BY_ID[pg.id] : pg.kind === 'exam' ? !!EXAMS[pg.id]
-    : ['toc', 'review', 'mixed', 'stats'].includes(pg.kind);
+    : ['toc', 'review', 'mixed', 'stats', 'functions'].includes(pg.kind);
   const cur = valid ? pg : { kind: 'toc' };
   const pages = (
     <>
       <style>{TEXTBOOK_CSS + STATS_CSS}</style>
-      {!(embedded && cur.kind === 'toc') && <ReaderBar scale={scale} setScale={setScale} learn={embedded} page={cur.kind} />}
-      <div style={{ zoom: scale, '--tb-zoom': scale }} data-testid="tb-content">
+      {cur.kind !== 'functions' && !(embedded && cur.kind === 'toc') && <ReaderBar scale={scale} setScale={setScale} learn={embedded} page={cur.kind} />}
+      <div style={cur.kind === 'functions' ? undefined : { zoom: scale, '--tb-zoom': scale }} data-testid="tb-content">
         {cur.kind === 'toc' && <TocPage ctx={ctx} />}
+        {cur.kind === 'functions' && <React.Suspense fallback={<p role="status">Открываем лабораторию…</p>}><FunctionLab /></React.Suspense>}
         {cur.kind === 'review' && <ReviewPage ctx={ctx} />}
         {cur.kind === 'exam' && <ExamPage key={cur.id} id={cur.id} ctx={ctx} />}
         {cur.kind === 'mixed' && <MixedPage ctx={ctx} />}
@@ -2473,7 +2484,7 @@ export function TextbookScreen({ onBack, onExit = null, resume = false, startPag
     const canBack = asTab ? cur.kind !== 'toc' : true;
     const onBackTap = () => { Audio.play('paper'); if (stack.length || asTab) back(); else onExit(); };
     return (
-      <div className="ln-textbook wide" style={{ maxWidth: 760, margin: '0 auto', padding: '6px 16px 40px' }}>
+      <div className="ln-textbook wide">
         {/* верхняя панель с «назад» прилипает к верху: из длинной темы не нужно листать наверх */}
         <div className="tb-sticky-top" data-testid="tb-topbar">
           <TopBar back={canBack ? <IconButton label="Назад" icon={ArrowLeft} data-nav="back" onClick={onBackTap} /> : null}

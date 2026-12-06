@@ -137,6 +137,27 @@ describe('сценарии ученика через HTTP', () => {
     const playerId = data.profile.playerId;
     const saved = await json(await post('/api/solo', { action: 'progress', playerId, session: data.token, progress: { learn: { xp: 120, lessons: { 'sc-i1': { at: 1, runs: 1, best: 90 } } } } }));
     expect(saved.status).toBe(200);
+    const at = Date.now();
+    const checkpoint = { at, special: { pos: 2 } };
+    const progress = { action: 'progress', playerId };
+    const withCheckpoint = await json(await post('/api/solo', {
+      ...progress, session: data.token, progress: { textbook: { resumes: { 'read-test': checkpoint } } },
+    }));
+    expect(withCheckpoint.data.profile.textbook.resumes['read-test']).toEqual(checkpoint);
+    const guest = await json(await post('/api/solo', {
+      ...progress, progress: { textbook: { resumes: { 'read-test': { at: at + 10, deleted: true } } } },
+    }));
+    expect(guest.data.profile.textbook.resumes).toBeUndefined();
+    const owner = await json(await post('/api/solo', { ...progress, session: data.token }));
+    expect(owner.data.profile.textbook.resumes['read-test']).toEqual(checkpoint);
+    const resumed = await json(await post('/api/solo', {
+      ...progress, session: data.token, progress: { textbook: { resumes: { 'read-test': { at: at + 1, deleted: true } } } },
+    }));
+    expect(resumed.data.profile.textbook.resumes['read-test'].deleted).toBe(true);
+    const stale = await json(await post('/api/solo', {
+      ...progress, session: data.token, progress: { textbook: { resumes: { 'read-test': checkpoint } } },
+    }));
+    expect(stale.data.profile.textbook.resumes['read-test'].deleted).toBe(true);
     const read = await json(await fetch(`${base}/api/solo?playerId=${encodeURIComponent(playerId)}&kind=progress`));
     expect(read.status).toBeLessThan(500);
   });

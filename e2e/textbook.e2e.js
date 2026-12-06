@@ -798,15 +798,15 @@ test('учебник: пока график едет за ползунком, п
 // (телефон), текст главы начинается на первом экране
 // пункт владельца 19.11, п. 3: «мне теперь ещё больше не нравится оглавление» — оглавление как в книге: строки без карточек,
 // номер антиквой в цвете юнита, отточие до счётчика разделов
-test('учебник: оглавление как в книге — строки глав с номером, отточием и разделами; глава без лишнего места — текст на первом экране', async ({ page, isMobile }) => {
+test('учебник: новое оглавление и страницы глав, текст на первом экране', async ({ page, isMobile }) => {
   const { errors } = await openApp(page);
   await openBook(page);
   const rows = page.getByTestId('textbook').locator('.tbl-chs .tbl-ch[data-chapter]');
   expect(await rows.count()).toBeGreaterThan(10);
   const first = rows.first();
   expect(await first.evaluate((el) => getComputedStyle(el).getPropertyValue('--u').trim())).not.toBe('');
-  // без карточек: ни рамки, ни тени, ни скругления — строка с линией снизу
-  expect(await first.evaluate((el) => { const st = getComputedStyle(el); return [st.borderTopWidth, st.borderRadius, st.boxShadow]; })).toEqual(['0px', '0px', 'none']);
+  await expect(page.getByRole('heading', { name: 'Оглавление', exact: true })).toBeVisible();
+  expect(await first.evaluate((el) => getComputedStyle(el.parentElement).borderRadius)).toBe('16px');
   // номер — в цвете юнита, не цветом текста
   expect(await first.locator('.tbl-no').evaluate((el) => getComputedStyle(el).color)).not.toBe(await first.locator('.tbl-ch-title').evaluate((el) => getComputedStyle(el).color));
   await expect(first.locator('.tbl-ch-state')).toHaveText(/\d+ \/ \d+|прочитана/);
@@ -814,10 +814,12 @@ test('учебник: оглавление как в книге — строки
   await page.getByTestId('textbook').getByRole('button', { name: /Спрос и предложение/ }).first().click();
   const ch = page.getByTestId('chapter');
   await expect(ch).toBeVisible();
+  await expect(ch.locator('.tb-cover-summary')).not.toBeEmpty();
+  await expectNoSidewaysScroll(page);
   const vp = page.viewportSize();
   const firstP = ch.locator('.tb-ch-main p').first();
   const top = (await firstP.boundingBox()).y;
-  expect(top, 'первый абзац главы — на первом экране').toBeLessThan(vp.height * (isMobile ? 0.62 : 0.3));
+  expect(top, 'первый абзац главы — на первом экране').toBeLessThan(vp.height * (isMobile ? 0.62 : 0.45));
   if (isMobile) {
     // разделы — лентой: все в одной строке
     const ys = await ch.getByTestId('tb-sections').locator('li').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
@@ -1039,7 +1041,7 @@ test('учебник: оглавление главы сворачивается
   const ch = page.getByTestId('chapter');
   await expect(ch.getByTestId('tb-sections')).toBeVisible();
   if (!isMobile) await expect(ch.getByTestId('tb-side-toc')).toBeVisible();
-  // колонка текста: ширина и середина (строка главы — не длиннее 75 знаков, поэтому шире колонка не становится)
+  // После сворачивания глава занимает освободившееся место.
   const mainBox = async () => { const b = await ch.locator('.tb-ch-main').boundingBox(); return { w: b.width, mid: b.x + b.width / 2 }; };
   const b0 = await mainBox();
   await ch.getByTestId('tb-toc-fold').click();
@@ -1057,8 +1059,8 @@ test('учебник: оглавление главы сворачивается
     const cell = await ch.getByTestId('tb-ch-grid').evaluate((g) => { const r = g.getBoundingClientRect(); return { left: r.left + 44, right: r.right }; });
     expect(Math.abs(b1.mid - (cell.left + cell.right) / 2)).toBeLessThan(40);
   }
-  await page.reload({ waitUntil: 'networkidle' });
-  await openChapter();
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await expect(ch).toBeVisible();
   await expect(page.getByTestId('chapter').getByTestId('tb-ch-grid')).toHaveAttribute('data-folded', 'true');
   await page.getByTestId('chapter').getByTestId('tb-toc-unfold').click();
   await expect(page.getByTestId('chapter').getByTestId('tb-sections')).toBeVisible();
@@ -1328,49 +1330,24 @@ test('повторение прочитанного: у вопроса «Всп�
   expect(errors).toEqual([]);
 });
 
-/* ЧИТАЕМОСТЬ (docs/mechanics.md, «Учебник: чтение главы»; пункт владельца 13.11): на компьютере строка главы — не шире
-   75 знаков. Считаются настоящие строки абзацев и пунктов списков (без формул); раньше в строке было 110–119 знаков. */
-test('учебник на ПК: строка главы не шире 75 знаков — и при свёрнутом оглавлении, и при крупном тексте', async ({ page, isMobile }) => {
+test('учебник на ПК: глава на всю ширину и расширяется при сворачивании оглавления', async ({ page, isMobile }) => {
   test.skip(isMobile, 'раскладка ПК');
+  await page.setViewportSize({ width: 1920, height: 1000 });
   const { errors } = await openApp(page, '/book/supply-demand', '{}', { tab: null });
-  await expect(page.getByTestId('chapter')).toBeVisible();
-  const lineLengths = () => page.evaluate(() => {
-    const lens = [];
-    document.querySelectorAll('[data-testid=chapter] .tb-ch-main p, [data-testid=chapter] .tb-ch-main li').forEach((el) => {
-      if (el.querySelector('.katex')) return;
-      const rows = new Map(); const range = document.createRange();
-      const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-      while (w.nextNode()) {
-        const n = w.currentNode;
-        for (let i = 0; i < n.length; i += 1) {
-          range.setStart(n, i); range.setEnd(n, i + 1);
-          const rc = range.getClientRects()[0];
-          if (rc) { const k = Math.round(rc.top / 4); rows.set(k, (rows.get(k) || 0) + 1); }
-        }
-      }
-      const v = [...rows.values()];
-      if (v.length >= 3) lens.push(...v.slice(0, -1)); // последняя строка абзаца короткая — не в счёт
-    });
-    lens.sort((a, b) => a - b);
-    return { n: lens.length, median: lens[Math.floor(lens.length / 2)], max: lens[lens.length - 1] };
-  });
-  const check = async (name) => {
-    await page.waitForTimeout(600);
-    const l = await lineLengths();
-    expect(l.n, `${name}: строк`).toBeGreaterThan(15);
-    expect(l.max, `${name}: самая длинная строка`).toBeLessThanOrEqual(75);
-    // и не узкая газетная колонка: в средней строке не меньше 50 знаков
-    expect(l.median, `${name}: средняя строка`).toBeGreaterThanOrEqual(50);
-  };
-  await check('глава');
-  // текст крупнее — знаков в строке столько же
+  const chapter = page.getByTestId('chapter');
+  await expect(chapter).toBeVisible({ timeout: 20000 });
+  const article = chapter.locator('.tb-ch-main');
+  const width = async () => (await article.boundingBox()).width;
+  await expect.poll(width).toBeGreaterThan(1470);
+  expect((await chapter.getByTestId('chapter-cover').boundingBox()).width).toBeGreaterThan(1820);
   await page.getByRole('button', { name: 'Крупнее текст' }).click();
-  await check('крупный текст');
+  await expect(page.getByRole('group', { name: 'Размер текста' })).toContainText('115%');
+  await expect.poll(width).toBeGreaterThan(1470);
+  await expectNoSidewaysScroll(page);
   await page.getByRole('button', { name: 'Мельче текст' }).click();
-  // оглавление свёрнуто — колонка текста не расползается
-  await page.getByTestId('tb-ch-grid').getByRole('button', { name: /Свернуть/ }).first().click();
-  await expect(page.getByTestId('tb-ch-grid')).toHaveAttribute('data-folded', 'true');
-  await check('оглавление свёрнуто');
+  await chapter.getByTestId('tb-toc-fold').click();
+  await expect(chapter.getByTestId('tb-ch-grid')).toHaveAttribute('data-folded', 'true');
+  await expect.poll(width).toBeGreaterThan(1720);
   await expectNoSidewaysScroll(page);
   expect(errors).toEqual([]);
 });
@@ -1389,6 +1366,8 @@ test('учебник на широком ПК: черновик на полях,
   const canvas = page.getByTestId('sketch-canvas');
   await page.getByTestId('sketch-toggle').click();
   await expect(page.getByTestId('sketch-toggle')).toHaveAttribute('aria-checked', 'true');
+  // Поля появляются после того, как учебник плавно сужается из полноширинного режима.
+  await expect.poll(async () => (await page.locator('.ln-textbook').boundingBox()).x).toBeGreaterThan(450);
   await page.mouse.move(120, 300); await page.mouse.down(); await page.mouse.move(280, 340, { steps: 10 }); await page.mouse.up();
   await expect(canvas).toHaveAttribute('data-strokes', '1');
   // справа от учебника — тоже поле

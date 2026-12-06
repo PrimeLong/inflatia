@@ -1517,8 +1517,8 @@ test('«Нарисуй сам»: линию проводят — от перво
     localStorage.setItem('ems-textbook-v1', JSON.stringify({ learn: { lessons: Object.fromEntries(ids.map((id) => [id, { at, runs: 1, best: 90 }])), levels: { start: { at } } } }));
   });
   const { errors } = await openApp(page, '/', '{}', { tab: 'path' });
-  await showUnit(page, 'elasticity');
-  const stop = page.locator('[data-testid=path-extra][data-extra="draw"][data-id="draw-revenue"]');
+  await showUnit(page, 'supply-demand');
+  const stop = page.locator('[data-testid=path-extra][data-extra="draw"][data-id="draw-sd"]');
   await stop.scrollIntoViewIfNeeded(); await stop.click();
   await page.getByTestId('extra-start').click();
   const g = page.getByTestId('draw-lesson');

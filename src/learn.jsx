@@ -1,3 +1,5 @@
+import './lesson-ui.css';
+import { winterSeason } from './learn/season.js';
 /* ПУТЬ ПО ИНФЛАТИИ: главный экран учёбы — дорога по карте страны, юниты — места (Рынок,
    Мастерская, Банк…), уроки — остановки на дороге; пройденный юнит «оживляет» своё здание.
    Здесь же карточка урока (билет), урок во весь экран, итоги, практика, профиль с альбомом
@@ -31,13 +33,13 @@ import { Audio, getPlayerId, syncProfile, SYNC_EVENT, syncState } from './MacroS
 import { loadProgress, saveProgress, latestProgress, PROGRESS_EVENT, reviewQueue } from './textbook/progress.js';
 import { applyDupeAudit, fineOf } from './learn/audit.js';
 // курс — из лёгкого ядра: Путь рисуется по указателю курса, главы грузятся с уроком (src/learn/course-core.js)
-import { UNITS, LESSONS, LEVELS, LEVEL_BY_ID, levelOf, LESSON_BY_ID, LESSON_KIND, practiceIds, practiceSize, pathState, LEVEL_REVIEW_SIZE, reachedLevel } from './learn/course-core.js';
+import { UNITS, LESSONS, LEVELS, LEVEL_BY_ID, levelOf, LESSON_BY_ID, LESSON_KIND, practiceIds, practiceCount, practiceSize, PRACTICE_MIN, pathState, LEVEL_REVIEW_SIZE, reachedLevel } from './learn/course-core.js';
 import { abandonLesson, skipLesson, streak, goalToday, missedYesterday, applyFreezes, setPlacement, dayOf, markShown, shownWith, levelConfirmed, LEVEL_REVIEW_OK } from './textbook/learn-state.js';
 import { courseLevel } from './learn/grade.js';
 import { settle, questsFor, indexed, COIN, chestKey, hasClaim, outfitOf, chargePremiums, fixMonth, gainsNote, onCoinGuard, ownedRecordTracks } from './learn/rewards.js';
 import { weakLessons, recommend, courseCtx, theoryNotice } from './learn/program.js';
 import { REWARD_CSS, QuestsCard, MonthCard, TasksEntry, ChestSheet, MorningStreak, PlacementCard } from './learn-rewards.jsx';
-import { getResume, takeExpiredResumes, resumeIds } from './learn/resume.js';
+import { getResume, getPracticeResume, takeExpiredResumes, resumeIds } from './learn/resume.js';
 import { pendingMoments, baselineSeen, nextBatch } from './learn/celebrate.js';
 import { Mascot, OutfitContext } from './mascot.jsx';
 import { LeagueView } from './learn-league.jsx';
@@ -595,10 +597,28 @@ function useLearn() {
       last = Date.now();
       syncProfile(playerId).then((pf) => { if (alive && pf) setProgress(loadProgress()); }).catch(() => {});
     };
+    let checkpointTimer = null;
+    const pushCheckpoint = () => {
+      clearTimeout(checkpointTimer);
+      if (document.visibilityState === 'hidden') {
+        checkpointTimer = null;
+        syncProfile(playerId, { background: true }).catch(() => {});
+      } else {
+        checkpointTimer = setTimeout(() => { checkpointTimer = null; syncProfile(playerId).catch(() => {}); }, 400);
+      }
+    };
+    const flushCheckpoint = () => {
+      if (document.visibilityState !== 'hidden' || checkpointTimer == null) return;
+      clearTimeout(checkpointTimer);
+      checkpointTimer = null;
+      syncProfile(playerId, { background: true }).catch(() => {});
+    };
+    window.addEventListener('ems-resume-change', pushCheckpoint);
+    document.addEventListener('visibilitychange', flushCheckpoint);
     const id = setInterval(pull, 60000);
     document.addEventListener('visibilitychange', pull);
     window.addEventListener('focus', pull);
-    return () => { alive = false; clearInterval(id); document.removeEventListener('visibilitychange', pull); window.removeEventListener('focus', pull); };
+    return () => { alive = false; clearInterval(id); clearTimeout(checkpointTimer); window.removeEventListener('ems-resume-change', pushCheckpoint); document.removeEventListener('visibilitychange', flushCheckpoint); document.removeEventListener('visibilitychange', pull); window.removeEventListener('focus', pull); };
   }, [playerId]);
   // учебник записал прогресс (ответ снял ошибку с повторения Пути) — перечитываем
   useEffect(() => {
@@ -626,7 +646,7 @@ function useLearn() {
     if (questsFor(loadProgress().learn).some((q) => q.rare && q.done && !q.claimed)) update((x) => x, { settle: true });
     // уроки, которые не продолжили за сутки, — брошенные: только они портят долю доведённых
     const expired = takeExpiredResumes();
-    if (expired.length) update((s) => expired.reduce((acc, r) => abandonLesson(acc, r.kind || 'choice', r.pos || 0), s));
+    if (expired.length) update((s) => expired.reduce((acc, r) => r.started === false ? acc : abandonLesson(acc, r.kind || 'choice', r.pos || 0), s));
     // купленные заморозки спасают серию сами — при открытии, если пропуск уже не покрыт недельной
     update((s) => fixMonth(applyFreezes(s)));
     return () => { alive = false; if (timer.current) clearTimeout(timer.current); syncProfile(playerId).catch(() => {}); };
@@ -847,6 +867,7 @@ const LEVEL_MAP = levelRegions();
 // 25 мест по порядку дороги: юниты и места под будущие юниты уровня (по пять на уровень)
 const MAP_SLOTS = mapSlots();
 function Atlas({ states, sel = [], onPick }) {
+  const winter = winterSeason();
   const units = UNITS.map((u, k) => ({ u, no: k + 1, st: states.find((x) => x.course.id === u.id), pl: placeOf(u.id) }));
   const soon = MAP_SLOTS.filter((x) => x.soon);
   // уровень, юниты которого сейчас на экране Пути: его область чуть ярче
@@ -863,7 +884,7 @@ function Atlas({ states, sel = [], onPick }) {
   const cur = onPath.find((x) => !x.st.complete) || null;
   const pathD = (pts) => (pts.length > 1 ? `M${pts[0][0]},${pts[0][1]}${curveTo(pts)}` : '');
   return (
-    <Card className="ln-atlas" data-testid="atlas">
+    <Card className="ln-atlas" data-testid="atlas" data-winter-map={winter || undefined}>
       <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8, padding: '0 4px 6px' }}>
         <div><div className="ds-eyebrow">Путь</div><div className="ds-h3">Дорога по Инфляции</div></div>
         <span className="ds-faint ds-num" style={{ fontSize: 12 }}>{onPath.filter((x) => x.st.complete).length}/{UNITS.length} мест</span>
@@ -872,11 +893,16 @@ function Atlas({ states, sel = [], onPick }) {
         <defs>
           <pattern id="ln-sea" width="28" height="18" patternUnits="userSpaceOnUse"><path d="M0,10 q7,-5 14,0 t14,0" fill="none" stroke="#5F82B3" strokeWidth="1" opacity=".22" /></pattern>
           <clipPath id="ln-land"><path d={countryPath} /></clipPath>
+          {winter && <pattern id="ln-snowfield" width="71" height="48" patternUnits="userSpaceOnUse">
+            <path d="M4 31q7-3 12 0 M34 5q6-2 11 0 M54 40q4-2 8 0" fill="none" stroke="#adc4cb" strokeWidth="1.7" opacity=".65" />
+            <circle cx="43" cy="23" r="1.8" fill="#e0eef0" />
+          </pattern>}
         </defs>
         {/* море — голубоватая тушь с волнами, суша — бумага */}
         <rect x={MAP_BOX.x} y={MAP_BOX.y} width={MAP_BOX.w} height={MAP_BOX.h} fill="color-mix(in srgb, #5F82B3 8%, var(--ds-card))" />
         <rect x={MAP_BOX.x} y={MAP_BOX.y} width={MAP_BOX.w} height={MAP_BOX.h} fill="url(#ln-sea)" />
-        <path d={countryPath} fill="var(--ds-paper)" />
+        <path d={countryPath} fill={winter ? 'color-mix(in srgb, #b4ced3 25%, var(--ds-paper))' : 'var(--ds-paper)'} />
+        {winter && <path d={countryPath} fill="url(#ln-snowfield)" stroke="#adcad2" strokeWidth="3" aria-hidden="true" />}
         {/* области уровней вместо административных округов: заливка цветом уровня, граница — между разными уровнями */}
         <g clipPath="url(#ln-land)">
           {LEVEL_MAP.regions.map((r) => (
@@ -997,11 +1023,19 @@ function Prop({ kind, x, y, alive, no, scale = 1, flip = false }) {
   return (
     <g transform={`translate(${x},${y}) scale(${flip ? -scale : scale},${scale})`} opacity={o} className="ln-prop" data-prop={kind}>
       {kind === 'tree' && <>
+        <g className="ln-tree-original">
         <line x1="0" y1="2" x2="0" y2="22" stroke={ink} strokeWidth="2.2" strokeLinecap="round" />
         <circle cx="0" cy="-8" r="13" fill={fill} fillOpacity=".22" stroke={ink} strokeWidth="1.6" />
         <circle cx="-7" cy="-2" r="7" fill={fill} fillOpacity=".18" stroke={ink} strokeWidth="1.2" />
         <path d="M-6 -12 l4 4 M2 -14 l4 4 M-2 -4 l4 4" stroke={ink} strokeWidth="1" opacity=".7" />
         <line x1="-9" y1="22" x2="9" y2="22" stroke={ink} strokeWidth="1.2" opacity=".6" />
+        </g>
+        <g className="ln-tree-winter">
+          <path d="M0 10v12 M-12 22h24" fill="none" stroke="#739799" strokeWidth="1.7" strokeLinecap="round" />
+          <path d="M0-22 11-5H7l9 13H9l10 11h-38L-9 8h-7l9-13h-4Z" fill="#407765" stroke="#245747" strokeWidth="1.5" />
+          <path d="M-8-8q6 4 14 0M-13 5q9 5 19 0M-15 15q13 5 29 0" fill="none" stroke="#d8e9e7" strokeWidth="2" strokeLinecap="round" />
+          {alive && <><circle cx="1" cy="-17" r="2" fill="#f1ca7c" /><circle cx="7" cy="10" r="2" fill="#ecc680" /><circle cx="-5" cy="2" r="2" fill="#c87772" /></>}
+        </g>
       </>}
       {kind === 'lamp' && <>
         <line x1="0" y1="-16" x2="0" y2="22" stroke={ink} strokeWidth="2" strokeLinecap="round" />
@@ -1504,6 +1538,8 @@ function Collapse({ closing, children }) {
   return <div ref={ref} className="ln-unit-body">{children}</div>;
 }
 
+const WinterCalendar = React.lazy(() => import('./learn-winter.jsx'));
+
 function PathView({ learn, update, onLesson, onStart, onOpenBook, onChest, onTasks, onExtra = () => {}, visible, homeTick = 0, folded: foldReq = null, bell = null, races = null }) {
   const states = pathState(learn);
   const rec = recommend(learn, states);
@@ -1571,7 +1607,7 @@ function PathView({ learn, update, onLesson, onStart, onOpenBook, onChest, onTas
     const el = lesson || (scrollTo.unit && document.getElementById(`unit-${scrollTo.unit}`));
     if (el && el.scrollIntoView) el.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: lesson ? 'center' : 'start' });
   }, [scrollTo]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => {
+  useLayoutEffect(() => {
     const center = () => {
       const el = focusLesson(rootRef.current);
       if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'auto', block: 'center' });
@@ -1634,6 +1670,7 @@ function PathView({ learn, update, onLesson, onStart, onOpenBook, onChest, onTas
       <h1 className="ds-sr">Путь</h1>
       <div className="ln-path-main">
       <TopStats learn={learn} bell={bell} />
+      {winterSeason() && <React.Suspense fallback={null}><WinterCalendar learn={learn} update={update} /></React.Suspense>}
       {TRACK === 'politics' && <div className="ln-track" data-testid="track-badge"><Landmark size={15} aria-hidden="true" />Курс «Политология» — проба для команды</div>}
       {!wide && <TasksEntry learn={learn} onOpen={onTasks} />}
       {!wide && races}
@@ -1767,9 +1804,11 @@ function PathView({ learn, update, onLesson, onStart, onOpenBook, onChest, onTas
    задания дня, персональное испытание месяца, ниже — практика: ошибки уроков, задачи
    вперемешку и итоговая проверка. Один «назад» — на Путь. */
 function TasksView({ learn, onStart, onOpenBook, onBack, onExam }) {
-  const n = practiceIds(learn).length;
+  const n = practiceCount(practiceIds(learn));
+  const size = practiceSize(n);
   // вышли посреди «Повторить ошибки» — продолжается с того же места (сутки, как обычный урок)
-  const [practiceResume] = useState(() => getResume('practice'));
+  const practiceResume = getPracticeResume();
+  const canRepeat = size > 0 || !!practiceResume;
   // задачи и вопросы учебника, которым подошёл срок повторения
   const [due] = useState(() => reviewQueue(loadProgress()).due.length);
   const arrow = <ChevronRight size={20} color="var(--ds-ink3)" aria-hidden="true" />;
@@ -1781,8 +1820,8 @@ function TasksView({ learn, onStart, onOpenBook, onBack, onExam }) {
       <MonthCard learn={learn} />
       <div data-testid="practice">
         <div className="ds-h3" style={{ margin: '18px 0 6px' }}>Практика</div>
-        <MenuCard icon={RotateCcw} tone="var(--ds-bad)" title={practiceResume ? 'Повторить ошибки — продолжить' : 'Повторить ошибки'} data-testid="practice-mistakes" data-resume={practiceResume ? 'true' : undefined} data-nav-target={n ? 'run:practice' : undefined} disabled={!n && !practiceResume}
-          text={n ? practiceText(n, practiceSize(n, weakLessons(learn).length)) : 'Ошибок нет — всё решено верно'} right={n ? arrow : null}
+        <MenuCard icon={RotateCcw} tone="var(--ds-bad)" title={practiceResume ? 'Повторить ошибки — продолжить' : 'Повторить ошибки'} data-testid="practice-mistakes" data-resume={practiceResume ? 'true' : undefined} data-nav-target={canRepeat ? 'run:practice' : undefined} disabled={!canRepeat}
+          text={n ? practiceText(n, size) : 'Ошибок нет — всё решено верно'} right={canRepeat ? arrow : null}
           onClick={() => { Audio.prime(); onStart({ mode: 'practice', resume: practiceResume }); }} />
         <MenuCard icon={BookOpenText} tone="#3E6FA8" title="Повторить задачи учебника" data-testid="practice-review" data-nav-target={due ? 'book:review' : undefined} disabled={!due}
           text={due ? `${due} ${plural(due, 'задача или вопрос', 'задачи или вопроса', 'задач или вопросов')} — подошёл срок` : 'Сегодня повторять нечего'} right={due ? arrow : null}
@@ -1946,12 +1985,11 @@ export function GuestSave({ learn, afterLesson = false }) {
   );
 }
 
-/* карточка «Повторить ошибки»: сколько ошибок и сколько карточек в уроке — «3 ошибки · в уроке 5 заданий: ещё 2 —
-   похожие задания тех же уроков» (пункт владельца 28.11: «написано 3 упражнения, открываю — а их там 5») */
+/* Счётчик ошибок и длина занятия могут различаться: один вопрос на термин, до 12 задач за раз. */
 export function practiceText(n, size) {
   const head = `${n} ${plural(n, 'ошибка', 'ошибки', 'ошибок')} из прошлых уроков`;
-  const more = size > n ? ` · в уроке ${size} ${plural(size, 'задание', 'задания', 'заданий')}: ещё ${size - n} — похожие задания тех же тем` : size < n ? ` · за раз ${size}` : '';
-  return `${head}${more}. Решённое верно уходит из списка`;
+  if (!size) return `${head}. Для повторения нужно ${PRACTICE_MIN} разных задач.`;
+  return `${head}${size < n ? ` · за раз ${size}` : ''}. Решённое верно уходит из списка.`;
 }
 
 export function LearnTab({ tab, bookHandlers = {}, reopenBook = false, onBookReopened = () => {}, onThemeChange = () => {}, onBookOver = () => {}, onBusy = () => {}, closeTick = 0, bookHome = 0, pathHome = 0, guest = false, firstLesson = false, onFirstLesson = () => {}, onTab = () => {} }) {
@@ -2050,7 +2088,7 @@ export function LearnTab({ tab, bookHandlers = {}, reopenBook = false, onBookReo
   }, [tab]);
   // нажата вкладка внизу, пока открыт учебник поверх (в том числе та же самая) — закрываем его
   useEffect(() => { if (closeTick) { setBook(null); setSheet(null); setSettings(false); setBell(false); setFriendsPage(false); setFriendLogin(null); } }, [closeTick]);
-  useEffect(() => { if (pathHome) { setTasks(false); setExamPrep(false); setBell(false); } }, [pathHome]);
+  useLayoutEffect(() => { if (pathHome) { setTasks(false); setExamPrep(false); setBell(false); } }, [pathHome]);
   // учебник поверх вкладки — нижняя панель отмечает «Учебник»
   useEffect(() => { onBookOver(!!book && !run); }, [book, run]); // eslint-disable-line react-hooks/exhaustive-deps
   // вернулись из Лаборатории или партии, открытой из учебника, — снова в учебник, на то же место

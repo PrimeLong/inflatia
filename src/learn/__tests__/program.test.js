@@ -1,7 +1,7 @@
 /* Этап 3: персональная программа (уровень, слабые темы, «рекомендуем сейчас», вступительный
    тест) и награды (монеты, курс, лавка, заморозки, задания дня, сундук, печати, испытание месяца). */
 import { describe, it, expect } from 'vitest';
-import { LESSON_BY_ID, UNIT_BY_ID, EXERCISES, buildLesson, buildPractice, buildPlacement, placementOpened, placementFailed, pathState, pilotUnits, PLACE_PER_UNIT, PRACTICE_MIN, HARD_IN_PRACTICE } from '../course.js';
+import { LESSON_BY_ID, UNIT_BY_ID, EXERCISES, buildLesson, buildPractice, buildPlacement, placementOpened, placementFailed, pathState, pilotUnits, PLACE_PER_UNIT, HARD_IN_PRACTICE } from '../course.js';
 import { skillLevel, levelNote, weakLessons, recommend, courseCtx, lessonOpts, theoryNotice } from '../program.js';
 import { evalExpr, fmtResult, pressRoot } from '../calc.js';
 import {
@@ -162,7 +162,7 @@ describe('слабые темы и «рекомендуем сейчас»', () 
     expect(pathState(base).flatMap((x) => x.lessons).find((l) => l.id === r.lessonId).done).toBe(false);
     expect(r.weak).toEqual({ lessonId: 'sc-l1', acc: 0.2 });
   });
-  it('«Повторение» ставит упражнения слабых уроков раньше остальных; практика добирает слабыми темами до восьми', () => {
+  it('«Повторение» ставит упражнения слабых уроков раньше остальных; практика ошибок не добирает слабыми темами', () => {
     const rev = Object.values(LESSON_BY_ID).find((l) => l.kind === 'review');
     const unit = UNIT_BY_ID[rev.unitId];
     const weakId = unit.lessons.find((l) => l.kind === 'practice' && l.no < rev.no).id;
@@ -172,9 +172,6 @@ describe('слабые темы и «рекомендуем сейчас»', () 
       const poolWeak = LESSON_BY_ID[weakId].exercises.filter((e) => !['swipe', 'rush'].includes(e.kind)).length;
       expect(fromWeak).toBe(Math.min(poolWeak, p.items.length));
     }
-    const pr = buildPractice([], Math.random, { weak: [weakId] });
-    expect(pr.items).toHaveLength(PRACTICE_MIN);
-    pr.items.forEach((it) => { expect(it.weak).toBe(true); expect(EXERCISES[it.id].lesson).toBe(weakId); });
     expect(buildPractice([], Math.random).items).toHaveLength(0);
   });
 });
@@ -193,8 +190,8 @@ describe('вступительный тест', () => {
     plan.items.forEach((it) => expect(['swipe', 'rush']).not.toContain(it.kind));
   });
   it('юнит открыт, если в пятёрке не больше одной ошибки; первая проваленная пятёрка останавливает', () => {
-    expect(placementOpened(plan.items, answer({}))).toEqual(['scarcity', 'labor', 'household', 'prices', 'business', 'supply-demand', 'elasticity', 'market-failures', 'money-banks', 'inflation', 'consumer', 'production', 'costs', 'competition-monopoly', 'monopolistic']);
-    expect(placementOpened(plan.items, answer({ 'supply-demand': 1 }))).toEqual(['scarcity', 'labor', 'household', 'prices', 'business', 'supply-demand', 'elasticity', 'market-failures', 'money-banks', 'inflation', 'consumer', 'production', 'costs', 'competition-monopoly', 'monopolistic']);
+    expect(placementOpened(plan.items, answer({}))).toEqual(['scarcity', 'labor', 'household', 'prices', 'business', 'supply-demand', 'elasticity', 'market-failures', 'money-banks', 'inflation', 'consumer', 'production', 'costs', 'competition-monopoly', 'monopolistic', 'oligopoly']);
+    expect(placementOpened(plan.items, answer({ 'supply-demand': 1 }))).toEqual(['scarcity', 'labor', 'household', 'prices', 'business', 'supply-demand', 'elasticity', 'market-failures', 'money-banks', 'inflation', 'consumer', 'production', 'costs', 'competition-monopoly', 'monopolistic', 'oligopoly']);
     expect(placementOpened(plan.items, answer({ 'supply-demand': 2 }))).toEqual(['scarcity', 'labor', 'household', 'prices', 'business']);
     expect(placementOpened(plan.items, answer({ scarcity: 2 }))).toEqual([]);
     const first = answer({ scarcity: 2 });

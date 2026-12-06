@@ -17,13 +17,13 @@ import { plural } from '../lib/plural.js';
 import { walletYears, WALLET } from './wallet.js';
 import { itemText } from './data.js';
 import {
-  LEVEL_BY_ID, levelOf, UNITS, UNIT_BY_ID, LESSONS, LESSON_BY_ID, pilotUnits, levelUnits, GAME_KINDS, LESSON_KIND, PRACTICE_MIN, PRACTICE_MAX, PRACTICE_PAD, LEVEL_REVIEW_SIZE, FIX_MIN, mistakeUnit, fixIds,
+  LEVEL_BY_ID, levelOf, UNITS, UNIT_BY_ID, LESSONS, LESSON_BY_ID, pilotUnits, levelUnits, GAME_KINDS, LESSON_KIND, PRACTICE_MIN, PRACTICE_MAX, termKey, LEVEL_REVIEW_SIZE, FIX_MIN, mistakeUnit, fixIds,
   fixDue, fixCount, canPractice, practiceIds, pathState, unitTitle, hydrateCourse,
 } from './course-core.js';
 
 // лёгкая часть курса — в course-core.js; отсюда она видна под прежними именами
 export {
-  LEVELS, UNIT_LEVEL, LEVEL_BY_ID, levelOf, UNITS, UNIT_BY_ID, LESSONS, LESSON_BY_ID, pilotUnits, levelUnits, GAME_KINDS, LESSON_KIND, PRACTICE_MIN, PRACTICE_MAX, PRACTICE_PAD, LEVEL_REVIEW_SIZE,
+  LEVELS, UNIT_LEVEL, LEVEL_BY_ID, levelOf, UNITS, UNIT_BY_ID, LESSONS, LESSON_BY_ID, pilotUnits, levelUnits, GAME_KINDS, LESSON_KIND, PRACTICE_MIN, PRACTICE_MAX, termKey, LEVEL_REVIEW_SIZE,
   FIX_MIN, mistakeUnit, fixIds, fixDue, fixCount, canPractice, practiceIds, pathState, unitTitle,
 };
 
@@ -750,7 +750,7 @@ export function retryOf(inst, rand = Math.random, avoid = []) {
   if (!base) return { ...inst, fresh: 'same' };
   const keep = Object.fromEntries(['review', 'past', 'practice', 'check', 'hard', 'weak', 'steps', 'noRetry'].filter((k) => inst[k]).map((k) => [k, inst[k]]));
   // повтор идёт в конце урока, когда нужного сюжета эфира уже нет на экране
-  const copy = freshCopy(base, rand, { ...keep, outside: true }, { avoid: new Set(avoid), sibling: true });
+  const copy = freshCopy(base, rand, { ...keep, outside: true }, { avoid: new Set(avoid), sibling: !inst.practice });
   return inst.steps ? easier(copy, rand) : copy;
 }
 
@@ -1089,37 +1089,22 @@ function practiceEntry(id) {
 }
 // что из ошибок можно решить в практике — для указателя курса (course-core.js): id → юнит
 export const practiceUnitOf = (id) => (practiceEntry(id) || {}).unitId || null;
-/* один термин — один вопрос за повторение (жалоба ученика 23.11, pr-w: «Это же буквально прошлый вопрос»: плитки «Общий
-   продукт» шли сразу после «Какой это термин: весь выпуск при данном числе работников?»). Ключ — урок и термин у заданий
-   слов (tiles, which); у остальных — своё задание */
-export const termKey = (id) => { const m = /^(.+):(tiles|which):(.+)$/.exec(String(id)); return m ? `${m[1]}:${m[3]}` : String(id); };
-export function buildPractice(mistakeIds, rand = Math.random, { weak = [], seen = {} } = {}) {
-  const seenTerm = new Set();
-  const exs = mistakeIds.map(practiceEntry).filter(Boolean).filter((e) => { const k = termKey(e.id); if (seenTerm.has(k)) return false; seenTerm.add(k); return true; });
-  // ошибка возвращается похожей задачей или с новыми числами — ответ не запомнить
-  const avoidMistakes = new Set(exs.map((e) => e.id));
-  const items = shuffle(exs, rand).slice(0, PRACTICE_MAX).map((e) => (e.level >= 2 ? { ...hardInstance(e, rand), practice: true } : freshCopy(e, rand, { practice: true }, { avoid: avoidMistakes, sibling: true })));
-  const have = new Set(exs.map((e) => e.id));
-  for (const lessonId of weak) {
-    if (items.length >= PRACTICE_MIN) break;
-    const lesson = LESSON_BY_ID[lessonId];
-    if (!lesson) continue;
-    const pool = bySeen(lesson.exercises.map((e) => EXERCISES[e.id]).filter((e) => basic(e) && !have.has(e.id) && !seenTerm.has(termKey(e.id))), seen, rand);
-    pool.slice(0, PRACTICE_MIN - items.length).forEach((e) => { have.add(e.id); seenTerm.add(termKey(e.id)); items.push(instantiate(e, rand, { practice: true, weak: true })); });
+function mistakeItems(ids, rand, minimum, distinct) {
+  const entries = new Map();
+  for (const id of ids) {
+    const entry = practiceEntry(id);
+    if (entry) entries.set(distinct ? termKey(entry.id) : entry.id, entry);
   }
-  /* ошибок мало, а слабых уроков нет — добрать заданиями тех же уроков, где ошибки (пункт владельца 24.11, п. 10: «странно,
-     что доступен повтор ошибки с одной ошибкой, и в итоге урок — одна карточка»): не меньше PRACTICE_PAD карточек */
-  const homes = [...new Set(exs.map((e) => e.lesson).filter(Boolean))];
-  for (const lessonId of homes) {
-    if (items.length >= PRACTICE_PAD) break;
-    const lesson = LESSON_BY_ID[lessonId];
-    if (!lesson) continue;
-    /* реже виденные — первыми (жалоба mwydp2wf, tr-q2-milk: «я в этом задании не ошибался, а видел его в пятый раз, так
-       ещё и в повторе ошибок»): одно и то же задание урока не добирается в каждый повтор */
-    const pool = bySeen(lesson.exercises.map((e) => EXERCISES[e.id]).filter((e) => e && basic(e) && reviewable(e) && !have.has(e.id) && !seenTerm.has(termKey(e.id))), seen, rand);
-    pool.slice(0, PRACTICE_PAD - items.length).forEach((e) => { have.add(e.id); seenTerm.add(termKey(e.id)); items.push(instantiate(e, rand, { practice: true, pad: true })); });
-  }
-  return { items };
+  if (entries.size < minimum) return { items: [] };
+  return { items: shuffle([...entries.values()], rand).slice(0, PRACTICE_MAX).map((entry) => ({
+    ...(entry.level >= 2 ? hardInstance(entry, rand) : instantiate(entry, rand)),
+    of: entry.id,
+    practice: true,
+  })) };
+}
+
+export function buildPractice(ids, rand = Math.random) {
+  return mistakeItems(ids, rand, PRACTICE_MIN, true);
 }
 
 /* ЕГЭ И ОГЭ, ЧАСТЬ 1 (пункт владельца 29.11, п. 8; экран — src/learn-exam.jsx): задания экзамена (`:::ex exam`) из
@@ -1170,6 +1155,6 @@ export function placementFailed(items, first, unitId) {
 const strHash = (t) => { let h = 2166136261; for (let i = 0; i < t.length; i += 1) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0) || 1; };
 export function buildFix(learn, unitId, rand = null) {
   const ids = fixIds(learn, unitId).slice(-PRACTICE_MAX);
-  return buildPractice(ids, rand || seeded(strHash(`${unitId}|${ids.join(',')}`)));
+  return mistakeItems(ids, rand || seeded(strHash(`${unitId}|${ids.join(',')}`)), 1, false);
 }
 

@@ -7,6 +7,12 @@ import { GLOSSARY } from '../textbook/glossary.js';
 
 const L = '[а-яёa-z]*';
 export const TERM_FORMS = {
+  oligopoly: [`олигопол${L}`],
+  reaction: [`лучш${L} ответ${L}`, `крив${L} реакци${L}`],
+  nash: [`равновеси${L} нэша`],
+  cartel: [`картел${L}`],
+  cournot: ['курно'],
+  bertrand: ['бертран(?:а|у|ом|е)?'],
   scarcity: [`ограниченност${L}`],
   opportunity: [`альтернативн${L} (?:стоимост|издержк)${L}`],
   sunk: [`невозвратн${L} (?:издержк|затрат)${L}`],
