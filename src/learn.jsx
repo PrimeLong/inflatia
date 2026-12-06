@@ -33,13 +33,13 @@ import { Audio, getPlayerId, syncProfile, SYNC_EVENT, syncState } from './MacroS
 import { loadProgress, saveProgress, latestProgress, PROGRESS_EVENT, reviewQueue } from './textbook/progress.js';
 import { applyDupeAudit, fineOf } from './learn/audit.js';
 // курс — из лёгкого ядра: Путь рисуется по указателю курса, главы грузятся с уроком (src/learn/course-core.js)
-import { UNITS, LESSONS, LEVELS, LEVEL_BY_ID, levelOf, LESSON_BY_ID, LESSON_KIND, practiceIds, practiceSize, pathState, LEVEL_REVIEW_SIZE, reachedLevel } from './learn/course-core.js';
+import { UNITS, LESSONS, LEVELS, LEVEL_BY_ID, levelOf, LESSON_BY_ID, LESSON_KIND, practiceIds, practiceCount, practiceSize, PRACTICE_MIN, pathState, LEVEL_REVIEW_SIZE, reachedLevel } from './learn/course-core.js';
 import { abandonLesson, skipLesson, streak, goalToday, missedYesterday, applyFreezes, setPlacement, dayOf, markShown, shownWith, levelConfirmed, LEVEL_REVIEW_OK } from './textbook/learn-state.js';
 import { courseLevel } from './learn/grade.js';
 import { settle, questsFor, indexed, COIN, chestKey, hasClaim, outfitOf, chargePremiums, fixMonth, gainsNote, onCoinGuard, ownedRecordTracks } from './learn/rewards.js';
 import { weakLessons, recommend, courseCtx, theoryNotice } from './learn/program.js';
 import { REWARD_CSS, QuestsCard, MonthCard, TasksEntry, ChestSheet, MorningStreak, PlacementCard } from './learn-rewards.jsx';
-import { getResume, takeExpiredResumes, resumeIds } from './learn/resume.js';
+import { getResume, getPracticeResume, takeExpiredResumes, resumeIds } from './learn/resume.js';
 import { pendingMoments, baselineSeen, nextBatch } from './learn/celebrate.js';
 import { Mascot, OutfitContext } from './mascot.jsx';
 import { LeagueView } from './learn-league.jsx';
@@ -597,10 +597,28 @@ function useLearn() {
       last = Date.now();
       syncProfile(playerId).then((pf) => { if (alive && pf) setProgress(loadProgress()); }).catch(() => {});
     };
+    let checkpointTimer = null;
+    const pushCheckpoint = () => {
+      clearTimeout(checkpointTimer);
+      if (document.visibilityState === 'hidden') {
+        checkpointTimer = null;
+        syncProfile(playerId, { background: true }).catch(() => {});
+      } else {
+        checkpointTimer = setTimeout(() => { checkpointTimer = null; syncProfile(playerId).catch(() => {}); }, 400);
+      }
+    };
+    const flushCheckpoint = () => {
+      if (document.visibilityState !== 'hidden' || checkpointTimer == null) return;
+      clearTimeout(checkpointTimer);
+      checkpointTimer = null;
+      syncProfile(playerId, { background: true }).catch(() => {});
+    };
+    window.addEventListener('ems-resume-change', pushCheckpoint);
+    document.addEventListener('visibilitychange', flushCheckpoint);
     const id = setInterval(pull, 60000);
     document.addEventListener('visibilitychange', pull);
     window.addEventListener('focus', pull);
-    return () => { alive = false; clearInterval(id); document.removeEventListener('visibilitychange', pull); window.removeEventListener('focus', pull); };
+    return () => { alive = false; clearInterval(id); clearTimeout(checkpointTimer); window.removeEventListener('ems-resume-change', pushCheckpoint); document.removeEventListener('visibilitychange', flushCheckpoint); document.removeEventListener('visibilitychange', pull); window.removeEventListener('focus', pull); };
   }, [playerId]);
   // учебник записал прогресс (ответ снял ошибку с повторения Пути) — перечитываем
   useEffect(() => {
@@ -628,7 +646,7 @@ function useLearn() {
     if (questsFor(loadProgress().learn).some((q) => q.rare && q.done && !q.claimed)) update((x) => x, { settle: true });
     // уроки, которые не продолжили за сутки, — брошенные: только они портят долю доведённых
     const expired = takeExpiredResumes();
-    if (expired.length) update((s) => expired.reduce((acc, r) => abandonLesson(acc, r.kind || 'choice', r.pos || 0), s));
+    if (expired.length) update((s) => expired.reduce((acc, r) => r.started === false ? acc : abandonLesson(acc, r.kind || 'choice', r.pos || 0), s));
     // купленные заморозки спасают серию сами — при открытии, если пропуск уже не покрыт недельной
     update((s) => fixMonth(applyFreezes(s)));
     return () => { alive = false; if (timer.current) clearTimeout(timer.current); syncProfile(playerId).catch(() => {}); };
@@ -1786,9 +1804,11 @@ function PathView({ learn, update, onLesson, onStart, onOpenBook, onChest, onTas
    задания дня, персональное испытание месяца, ниже — практика: ошибки уроков, задачи
    вперемешку и итоговая проверка. Один «назад» — на Путь. */
 function TasksView({ learn, onStart, onOpenBook, onBack, onExam }) {
-  const n = practiceIds(learn).length;
+  const n = practiceCount(practiceIds(learn));
+  const size = practiceSize(n);
   // вышли посреди «Повторить ошибки» — продолжается с того же места (сутки, как обычный урок)
-  const [practiceResume] = useState(() => getResume('practice'));
+  const practiceResume = getPracticeResume();
+  const canRepeat = size > 0 || !!practiceResume;
   // задачи и вопросы учебника, которым подошёл срок повторения
   const [due] = useState(() => reviewQueue(loadProgress()).due.length);
   const arrow = <ChevronRight size={20} color="var(--ds-ink3)" aria-hidden="true" />;
@@ -1800,8 +1820,8 @@ function TasksView({ learn, onStart, onOpenBook, onBack, onExam }) {
       <MonthCard learn={learn} />
       <div data-testid="practice">
         <div className="ds-h3" style={{ margin: '18px 0 6px' }}>Практика</div>
-        <MenuCard icon={RotateCcw} tone="var(--ds-bad)" title={practiceResume ? 'Повторить ошибки — продолжить' : 'Повторить ошибки'} data-testid="practice-mistakes" data-resume={practiceResume ? 'true' : undefined} data-nav-target={n ? 'run:practice' : undefined} disabled={!n && !practiceResume}
-          text={n ? practiceText(n, practiceSize(n, weakLessons(learn).length)) : 'Ошибок нет — всё решено верно'} right={n ? arrow : null}
+        <MenuCard icon={RotateCcw} tone="var(--ds-bad)" title={practiceResume ? 'Повторить ошибки — продолжить' : 'Повторить ошибки'} data-testid="practice-mistakes" data-resume={practiceResume ? 'true' : undefined} data-nav-target={canRepeat ? 'run:practice' : undefined} disabled={!canRepeat}
+          text={n ? practiceText(n, size) : 'Ошибок нет — всё решено верно'} right={canRepeat ? arrow : null}
           onClick={() => { Audio.prime(); onStart({ mode: 'practice', resume: practiceResume }); }} />
         <MenuCard icon={BookOpenText} tone="#3E6FA8" title="Повторить задачи учебника" data-testid="practice-review" data-nav-target={due ? 'book:review' : undefined} disabled={!due}
           text={due ? `${due} ${plural(due, 'задача или вопрос', 'задачи или вопроса', 'задач или вопросов')} — подошёл срок` : 'Сегодня повторять нечего'} right={due ? arrow : null}
@@ -1965,12 +1985,11 @@ export function GuestSave({ learn, afterLesson = false }) {
   );
 }
 
-/* карточка «Повторить ошибки»: сколько ошибок и сколько карточек в уроке — «3 ошибки · в уроке 5 заданий: ещё 2 —
-   похожие задания тех же уроков» (пункт владельца 28.11: «написано 3 упражнения, открываю — а их там 5») */
+/* Счётчик ошибок и длина занятия могут различаться: один вопрос на термин, до 12 задач за раз. */
 export function practiceText(n, size) {
   const head = `${n} ${plural(n, 'ошибка', 'ошибки', 'ошибок')} из прошлых уроков`;
-  const more = size > n ? ` · в уроке ${size} ${plural(size, 'задание', 'задания', 'заданий')}: ещё ${size - n} — похожие задания тех же тем` : size < n ? ` · за раз ${size}` : '';
-  return `${head}${more}. Решённое верно уходит из списка`;
+  if (!size) return `${head}. Для повторения нужно ${PRACTICE_MIN} разных задач.`;
+  return `${head}${size < n ? ` · за раз ${size}` : ''}. Решённое верно уходит из списка.`;
 }
 
 export function LearnTab({ tab, bookHandlers = {}, reopenBook = false, onBookReopened = () => {}, onThemeChange = () => {}, onBookOver = () => {}, onBusy = () => {}, closeTick = 0, bookHome = 0, pathHome = 0, guest = false, firstLesson = false, onFirstLesson = () => {}, onTab = () => {} }) {

@@ -1136,9 +1136,11 @@ const tellSync = (ok) => {
   lastSync = { ok, at: Date.now() };
   try { window.dispatchEvent(new CustomEvent(SYNC_EVENT, { detail: lastSync })); } catch { /* нет окна */ }
 };
-export async function syncProfile(playerId) {
+export async function syncProfile(playerId, { background = false } = {}) {
   try {
-    const profile = await syncProgress(playerId, readLocalProgress());
+    const session = loadAccount()?.token;
+    const profile = await syncProgress(playerId, readLocalProgress(), background, session);
+    if (getPlayerId() !== playerId || loadAccount()?.token !== session) return null;
     writeLocalProgress(profile);
     tellSync(true);
     return profile;

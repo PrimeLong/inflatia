@@ -1354,9 +1354,10 @@ function ChapterCover({ id, ctx, lvl, read }) {
     <header className="tb-cover" style={{ '--u': pl.color }} data-testid="chapter-cover">
       <Guilloche height={18} lines={6} period={26} color="color-mix(in srgb, var(--u) 75%, #fff)" opacity={0.55} className="tb-cover-band" />
       <div className="tb-cover-in">
-        <div style={{ minWidth: 0 }}>
+        <div className="tb-cover-copy">
           <div className="tb-cover-eyebrow">Глава {chapterNo(id)}{lvl ? ` · ${lvl.title} уровень` : ''}</div>
           <h1 className="tb-cover-title">{ch.title}</h1>
+          <p className="tb-cover-summary">{ch.summary}</p>
           <div className="tb-cover-meta">
             {sp.total > 0 && <span><b>{sp.done}</b> из {sp.total} {plural(sp.total, 'раздела', 'разделов', 'разделов')}</span>}
             {sc.total > 0 && <span><b>{sc.solved}</b> из {sc.total} {plural(sc.total, 'задачи', 'задач', 'задач')}</span>}
@@ -1421,7 +1422,7 @@ function ChapterBody({ id, ctx }) {
   const secs = sectionProgress(ctx.progress, id);
   const auto = secs.total > 0 && secs.done === secs.total;
   return (
-    <div data-testid="chapter" data-chapter={id}>
+    <div className={ctx.embedded ? 'tb-reader-chapter' : undefined} style={{ '--book-accent': placeOf(id).color }} data-testid="chapter" data-chapter={id}>
       <PageNav ctx={ctx} />
       {ctx.embedded ? <ChapterCover id={id} ctx={ctx} lvl={lvl} read={read} /> : (<>
         <div style={{ fontSize: 12, color: COLOR.faint, letterSpacing: '.06em', textTransform: 'uppercase' }}>
@@ -1446,7 +1447,7 @@ function ChapterBody({ id, ctx }) {
                 : <SectionNav sections={CHAPTER_SECTIONS[id]} ctx={{ ...ctx, chapter: id }} />}
             </>)}
           </aside>
-          <div className="tb-ch-main tb-body"><Blocks blocks={blocks} ctx={{ ...ctx, chapter: id }} top /></div>
+          <article className="tb-ch-main tb-body" aria-label={ch.title}><Blocks blocks={blocks} ctx={{ ...ctx, chapter: id }} top /></article>
         </div>
       ) : (
         <div className="ems-panel" style={{ padding: 14, fontSize: 13.5, lineHeight: 1.6 }}>
@@ -2018,15 +2019,15 @@ function LearnToc({ ctx }) {
   let n = 0;
   return (
     <div data-testid="textbook" className="tbl">
-      <h1 className="ds-sr">Учебник: оглавление</h1>
       <div className="tbl-head">
+        <h1 className="tbl-title">Оглавление</h1>
         <div className="tbl-stats" data-testid="tb-stats">
           <span>Глав прочитано: <b>{readCount}</b> из {ready.length}</span>
           <span>Задач решено: <b>{solved}</b> из {allProblems.length}</span>
           {due > 0 && <button type="button" className="tb-link" data-testid="tb-review-link" onClick={() => { Audio.play('click'); ctx.go({ kind: 'review' }); }}>На повторение: {due}</button>}
         </div>
+        <LabEntry ctx={ctx} />
       </div>
-      <div style={{ marginBottom: 12 }}><LabEntry ctx={ctx} /></div>
       {last && (
         <button type="button" className="tbl-continue" style={{ '--u': (placeOf(last.id) || {}).color }} data-testid="tb-continue" aria-label={`Продолжить чтение главы ${chapterNo(last.id)}`} onClick={() => { Audio.play('click'); ctx.go({ kind: 'chapter', id: last.id }); }}>
           <BookOpen size={26} aria-hidden="true" />

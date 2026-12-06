@@ -70,7 +70,7 @@ test('путь: карточка урока, «Знакомство» шагам
   await openTab(page, 'path');
 
   // «Знакомство»: шаг — вопрос — шаг — вопрос; первое упражнение неверно
-  await startLesson(page, 'sc-i1');
+  await startLesson(page, 'sc-i1', 'Продолжить');
   await page.getByRole('button', { name: 'Понятно' }).click();
   await answerExercise(page, { wrong: true });
   await expect(page.getByTestId('lesson-foot')).toContainText('Правильно:');
@@ -116,7 +116,7 @@ test('путь: карточка урока, «Знакомство» шагам
   await expect(page.getByTestId('goal')).toContainText(/\d+\/10\s*мин/);
   // ошибка ушла в практику (экран «Задания» с Пути), статистика — в «Профиль»
   await openTasks(page);
-  await expect(page.getByTestId('practice-mistakes')).toBeEnabled();
+  await expect(page.getByTestId('practice-mistakes')).toBeDisabled();
   await openTab(page, 'profile');
   // «Мои четыре недели»: календарь и уроки; разбивки по типам упражнений нет
   await expect(page.getByTestId('prof-lessons')).toHaveText('1');
@@ -203,7 +203,7 @@ test('путь: выход после первого ответа — урок �
   await page.getByRole('button', { name: 'Выйти из урока' }).click();
   await expect(page.getByTestId('lesson')).toHaveCount(0);
   // после первого ответа — вопрос с обещанием сохранить прогресс
-  await startLesson(page, 'sd-l3');
+  await startLesson(page, 'sd-l3', 'Продолжить');
   await answerExercise(page);
   await page.getByRole('button', { name: 'Дальше', exact: true }).click();
   await page.getByRole('button', { name: 'Выйти из урока' }).click();
@@ -224,9 +224,9 @@ test('путь: выход после первого ответа — урок �
   await page.getByRole('dialog', { name: 'Выйти из урока?' }).getByRole('button', { name: 'Выйти', exact: true }).click();
   // не продолжили за сутки — урок брошен: только теперь он в «не доведён до конца»
   await page.evaluate(() => {
-    const m = JSON.parse(localStorage.getItem('ems-learn-resume'));
-    Object.values(m).forEach((r) => { r.at -= 25 * 3600 * 1000; });
-    localStorage.setItem('ems-learn-resume', JSON.stringify(m));
+    const progress = JSON.parse(localStorage.getItem('ems-textbook-v1'));
+    Object.values(progress.resumes).forEach((r) => { r.at -= 25 * 3600 * 1000; });
+    localStorage.setItem('ems-textbook-v1', JSON.stringify(progress));
   });
   await gotoApp(page, '/', 'profile');
   await expect(page.getByTestId('prof-calendar')).toBeVisible();
@@ -245,11 +245,9 @@ test('путь: выход после первого ответа — урок �
   }
   await playLesson(page, { wrongAt: [2], mistake: true });
   await page.getByTestId('lesson-result').getByRole('button', { name: 'Дальше', exact: true }).click();
-  // практика: ошибка решается — и уходит из списка
+  // Одной ошибки недостаточно для отдельного урока.
   await openTasks(page);
-  await page.getByTestId('practice-mistakes').click();
-  await playLesson(page);
-  await page.getByTestId('lesson-result').getByRole('button', { name: 'Дальше', exact: true }).click();
+  await expect(page.getByTestId('practice-mistakes')).toContainText('нужно 5 разных задач');
   await expect(page.getByTestId('practice-mistakes')).toBeDisabled();
 
   // проверки юнита у непройденного юнита нет (пункт владельца от 06.11: «доступна проверка юнита, что не пройден, и того,

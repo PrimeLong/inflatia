@@ -3,7 +3,7 @@
    один домен, запросы к /api — с той же страницы. Регистрация в интерфейсе → сессия переживает перезагрузку → адрес экрана
    открывается сразу → вход с другого устройства → прогресс на месте → «Скачать мои данные». */
 import { test, expect } from '@playwright/test';
-import { guestToRegister, installHooks } from './helpers.js';
+import { answerExercise, installHooks, startLesson } from './helpers.js';
 
 installHooks();
 const SERVER = `http://localhost:${Number(process.env.E2E_SERVER_PORT || 4175)}`;
@@ -31,7 +31,11 @@ test('вход: через сервер ONREZA Compute — регистраци�
   const goal = page.getByTestId('welcome-goal');
   for (const g of ['Цель', 'Минут в день', 'Знания']) await goal.getByRole('group', { name: g }).getByRole('button').first().click();
   await goal.getByRole('button', { name: 'Продолжить' }).click();
-  const reg = await guestToRegister(page);
+  const openRegister = page.getByRole('button', { name: 'Создать аккаунт', exact: true });
+  await expect(page.getByTestId('lesson').or(openRegister).first()).toBeVisible({ timeout: 15000 });
+  if (await page.getByTestId('lesson').isVisible()) await page.getByRole('button', { name: 'Выйти из урока' }).click();
+  await openRegister.click();
+  const reg = page.getByTestId('welcome-register');
   const login = `srv${Date.now().toString(36).slice(-6)}`;
   await reg.getByLabel('Логин').fill(login);
   await reg.getByLabel('Пароль', { exact: true }).fill('secret12');
@@ -56,6 +60,20 @@ test('вход: через сервер ONREZA Compute — регистраци�
   const health = await page.evaluate(async () => (await fetch('/api/health')).json());
   expect(health).toMatchObject({ runtime: 'onreza-compute' });
 
+  await page.goto('/', { waitUntil: 'load' });
+  await startLesson(page, 'sc-i1', /Пройти ещё раз|Начать|Продолжить/);
+  await page.getByRole('button', { name: 'Понятно', exact: true }).click();
+  const synced = page.waitForResponse(async (response) => {
+    if (!response.url().endsWith('/api/solo') || !response.ok()) return false;
+    const data = await response.json().catch(() => null);
+    return data?.profile?.textbook?.resumes?.['sc-i1']?.pos === 1;
+  }, { timeout: 12000 });
+  await answerExercise(page);
+  await page.getByRole('button', { name: 'Дальше', exact: true }).click();
+  const step = page.getByTestId('lesson-card').getByRole('heading');
+  await expect(step).toContainText('Деньги Инфляции');
+  await synced;
+
   // другое устройство: вход тем же логином — профиль и прогресс с сервера
   const other = await browser.newContext({ baseURL: SERVER, extraHTTPHeaders: { 'x-forwarded-for': ip() } });
   // ключ сайта на этом устройстве уже введён (экран ключа проверяет e2e/gate.e2e.js)
@@ -68,6 +86,9 @@ test('вход: через сервер ONREZA Compute — регистраци�
   await form.getByLabel('Пароль', { exact: true }).fill('secret12');
   await form.getByRole('button', { name: 'Войти', exact: true }).click();
   await expect(p2.getByTestId('path')).toBeVisible();
+  await expect.poll(() => p2.evaluate(() => !!JSON.parse(localStorage.getItem('ems-textbook-v1') || '{}').resumes?.['sc-i1'])).toBe(true);
+  await startLesson(p2, 'sc-i1', 'Продолжить');
+  await expect(p2.getByTestId('lesson-card').getByRole('heading')).toContainText('Деньги Инфляции');
   // выгрузка данных — тем же ключом входа, что лежит у этого устройства
   const exported = await p2.evaluate(async () => {
     const acc = JSON.parse(localStorage.getItem('ems-account') || '{}');

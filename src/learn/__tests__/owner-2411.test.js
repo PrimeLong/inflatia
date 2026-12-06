@@ -1,6 +1,6 @@
 /* Пункты владельца и жалобы учеников 23–24.11.2026 — то, что проверяется без браузера. */
 import { describe, it, expect } from 'vitest';
-import { EXERCISES, instantiate, check, buildPractice, termKey, PRACTICE_PAD, canPractice } from '../course.js';
+import { EXERCISES, instantiate, check, buildPractice, termKey, canPractice } from '../course.js';
 import { CHARTS } from '../../textbook/charts.js';
 import { DRAWS } from '../draws.js';
 
@@ -27,17 +27,18 @@ describe('«Повторить ошибки» (пункты 24.11: 4, 10; жал
     const which = Object.keys(EXERCISES).find((id) => /^pr-w:which:/.test(id));
     const term = which.split(':').pop();
     const tiles = `pr-w:tiles:${term}`;
-    const ids = EXERCISES[tiles] ? [which, tiles] : [which, which];
+    const other = Object.keys(EXERCISES).filter((id) => id.startsWith('tr-') && canPractice(id)).slice(0, 4);
+    const ids = [...other, which, EXERCISES[tiles] ? tiles : which];
     for (let s = 1; s < 20; s += 1) {
       const { items } = buildPractice(ids, () => (s * 0.37) % 1);
       const keys = items.map((i) => termKey(i.of || i.id));
       expect(new Set(keys).size).toBe(keys.length);
     }
   });
-  it('одна ошибка — не урок из одной карточки: добор заданиями того же урока', () => {
+  it('одна ошибка — не урок из одной карточки: повторение недоступно', () => {
     const one = Object.keys(EXERCISES).find((id) => id.startsWith('tr-') && EXERCISES[id].lesson === 'tr-l1' && canPractice(id));
     expect(one).toBeTruthy();
-    expect(buildPractice([one]).items.length).toBeGreaterThanOrEqual(PRACTICE_PAD);
+    expect(buildPractice([one]).items).toEqual([]);
   });
 });
 

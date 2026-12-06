@@ -798,15 +798,15 @@ test('учебник: пока график едет за ползунком, п
 // (телефон), текст главы начинается на первом экране
 // пункт владельца 19.11, п. 3: «мне теперь ещё больше не нравится оглавление» — оглавление как в книге: строки без карточек,
 // номер антиквой в цвете юнита, отточие до счётчика разделов
-test('учебник: оглавление как в книге — строки глав с номером, отточием и разделами; глава без лишнего места — текст на первом экране', async ({ page, isMobile }) => {
+test('учебник: новое оглавление и страницы глав, текст на первом экране', async ({ page, isMobile }) => {
   const { errors } = await openApp(page);
   await openBook(page);
   const rows = page.getByTestId('textbook').locator('.tbl-chs .tbl-ch[data-chapter]');
   expect(await rows.count()).toBeGreaterThan(10);
   const first = rows.first();
   expect(await first.evaluate((el) => getComputedStyle(el).getPropertyValue('--u').trim())).not.toBe('');
-  // без карточек: ни рамки, ни тени, ни скругления — строка с линией снизу
-  expect(await first.evaluate((el) => { const st = getComputedStyle(el); return [st.borderTopWidth, st.borderRadius, st.boxShadow]; })).toEqual(['0px', '0px', 'none']);
+  await expect(page.getByRole('heading', { name: 'Оглавление', exact: true })).toBeVisible();
+  expect(await first.evaluate((el) => getComputedStyle(el.parentElement).borderRadius)).toBe('16px');
   // номер — в цвете юнита, не цветом текста
   expect(await first.locator('.tbl-no').evaluate((el) => getComputedStyle(el).color)).not.toBe(await first.locator('.tbl-ch-title').evaluate((el) => getComputedStyle(el).color));
   await expect(first.locator('.tbl-ch-state')).toHaveText(/\d+ \/ \d+|прочитана/);
@@ -814,10 +814,12 @@ test('учебник: оглавление как в книге — строки
   await page.getByTestId('textbook').getByRole('button', { name: /Спрос и предложение/ }).first().click();
   const ch = page.getByTestId('chapter');
   await expect(ch).toBeVisible();
+  await expect(ch.locator('.tb-cover-summary')).not.toBeEmpty();
+  await expectNoSidewaysScroll(page);
   const vp = page.viewportSize();
   const firstP = ch.locator('.tb-ch-main p').first();
   const top = (await firstP.boundingBox()).y;
-  expect(top, 'первый абзац главы — на первом экране').toBeLessThan(vp.height * (isMobile ? 0.62 : 0.3));
+  expect(top, 'первый абзац главы — на первом экране').toBeLessThan(vp.height * (isMobile ? 0.62 : 0.45));
   if (isMobile) {
     // разделы — лентой: все в одной строке
     const ys = await ch.getByTestId('tb-sections').locator('li').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));

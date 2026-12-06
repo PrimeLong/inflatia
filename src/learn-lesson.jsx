@@ -31,7 +31,7 @@ import { runCoins, runKey, earn, settle, indexed, hasClaim, deskOf, themeOf, boo
 import { DeskDecor, CradleStand, CRADLE_CSS, tellAnswer, DESK_QUERY } from './learn-decor.jsx';
 import { LessonSkin, SKINS, SKIN_CSS, skinTheme, skinVars, answerSound } from './learn-skins.jsx';
 import { pickPhrase, situation, endKind } from './learn/voice.js';
-import { lessonOpts, weakLessons, courseCtx } from './learn/program.js';
+import { lessonOpts, courseCtx } from './learn/program.js';
 import { GainsList } from './learn-rewards.jsx';
 import { StreakFlame } from './learn-flame.jsx';
 import { saveResume, dropResume } from './learn/resume.js';
@@ -831,7 +831,7 @@ function basePlan(run, learn) {
   if (run.mode === 'fix') return { items: buildFix(learn, run.unitId).items, cards: {} };
   // ЕГЭ и ОГЭ, часть 1: задания экзамена из пройденных уроков (src/learn-exam.jsx, src/learn/course.js — buildExamDrill)
   if (run.mode === 'exam') return { items: buildExamDrill(learn, Math.random, { test: run.test || null }).items, cards: {} };
-  return { items: buildPractice(practiceIds(learn), Math.random, { weak: weakLessons(learn).map((w) => w.id), seen: learn.seen || {} }).items, cards: {} };
+  return { items: buildPractice(practiceIds(learn)).items, cards: {} };
 }
 function Runner({ run, learn, update, onClose, onOpenBook, hidden, guest = false, backRef = { current: null } }) {
   const rs = run.resume || null;
@@ -860,10 +860,10 @@ function Runner({ run, learn, update, onClose, onOpenBook, hidden, guest = false
   const cardFor = (item) => (item && plan.cards && plan.cards[item.uid] && !cardsSeen.current.has(item.uid) ? plan.cards[item.uid] : null);
   const [stage, setStage] = useState(() => (cardFor((rs ? rs.queue : plan.items)[rs ? rs.pos : 0]) ? 'card' : 'work'));
   // карточки перед упражнением идут подряд: шаг, слово, пункт итогов
-  const [cardIdx, setCardIdx] = useState(0);
+  const [cardIdx, setCardIdx] = useState(rs?.cardIdx ?? 0);
   const respRef = useRef(null);
-  const [resp, setResp] = useState(null);
-  const [fb, setFb] = useState(null);
+  const [resp, setResp] = useState(rs?.lastAnswer ?? null);
+  const [fb, setFb] = useState(rs?.lastFeedback ?? null);
   const [sel, setSel] = useState(null);
   // калькулятор расчётного упражнения открыт; на следующем упражнении — снова клавиатура ответа
   const [calcOpen, setCalcOpen] = useState(false);
@@ -926,12 +926,12 @@ function Runner({ run, learn, update, onClose, onOpenBook, hidden, guest = false
     first: rs ? rs.first : {}, hinted: rs ? rs.hinted : {}, solved: new Set(rs ? rs.solved : []),
     itemStart: clock.current.ms, retries: rs ? rs.retries : 0, bonus: rs ? rs.bonus || 0 : 0,
     // «Работа над ошибками»: решённые ошибки снимаются, когда урок пройден целиком (docs/mechanics.md)
-    fixed: new Set(rs ? rs.fixed || [] : []),
+    fixed: new Set(rs?.fixed || []), game: rs?.game,
   });
   /* сохранённый незаконченный урок: обычный — по уроку, «Работа над ошибками» — по юниту, «Повторить ошибки» — одно место
      на всё (пункт владельца 24.11, п. 4: «работу над ошибками нельзя продолжить»: вышли — начиналось заново) */
   const resumeKey = run.mode === 'fix' ? `fix:${run.unitId}` : run.mode === 'practice' ? 'practice' : run.lessonId;
-  const [started, setStarted] = useState(!!rs);
+  const [started, setStarted] = useState(rs ? rs.started !== false : false);
   /* урок — слой поверх страницы: пока он открыт, страница под ним не прокручивается и не
      показывает свой ползунок (на ПК он висел сбоку урока, даже когда прокручивать нечего) */
   useEffect(() => {
@@ -1203,24 +1203,27 @@ function Runner({ run, learn, update, onClose, onOpenBook, hidden, guest = false
   };
   const termCtx = useMemo(() => ({ ...noopCtx, onTerm: openTerm }), // eslint-disable-next-line react-hooks/exhaustive-deps
     [orig, fb]);
-  /* урок после первого ответа сохраняется целиком и продолжается с того же места: при выходе
+  /* урок сохраняется с первого шага и продолжается с того же места: при выходе
      крестиком, после каждого ответа и когда страницу закрывают или прячут — закрытый браузер и
      перезагрузка больше не теряют урок (жалоба: «случайно закрыл браузер — всё слетело») */
   const snapshot = () => {
-    if ((run.mode !== 'lesson' && run.mode !== 'fix' && run.mode !== 'practice') || !started || stage === 'done') return;
+    if ((run.mode !== 'lesson' && run.mode !== 'fix' && run.mode !== 'practice') || stage === 'done') return;
     const a = acc.current;
-    const at = fb && !fb.empty ? pos + 1 : pos;
-    if (at >= queue.length) { dropResume(resumeKey); return; }
+    const checked = fb && !fb.empty;
+    const at = checked ? pos + 1 : pos;
+    const lastFeedback = at >= queue.length ? fb : null;
+    if (!queue.length) return;
     saveResume(resumeKey, {
       plan: { items: plan.items, cards: plan.cards, seconds: plan.seconds, diamond }, queue, pos: Math.min(at, queue.length - 1),
-      first: a.first, hinted: a.hinted, solved: [...a.solved], retries: a.retries, elapsed: activeNow(),
-      cardsSeen: [...cardsSeen.current], log, kind: cur ? cur.kind : 'choice', history, bonus: a.bonus, fixed: [...a.fixed],
+      first: a.first, hinted: a.hinted, solved: [...a.solved], retries: a.retries, elapsed: activeNow(), game: a.game,
+      ...(lastFeedback ? { lastFeedback, lastAnswer: resp } : {}),
+      cardsSeen: [...cardsSeen.current], cardIdx: stage === 'card' && !checked ? cardIdx : 0, started, log, kind: cur ? cur.kind : 'choice', history, bonus: a.bonus, fixed: [...a.fixed],
     });
   };
   const snapRef = useRef(snapshot);
   snapRef.current = snapshot;
   // после каждого ответа и шага — свежий снимок
-  useEffect(() => { snapRef.current(); }, [pos, fb, stage, queue.length, started]);
+  useEffect(() => { snapRef.current(); }, [pos, fb, stage, queue.length, started, cardIdx]);
   // страницу закрывают, перезагружают или уводят в фон (телефон) — снимок на самом свежем месте
   useEffect(() => {
     const save = () => snapRef.current();
@@ -1429,7 +1432,7 @@ function Runner({ run, learn, update, onClose, onOpenBook, hidden, guest = false
         const list = cardFor(cur);
         const c = list[Math.min(cardIdx, list.length - 1)];
         const last = cardIdx >= list.length - 1;
-        const firstStep = lesson && c === lesson.idea;
+        const firstStep = lesson && c.id === lesson.idea?.id;
         const kind = lesson ? lesson.kind : 'intro';
         const heading = firstStep ? bareTitle(lesson.title) : c.title;
         // подпись над карточкой: вид урока на первой, дальше — «шаг», «слово», «итог N из M»

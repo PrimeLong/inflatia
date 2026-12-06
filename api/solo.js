@@ -3,6 +3,7 @@
    что остаётся локальным, потому что войти без аккаунта иначе некому).
    Сама партия — экономика, история, декэижны — целиком лежит на сервере,
    как и у сетевых комнат (тот же _lib/store.js). */
+import { userBySession } from './_lib/accounts.js';
 import { gateGuard } from './_lib/gate.js';
 import { getSoloSlots, setSoloSlots, getProfile, setProfile, getLink, setLink, delLink, hasKv, getTycoonSlots, setTycoonSlots } from './_lib/store.js';
 import { randomInt, randomUUID } from 'node:crypto';
@@ -228,20 +229,28 @@ async function handleRequest(req, res) {
 
 /* Действия связывания и прогресса вынесены отдельно: им не нужен номер слота,
    который handleRequest требует у всех остальных. */
+function withoutResumes(profile) {
+  if (!profile?.textbook?.resumes) return profile;
+  const { resumes: _private, ...textbook } = profile.textbook;
+  return { ...profile, textbook };
+}
+
 async function handleProfileAction(body, res) {
   const { action, playerId } = body;
   if (!validPlayerId(playerId)) return res.status(400).json({ error: 'Некорректный идентификатор' });
 
   if (action === 'progress') {
-    const merged = mergeProgress(await getProfile(playerId), body.progress);
+    const user = await userBySession(body.session);
+    const ownsProfile = user?.playerId === playerId;
+    const merged = mergeProgress(await getProfile(playerId), ownsProfile ? body.progress : withoutResumes(body.progress));
     await setProfile(playerId, merged);
-    return res.status(200).json({ profile: merged, storage: hasKv() ? 'kv' : 'memory' });
+    return res.status(200).json({ profile: ownsProfile ? merged : withoutResumes(merged), storage: hasKv() ? 'kv' : 'memory' });
   }
 
   if (action === 'link_create') {
     // прогресс этого устройства кладём в профиль сразу: второе устройство должно
     // увидеть уже собранную коллекцию, а не то, что было при прошлой синхронизации
-    if (body.progress) await setProfile(playerId, mergeProgress(await getProfile(playerId), body.progress));
+    if (body.progress) await setProfile(playerId, mergeProgress(await getProfile(playerId), withoutResumes(body.progress)));
     const code = makeLinkCode();
     const link = await setLink(code, { playerId, claimed: false });
     return res.status(200).json({ code, expiresAt: link.expiresAt, storage: hasKv() ? 'kv' : 'memory' });
@@ -265,13 +274,13 @@ async function handleProfileAction(body, res) {
     if (link.playerId === playerId) return res.status(400).json({ error: 'Это то же самое устройство' });
     // прогресс входящего устройства вливается в профиль: связывание не должно
     // стоить игроку достижений, открытых на телефоне
-    const merged = { ...mergeProgress(await getProfile(link.playerId), body.progress), linkedAt: Date.now() };
+    const merged = { ...mergeProgress(await getProfile(link.playerId), withoutResumes(body.progress)), linkedAt: Date.now() };
     await setProfile(link.playerId, merged);
     // код помечаем использованным и держим ещё минуту, чтобы первое устройство
     // успело показать «готово», а не решить, что код просто протух
     await setLink(code, { playerId: link.playerId, claimed: true }, 60);
     const slots = normalizeSlots(await getSoloSlots(link.playerId));
-    return res.status(200).json({ playerId: link.playerId, profile: merged,
+    return res.status(200).json({ playerId: link.playerId, profile: withoutResumes(merged),
       slots: slots.map(summarize), storage: hasKv() ? 'kv' : 'memory' });
   }
 
@@ -283,7 +292,7 @@ async function handleProfileAction(body, res) {
     const profile = await getProfile(playerId);
     const slots = normalizeSlots(await getSoloSlots(playerId));
     const fresh = randomUUID();
-    await setProfile(fresh, { ...mergeProgress(profile, body.progress), linkedAt: null });
+    await setProfile(fresh, { ...mergeProgress(withoutResumes(profile), withoutResumes(body.progress)), linkedAt: null });
     await setSoloSlots(fresh, slots);
     await setTycoonSlots(fresh, normalizeSlots(await getTycoonSlots(playerId)));
     return res.status(200).json({ playerId: fresh, profile: await getProfile(fresh),

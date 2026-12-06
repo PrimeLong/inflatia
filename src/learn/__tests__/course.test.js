@@ -4,7 +4,7 @@ import { describe, it, expect } from 'vitest';
 import katex from 'katex';
 import {
   UNITS, UNIT_BY_ID, LESSONS, EXERCISES, pilotUnits, buildLesson, buildUnitCheck, buildPractice, practiceIds, canPractice, instantiate, check, ready, answerText, estimate, pathState, SECONDS, KIND_LABEL, STEP_PICS,
-  GAME_KINDS, PRACTICE_PAD, LESSON_KIND, LEVELS, levelOf, flashCards, equilibrium, marketAxes, qd, qs, gameOk, gameLeft, freshCopy, retryOf, retryWorth, gameScore, comboOf, GAME_PASS, DIAMOND_HARD, promptSaysContext, firstPart, examPoints,
+  GAME_KINDS, LESSON_KIND, LEVELS, levelOf, flashCards, equilibrium, marketAxes, qd, qs, gameOk, gameLeft, freshCopy, retryOf, retryWorth, gameScore, comboOf, GAME_PASS, DIAMOND_HARD, promptSaysContext, firstPart, examPoints,
 } from '../course.js';
 import { CAST } from '../cast.js';
 import { dataKeys } from '../data.js';
@@ -625,11 +625,7 @@ describe('юнит «Спрос и предложение»: все виды у�
   });
   it('проверка юнита и практика ошибок не берут раунды мини-игр', () => {
     for (let s = 1; s <= N; s += 1) buildUnitCheck(PILOT, seeded(s)).items.forEach((i) => expect(GAME_KINDS).not.toContain(i.kind));
-    const pr = buildPractice(['sd-g-market', 'sd-e2-petrol']).items;
-    expect(pr.filter((i) => !i.pad).map((i) => i.of || i.id)).toEqual(['sd-e2-petrol']);
-    // одна ошибка — не урок из одной карточки (пункт владельца 24.11, п. 10): добор — задания того же урока, без мини-игр
-    expect(pr.length).toBeGreaterThanOrEqual(PRACTICE_PAD);
-    pr.filter((i) => i.pad).forEach((i) => { expect(EXERCISES[i.of || i.id].lesson).toBe(EXERCISES['sd-e2-petrol'].lesson); expect(GAME_KINDS).not.toContain(i.kind); });
+    expect(buildPractice(['sd-g-market', 'sd-e2-petrol']).items).toEqual([]);
     // ошибка в мини-игре в «Повторить ошибки» не считается: решить её там негде
     const learn = addMistake(addMistake(emptyLearn(), 'sd-g-market', 1), 'sd-e2-petrol', 2);
     expect(practiceIds(learn)).toEqual(['sd-e2-petrol']);
@@ -637,7 +633,7 @@ describe('юнит «Спрос и предложение»: все виды у�
     // трудная задача главы в ошибках — auto:<задача>: однострочная решается в практике, многошаговая — только в учебнике
     expect(canPractice('auto:mb-qty-growth')).toBe(true);
     expect(canPractice('auto:mb-rounds')).toBe(false);
-    expect(buildPractice(['auto:mb-qty-growth'], seeded(2)).items.map((i) => i.of || i.id)).toContain('auto:mb-qty-growth');
+    expect(buildPractice(['auto:mb-qty-growth', ...Object.keys(EXERCISES).filter(canPractice).slice(0, 4)], seeded(2)).items.map((i) => i.of || i.id)).toContain('auto:mb-qty-growth');
   });
 });
 
@@ -732,8 +728,9 @@ describe('мотивация: опыт, серия с заморозкой, ре
     expect(goalToday(s, at(2026, 9, 30))).toEqual({ done: 5, goal: 10, lessons: 1 });
     expect(goalToday(setGoal(s, 2, 5), at(2026, 9, 30)).goal).toBe(10);
     // урок, начатый до полуночи: в новый день идут только минуты после полуночи
-    const night = finishLesson(emptyLearn(), 'b', { xp: 10, accuracy: 80, now: new Date(2026, 9, 1, 0, 2).getTime(), seconds: 900 });
-    expect(goalToday(night, new Date(2026, 9, 1, 0, 2).getTime()).done).toBe(2);
+    const midnight = Date.UTC(2026, 9, 1, 0, 2);
+    const night = finishLesson(emptyLearn(), 'b', { xp: 10, accuracy: 80, now: midnight, seconds: 900 });
+    expect(goalToday(night, midnight).done).toBe(2);
     expect(missedYesterday(s, at(2026, 10, 2))).toBe(true);
     expect(missedYesterday(s, at(2026, 10, 1))).toBe(false);
     s = startLesson(startLesson(s));
