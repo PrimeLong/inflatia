@@ -2,7 +2,7 @@
    Общие помощники — e2e/helpers.js. Запуск одного раздела: npx playwright test e2e/rewards.e2e.js */
 import { test, expect } from '@playwright/test';
 import fs from 'node:fs';
-import { officeFile } from '../src/learn/office.js';
+import { officeFile } from '../src/learn/office-files.js';
 import { RECORDS } from '../src/audio/records.js';
 import {
   openApp, gotoApp, shopTab, openTab, openBook, expectNoSidewaysScroll, accountApi, playLesson, answerExercise, withTestFlag, pathNode, startLesson, installHooks, ACCOUNT,
@@ -729,7 +729,9 @@ test('лавка: младше 16 — без «−30%» и «ещё N дней, 
   expect(errors).toEqual([]);
 });
 
-test('работа в лавке: возврат за улучшения, проверка отчёта и награда', async ({ page }) => {
+test('работа в лавке: отчёты, выписка, печати, калькулятор и закрытие смены', async ({ page, isMobile }) => {
+  test.setTimeout(90_000);
+  if (isMobile) await page.setViewportSize({ width: 360, height: 768 });
   await page.clock.setFixedTime(new Date('2026-12-06T12:00:00'));
   await page.addInitScript(() => {
     if (localStorage.getItem('ems-textbook-v1')) return;
@@ -743,24 +745,66 @@ test('работа в лавке: возврат за улучшения, про
   const { errors } = await openApp(page, '/', '{}', { tab: 'shop' });
   await shopTab(page, 'office');
   const office = page.getByTestId('office');
-  const file = officeFile('2026-12-06', 0);
+  const first = officeFile('2026-12-06', 0);
+  const second = officeFile('2026-12-06', 1);
   await expect(office).toContainText('108 мон.');
+  await expect(office).toContainText(first.serial);
   await expect(page.getByTestId('shop-tabs')).not.toContainText('Протереть');
-  const amount = office.getByLabel('Фактический остаток, кр.');
-  await amount.fill(String(file.total + 1));
-  await office.getByRole('button', { name: 'Заверить отчёт' }).click();
-  await expect(office.getByRole('status')).toContainText('Пересчитайте остаток');
-  await office.getByText('Калькулятор', { exact: true }).click();
-  await office.getByTestId('calc-expr').fill(`${file.quantity}*${file.rate}-${file.cost}`);
+  const expenses = office.getByLabel('Фактические расходы, кр.');
+  const closing = office.getByLabel('Фактический остаток, кр.');
+  const approve = office.getByRole('button', { name: 'Заверить', exact: true });
+  const sendBack = office.getByRole('button', { name: 'Вернуть', exact: true });
+  const next = office.getByRole('button', { name: 'Следующее дело' });
+
+  await office.getByRole('button', { name: 'Выписка', exact: true }).click();
+  await expect(office.getByRole('list', { name: 'Приложенные квитанции' }).getByRole('listitem')).toHaveCount(6);
+  if (isMobile) await office.getByRole('button', { name: 'Отчёт', exact: true }).click();
+  await expenses.fill('1348');
+  await closing.fill('641');
+  await approve.click();
+  await expect(office.getByRole('status').filter({ hasText: 'Пересчитайте остаток' })).toBeVisible();
+  await expect(office.getByLabel('Ход смены')).toContainText('0 / 4');
+  await office.getByRole('button', { name: 'Счёт', exact: true }).click();
+  await office.getByLabel('Куда перенести').selectOption('closing');
+  await office.getByTestId('calc-expr').fill(`${first.opening}+${first.income}-${first.expenses}`);
   await office.getByRole('button', { name: 'В ответ' }).click();
-  await expect(amount).toHaveValue(String(file.total));
-  for (const bit of [1, 2, 4]) {
-    if (file.faults & bit) await office.locator(`[data-mark="${bit}"]`).click();
+  await expect(closing).toHaveValue('640');
+  await approve.click();
+  await expect(office.getByRole('heading', { name: 'Отчёт заверен' })).toBeVisible();
+  await expect(office.getByRole('status').filter({ hasText: '+4 монеты' })).toBeVisible();
+  await next.click();
+  await expect(office).toContainText(second.serial);
+
+  await office.getByRole('button', { name: 'Реестр', exact: true }).click();
+  const register = office.getByLabel('Материалы дела');
+  await expect(register.getByRole('img', { name: /Городской архив, печать ГА-038, форма: квадратная/ })).toBeVisible();
+  await expect(register.getByRole('img', { name: /Городской архив, печать ГА-083, форма: квадратная/ })).toBeVisible();
+  if (isMobile) await office.getByRole('button', { name: 'Отчёт', exact: true }).click();
+  await expenses.fill('1222');
+  await closing.fill('935');
+  await approve.click();
+  await expect(office.getByRole('status').filter({ hasText: 'Расхождений без отметки: 3.' })).toBeVisible();
+  for (const id of ['line-2', 'closing', 'seal']) await office.locator(`[data-mark="${id}"]`).click();
+  await sendBack.click();
+  await expect(office.getByRole('heading', { name: 'Отчёт возвращён на исправление' })).toBeVisible();
+  await expect(office.getByLabel('Разбор дела')).toContainText('ГА-038 выведена из обращения');
+  await next.click();
+
+  for (const slot of [2, 3]) {
+    const file = officeFile('2026-12-06', slot);
+    await expect(office).toContainText(file.serial);
+    await expenses.fill(String(file.expenses));
+    await closing.fill(String(file.closing));
+    for (const { id } of file.findings) await office.locator(`[data-mark="${id}"]`).click();
+    await sendBack.click();
+    await expect(office.getByRole('heading', { name: 'Отчёт возвращён на исправление' })).toBeVisible();
+    await office.getByRole('button', { name: slot === 3 ? 'Закрыть смену' : 'Следующее дело' }).click();
   }
-  await office.getByRole('button', { name: /Вернуть на исправление|Заверить отчёт/ }).click();
-  await expect(office.getByRole('status')).toContainText('+4 монеты');
-  await office.getByRole('button', { name: 'Дальше' }).click();
-  await expect(office).toContainText(officeFile('2026-12-06', 1).serial);
+  await expect(office.getByRole('heading', { name: 'Смена закрыта' })).toBeVisible();
+  await expect(office).toContainText('16 монет за смену');
+  await shopTab(page, 'showcase');
+  await shopTab(page, 'office');
+  await expect(office.getByRole('heading', { name: 'Смена закрыта' })).toBeVisible();
   await expectNoSidewaysScroll(page);
   expect(errors).toEqual([]);
 });

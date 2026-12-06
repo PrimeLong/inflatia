@@ -6,7 +6,7 @@ import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { trackDaily } from './lib/client.js';
 import { loadAccount } from './account.jsx';
 import { noScarcity } from './lib/age.js';
-import { ShieldCheck, Check, Coins, TrendingUp, TrendingDown, Minus, Gem, Zap, Ghost, Crown, Lock, Plus, Store, Palette, Shirt, PiggyBank, ChevronDown, Sparkles, Play, Pause, Eye } from 'lucide-react';
+import { ShieldCheck, Check, Coins, TrendingUp, TrendingDown, Minus, Gem, Zap, Ghost, Crown, Lock, Plus, Store, Palette, Shirt, PiggyBank, ChevronDown, Stamp, Play, Pause, Eye } from 'lucide-react';
 import { Audio } from './MacroSimulator.jsx';
 import { Mascot } from './mascot.jsx';
 import { Button, Card, Heading } from './ds.jsx';
@@ -391,7 +391,7 @@ const SHOP_TABS = [
   { id: 'rare', label: 'Ювелир', icon: Gem },
   { id: 'wardrobe', label: 'Гардероб', icon: Shirt },
   { id: 'useful', label: 'Полезное', icon: PiggyBank },
-  { id: 'office', label: 'Работа', icon: Sparkles },
+  { id: 'office', label: 'Работа', icon: Stamp },
 ];
 let lastShopTab = 'showcase';
 // шахту владелец убрал 22.11.2026: её копии на этом устройстве больше не нужны
@@ -538,7 +538,7 @@ export function ShopView({ learn, update, now = Date.now(), focus = null }) {
             </div>
           </>}
 
-          {tab === 'office' && <React.Suspense fallback={<p>Открываем реестр…</p>}><Office learn={learn} update={update} now={now} /></React.Suspense>}
+          {tab === 'office' && <React.Suspense fallback={<p>Открываем кабинет ревизора…</p>}><Office learn={learn} update={update} now={now} /></React.Suspense>}
 
           {tab === 'lesson' && <>
             <style>{SKIN_CSS}</style>
