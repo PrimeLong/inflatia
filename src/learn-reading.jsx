@@ -245,7 +245,7 @@ function Page({ p, i, n, answered, onAnswer, gem = false, onFull, onTalk }) {
   };
   let hitNo = 0; let gapShown = false;
   return (
-    <article className="rd-sheet" key={i} data-testid="reading-page" data-page={i + 1} data-kind={kind}>
+    <article className="rd-sheet lesson-surface lesson-enter" key={i} data-testid="reading-page" data-page={i + 1} data-kind={kind}>
       <div className="rd-who">
         <AuthorSeal p={p} />
         <div style={{ minWidth: 0, flex: 1 }}>
@@ -455,7 +455,7 @@ function WhoPage({ items, picks, onPick }) {
     return () => clearTimeout(t);
   }, [mine, at, items.length, reduced]);
   return (
-    <article className="rd-sheet rd-who-sheet" data-testid="reading-who">
+    <article className="rd-sheet rd-who-sheet lesson-surface lesson-enter" data-testid="reading-who">
       <div className="rd-who-head">
         <div style={{ minWidth: 0 }}>
           <div className="rd-name">{items.some((x) => x.gist) ? 'Чья это мысль?' : 'Кто это сказал?'}</div>
@@ -585,7 +585,7 @@ export default function ReadingView({ id, learn, update, onClose, gem = false })
   const style = { '--rd': r.color, '--rd-ink': `color-mix(in srgb, ${r.color} 80%, var(--ds-ink))` };
   return (
     <SpecialShell learn={learn}>
-    <div className="rd-root" role="dialog" aria-modal="true" aria-label={`Чтение: ${r.title}`} data-testid="reading" data-id={r.id} data-gem={gem ? 'true' : undefined} style={style}>
+    <div className="rd-root lesson-ui" role="dialog" aria-modal="true" aria-label={`Чтение: ${r.title}`} data-testid="reading" data-id={r.id} data-gem={gem ? 'true' : undefined} style={style}>
       <style>{CSS + REPORT_CSS}</style>
       {/* шапка как у урока: «✕», полоса прогресса по страницам, молния «верно подряд» и Инфля (learn-special.jsx) */}
       <SpecialHead closeLabel="Закрыть чтение" closeTestid="reading-close" onClose={() => { Audio.play('paper'); onClose(); }} run={run}

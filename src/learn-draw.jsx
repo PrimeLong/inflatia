@@ -637,7 +637,7 @@ export default function DrawLesson({ id, learn, update, onClose, gem = false }) 
   ) : null;
 
   const body = (
-    <div className="gl" ref={root} role="dialog" aria-label={`Нарисуй сам: ${d.title}`} data-testid="draw-lesson" data-id={id} data-phase={phase} data-task={i}>
+    <div className="gl lesson-ui" ref={root} role="dialog" aria-label={`Нарисуй сам: ${d.title}`} data-testid="draw-lesson" data-id={id} data-phase={phase} data-task={i}>
       <style>{GRAPH_CSS}</style>
       <style>{CSS}</style>
       <div className="gl-head">
@@ -664,7 +664,7 @@ export default function DrawLesson({ id, learn, update, onClose, gem = false }) 
       <SpecialDesk learn={learn} />
       {phase === 'task' && (
         <div className="gl-page">
-          <div className="dl-task" key={i} data-testid="draw-task" data-do={t.do}>
+          <div className="dl-task lesson-surface lesson-enter" key={i} data-testid="draw-task" data-do={t.do}>
             {i === 0 && <p className="dl-lead">{rich(d.intro)}</p>}
             <span className="gl-step">Шаг {i + 1} из {n}</span>
             <div>{rich(t.text)}</div>

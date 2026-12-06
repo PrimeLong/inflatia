@@ -1,3 +1,4 @@
+import { winterSeason } from './learn/season.js';
 import { createPortal } from 'react-dom';
 import React, { useState, useEffect, Suspense } from 'react';
 import { syncProgress, fetchRoom, track, trackDaily } from './lib/client.js';
@@ -1135,9 +1136,11 @@ const tellSync = (ok) => {
   lastSync = { ok, at: Date.now() };
   try { window.dispatchEvent(new CustomEvent(SYNC_EVENT, { detail: lastSync })); } catch { /* нет окна */ }
 };
-export async function syncProfile(playerId) {
+export async function syncProfile(playerId, { background = false } = {}) {
   try {
-    const profile = await syncProgress(playerId, readLocalProgress());
+    const session = loadAccount()?.token;
+    const profile = await syncProgress(playerId, readLocalProgress(), background, session);
+    if (getPlayerId() !== playerId || loadAccount()?.token !== session) return null;
     writeLocalProgress(profile);
     tellSync(true);
     return profile;
@@ -1628,7 +1631,7 @@ export default function MacroSimulator() {
       }
       const startDrill = (x) => { setFromBook(false); setGameFromBook(true); clearAutosave(); setLoaded(null); setSetup(x); };
       return (
-        <div data-testid="shell" data-tab={tab}>
+        <div data-testid="shell" data-tab={tab} data-winter={winterSeason() || undefined}>
           <main id="main" tabIndex={-1}>
           {tab === 'world' && worldLocked ? (
             <DsRoot theme={dsThemeId()} style={{ minHeight: '100vh' }}>
@@ -1720,7 +1723,7 @@ export default function MacroSimulator() {
   if (showcase) return <Suspense fallback={<GameFallback />}><DsShowcase /></Suspense>;
   if (showGate) {
     return (
-      <main id="main" tabIndex={-1} className="ems-root" data-testid="gate">
+      <main id="main" tabIndex={-1} className="ems-root" data-testid="gate" data-winter={winterSeason() || undefined}>
         <GlobalStyle />
         <Suspense fallback={<GameFallback />}><Welcome key={gateScreen} initialScreen={gateScreen} onCancel={guest ? () => setGate(false) : null} /></Suspense>
       </main>
@@ -1729,7 +1732,7 @@ export default function MacroSimulator() {
   /* область main — на каждом экране одна (docs/mechanics.md, «Доступность»): в оболочке с нижней панелью она вокруг
      содержимого вкладки (панель — рядом, своей областью nav), у остальных экранов — вокруг всего экрана */
   const inShell = !tycoon && !network && !setup && view === 'menu';
-  const body = inShell ? wrapped : <main id="main" tabIndex={-1}>{wrapped}</main>;
+  const body = inShell ? wrapped : <main id="main" tabIndex={-1} data-winter={winterSeason() || undefined}>{wrapped}</main>;
   // ник под запретом: окно «Смените ник» или экран блокировки (src/account.jsx) — поверх любого экрана
   return (
     <ScreenErrorBoundary resetKey={screenKey} onMenu={backToMenu}>{body}<NameGate />

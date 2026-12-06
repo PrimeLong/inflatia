@@ -10,7 +10,7 @@ import { streak, goalToday, dayOf, addDays, dayAt } from '../textbook/learn-stat
 import { leagueState, pendingRewards, standings, LEAGUE_BY_ID, LESSON_XP } from './league.js';
 import { gardenPlots, growth, PLANT_BY_ID } from './garden.js';
 import { piggyState, monthChallenge, hasClaim, chestKey, coinsWord, plural, OUTFIT_BY_ID } from './rewards.js';
-import { pathState, practiceIds, unitTitle } from './course-core.js';
+import { pathState, practiceIds, practiceCount, PRACTICE_MIN, unitTitle } from './course-core.js';
 import { placeOf } from '../ds-tokens.js';
 import { LATEST_NEWS_HEAD, newsForLearner, learnerSince } from './news-head.js';
 import { halloween } from './halloween.js';
@@ -259,8 +259,8 @@ export function notificationsOf(learn, now = Date.now(), opts = {}) {
     add({ id: `chest:${s.course.id}`, kind: 'path', icon: 'chest', tone: placeOf(s.course.id).color, at: now - 5 * 60 * 1000, go: 'path', toast: true,
       title: `Сундук «${placeOf(s.course.id).place}» ждёт`, text: 'Юнит пройден — внутри монеты.' });
   });
-  const mist = practiceIds(learn).length;
-  if (mist >= 3 && hour >= 12) {
+  const mist = practiceCount(practiceIds(learn));
+  if (mist >= PRACTICE_MIN && hour >= 12) {
     add({ id: `mistakes:${day}`, kind: 'path', icon: 'repeat', tone: '#BF3A2B', at: at(day, 12), go: 'tasks',
       title: 'Ошибки ждут повторения', text: `${mist} ${plural(mist, 'упражнение', 'упражнения', 'упражнений')} из прошлых уроков — повторите в «Заданиях».` });
   }

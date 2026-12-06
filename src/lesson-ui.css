@@ -1,0 +1,75 @@
+/* Общая колонка уроков. Широкие графики и развороты могут занимать больше места. */
+.lesson-ui {
+  --lesson-column: 620px;
+  --lesson-radius: 14px;
+  --lesson-gutter: clamp(12px, 3vw, 20px);
+  --lesson-edge: var(--ds-rule2);
+  --lesson-card: var(--ds-card);
+  --lesson-accent: var(--u-ink);
+}
+.lesson-ui .ln-head, .lesson-ui .sp-label, .lesson-ui .sp-desk { max-width: calc(var(--lesson-column) + 2 * var(--lesson-gutter)); padding-inline: var(--lesson-gutter); }
+.lesson-ui .ln-inner { max-width: var(--lesson-column); }
+.lesson-ui .ln-head { padding-bottom: 9px; }
+.lesson-ui .sp-top { padding-bottom: 0; }
+.lesson-ui .ln-body { padding-inline: var(--lesson-gutter); }
+.lesson-ui .rd-page, .lesson-ui .gl-page, .lesson-ui .pp-page:not(.pp-two) {
+  max-width: calc(var(--lesson-column) + 2 * var(--lesson-gutter));
+  padding-inline: var(--lesson-gutter);
+}
+.lesson-ui .ln-foot:not(.fb) {
+  border-top: 1px solid var(--lesson-edge);
+  padding: 10px var(--lesson-gutter) calc(10px + env(safe-area-inset-bottom));
+}
+.lesson-ui .ln-foot:not(.fb) .ln-inner { min-height: 0; }
+.lesson-ui .ln-foot .ds-btn { min-height: 44px; }
+.lesson-ui .ln-foot .ds-btn:last-child { margin-bottom: 0; }
+
+.sk-on .lesson-ui, .lesson-ui.sk-on {
+  --lesson-edge: var(--sk-edge, var(--ds-rule2));
+  --lesson-card: var(--sk-surface, var(--ds-card));
+  --lesson-radius: var(--sk-radius, 14px);
+}
+.lesson-ui .lesson-surface {
+  min-width: 0;
+  padding: var(--lesson-gutter);
+  border: 1px solid var(--lesson-edge);
+  border-radius: var(--lesson-radius);
+  background: var(--lesson-card);
+  box-shadow: 0 3px 14px -10px var(--ds-ink);
+}
+.lesson-ui .rd-sheet.lesson-surface::before,
+.lesson-ui .pp-hero.lesson-surface::before { content: none; }
+.lesson-ui .ln-kind, .lesson-ui .sp-label > span.ln-kind, .lesson-ui .gl-step {
+  font-weight: 800;
+  letter-spacing: .08em;
+  color: var(--lesson-accent);
+}
+.lesson-ui .ln-prompt { line-height: 1.55; }
+.lesson-ui .gl-stage { border-radius: var(--lesson-radius); border-color: var(--lesson-edge); }
+.lesson-ui .ds-opt { border-radius: calc(var(--lesson-radius) * .75); }
+.lesson-ui .radio-volume { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; font: 700 13px var(--ds-sans); }
+.lesson-ui .radio-volume input { flex: 1; min-width: 110px; min-height: 30px; accent-color: var(--u); }
+
+@keyframes lesson-enter {
+  from { opacity: .55; transform: translateY(7px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes lesson-feedback {
+  from { opacity: .55; transform: translateY(9px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes lesson-answered {
+  from { box-shadow: 0 0 0 3px color-mix(in srgb, var(--edge, var(--u)) 23%, transparent); }
+  to { box-shadow: 0 0 0 0 transparent; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .lesson-ui .lesson-enter { animation: lesson-enter .23s cubic-bezier(.2,.85,.35,1) both; }
+  .lesson-ui .ln-foot.fb .ds-answer { animation: lesson-feedback .23s cubic-bezier(.2,.85,.35,1) both; }
+  .lesson-ui .ds-opt.right, .lesson-ui .ds-opt.wrong { animation: lesson-answered .31s ease-out; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lesson-ui .lesson-enter, .lesson-ui .ln-foot.fb .ds-answer, .lesson-ui .lesson-surface { animation: none !important; }
+}
+
+.lesson-ui .gl-text.lesson-surface { margin: 0 0 12px; }
+.lesson-ui .gl-quiz > .lesson-surface { margin: 0 0 12px; }

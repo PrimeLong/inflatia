@@ -1,0 +1,55 @@
+/* Декабрьские украшения за пределами карточек, чтобы сохранить разметку и контраст текста. */
+[data-winter] {
+  --winter-evergreen: #296454;
+  --winter-gold: #d0a35e;
+  --winter-berry: #b45e61;
+  --winter-flurry:
+    radial-gradient(circle at 9% 23%, #b5d0d2 0 1px, transparent 2px),
+    radial-gradient(circle at 25% 63%, #c9dcde 0 1px, transparent 2px),
+    radial-gradient(circle at 42% 28%, #aac6ca 0 1px, transparent 2px),
+    radial-gradient(circle at 67% 50%, #cddde3 0 2px, transparent 3px),
+    radial-gradient(circle at 84% 13%, #bdd4d8 0 1px, transparent 2px);
+}
+[data-winter] .ds-nav {
+  background-image: var(--winter-flurry),
+    radial-gradient(ellipse at 0 110%, color-mix(in srgb, var(--winter-evergreen) 22%, transparent), transparent 35%),
+    radial-gradient(ellipse at 100% 110%, color-mix(in srgb, var(--winter-evergreen) 22%, transparent), transparent 35%);
+}
+[data-winter] .ds-nav::before, [data-winter] .ds-nav::after {
+  content: ''; position: absolute; pointer-events: none; width: 44px; height: 18px; top: -7px;
+  background:
+    radial-gradient(circle at 12% 52%, var(--winter-berry) 0 2px, transparent 3px),
+    radial-gradient(circle at 28% 40%, var(--winter-gold) 0 2px, transparent 3px),
+    repeating-linear-gradient(145deg, transparent 0 3px, var(--winter-evergreen) 3px 5px, transparent 5px 7px);
+  clip-path: polygon(0 3%, 100% 54%, 0 95%);
+}
+[data-winter] .ds-nav::before { left: 0; }
+[data-winter] .ds-nav::after { right: 0; transform:scaleX(-1); }
+
+[data-winter] .wl-hero { position:relative; }
+[data-winter] .wl-hero::after {
+  content:'❄'; position:absolute; right:-4px; top:2px; color:var(--u-ink); font:24px serif; text-shadow:0 0 16px #7da7aa88;
+}
+[data-winter] .wl-hello .wl-body {
+  background-image:var(--winter-flurry), radial-gradient(ellipse at 50% 22%, #89bfc325, transparent 61%);
+}
+[data-winter] [data-winter-map] {
+  border-color: color-mix(in srgb, #7ba6ae 60%, var(--ds-rule2));
+  box-shadow: 0 0 0 2px color-mix(in srgb, #91b8bf 18%, transparent);
+}
+[data-winter] [data-testid=world] {
+  background-image: var(--winter-flurry), radial-gradient(ellipse at 72% 0, #507c7b34, transparent 58%);
+}
+@media(min-width:1100px) {
+  [data-winter][data-testid=shell] > main::before,
+  [data-winter][data-testid=shell] > main::after {
+    content:''; position:fixed; pointer-events:none; top:38px; width:80px; height:124px;
+    background: var(--winter-flurry), radial-gradient(ellipse at 0 2%, #66979f50, transparent 60%);
+  }
+  [data-winter][data-testid=shell] > main::before { left:0; }
+  [data-winter][data-testid=shell] > main::after { right:0; transform:scaleX(-1); }
+}
+
+.ln-tree-winter { display:none; }
+[data-winter] .ln-tree-original { display:none; }
+[data-winter] .ln-tree-winter { display:inline; }

@@ -647,6 +647,8 @@ export function DominoEx({ inst, resp, setResp, locked, fb, onSubmit, prompt }) 
   const r = resp || { placed: [], falls: [], done: false };
   const [fall, setFall] = useState(null);
   const [fresh, setFresh] = useState(-1);
+  const [marking, setMarking] = useState(false);
+  const [crossed, setCrossed] = useState(() => new Set());
   const byKey = Object.fromEntries(inst.deck.map((c) => [c.key, c]));
   const at = r.placed.length;
   const placedSet = new Set(r.placed);
@@ -655,6 +657,16 @@ export function DominoEx({ inst, resp, setResp, locked, fb, onSubmit, prompt }) 
   const sc = dominoScene(inst, shown);
   const tap = (card) => {
     if (locked || r.done) return;
+    if (marking) {
+      setCrossed((old) => {
+        const next = new Set(old);
+        if (next.has(card.key)) next.delete(card.key);
+        else next.add(card.key);
+        return next;
+      });
+      return;
+    }
+    if (crossed.has(card.key)) return;
     const want = inst.chain[at];
     if (card.key === want) {
       const placed = [...r.placed, card.key];
@@ -700,12 +712,19 @@ export function DominoEx({ inst, resp, setResp, locked, fb, onSubmit, prompt }) 
         </div>
       )}
       {!locked && (
-        <div className="lm-deck" aria-label="Колода">
-          {inst.deck.filter((c) => !placedSet.has(c.key)).map((c) => (
-            <button key={c.key} type="button" className={`lm-card ${goneSet.has(c.key) ? 'gone' : ''}`} data-testid="domino-card" data-key={c.key}
-              disabled={goneSet.has(c.key)} onClick={() => tap(c)}><Inline nodes={c.text} /></button>
-          ))}
-        </div>
+        <>
+          <button className="ds-chip lm-mark-mode" type="button" aria-pressed={marking} onClick={() => setMarking((on) => !on)}>
+            Зачёркивать плитки
+          </button>
+          {marking && <p className="ds-sub lm-mark-help">Нажмите на плитку, чтобы зачеркнуть её или вернуть в колоду.</p>}
+          <div className="lm-deck" aria-label="Колода">
+            {inst.deck.filter((c) => !placedSet.has(c.key)).map((c) => (
+              <button key={c.key} type="button" className={`lm-card ${goneSet.has(c.key) ? 'gone' : ''}`} data-testid="domino-card" data-key={c.key}
+                aria-pressed={marking ? crossed.has(c.key) : undefined} data-crossed={crossed.has(c.key) || undefined}
+                disabled={goneSet.has(c.key) || (!marking && crossed.has(c.key))} onClick={() => tap(c)}><Inline nodes={c.text} /></button>
+            ))}
+          </div>
+        </>
       )}
     </div>
   );

@@ -31,7 +31,7 @@ import { runCoins, runKey, earn, settle, indexed, hasClaim, deskOf, themeOf, boo
 import { DeskDecor, CradleStand, CRADLE_CSS, tellAnswer, DESK_QUERY } from './learn-decor.jsx';
 import { LessonSkin, SKINS, SKIN_CSS, skinTheme, skinVars, answerSound } from './learn-skins.jsx';
 import { pickPhrase, situation, endKind } from './learn/voice.js';
-import { lessonOpts, weakLessons, courseCtx } from './learn/program.js';
+import { lessonOpts, courseCtx } from './learn/program.js';
 import { GainsList } from './learn-rewards.jsx';
 import { StreakFlame } from './learn-flame.jsx';
 import { saveResume, dropResume } from './learn/resume.js';
@@ -831,7 +831,7 @@ function basePlan(run, learn) {
   if (run.mode === 'fix') return { items: buildFix(learn, run.unitId).items, cards: {} };
   // ЕГЭ и ОГЭ, часть 1: задания экзамена из пройденных уроков (src/learn-exam.jsx, src/learn/course.js — buildExamDrill)
   if (run.mode === 'exam') return { items: buildExamDrill(learn, Math.random, { test: run.test || null }).items, cards: {} };
-  return { items: buildPractice(practiceIds(learn), Math.random, { weak: weakLessons(learn).map((w) => w.id), seen: learn.seen || {} }).items, cards: {} };
+  return { items: buildPractice(practiceIds(learn)).items, cards: {} };
 }
 function Runner({ run, learn, update, onClose, onOpenBook, hidden, guest = false, backRef = { current: null } }) {
   const rs = run.resume || null;
@@ -860,10 +860,10 @@ function Runner({ run, learn, update, onClose, onOpenBook, hidden, guest = false
   const cardFor = (item) => (item && plan.cards && plan.cards[item.uid] && !cardsSeen.current.has(item.uid) ? plan.cards[item.uid] : null);
   const [stage, setStage] = useState(() => (cardFor((rs ? rs.queue : plan.items)[rs ? rs.pos : 0]) ? 'card' : 'work'));
   // карточки перед упражнением идут подряд: шаг, слово, пункт итогов
-  const [cardIdx, setCardIdx] = useState(0);
+  const [cardIdx, setCardIdx] = useState(rs?.cardIdx ?? 0);
   const respRef = useRef(null);
-  const [resp, setResp] = useState(null);
-  const [fb, setFb] = useState(null);
+  const [resp, setResp] = useState(rs?.lastAnswer ?? null);
+  const [fb, setFb] = useState(rs?.lastFeedback ?? null);
   const [sel, setSel] = useState(null);
   // калькулятор расчётного упражнения открыт; на следующем упражнении — снова клавиатура ответа
   const [calcOpen, setCalcOpen] = useState(false);
@@ -926,12 +926,12 @@ function Runner({ run, learn, update, onClose, onOpenBook, hidden, guest = false
     first: rs ? rs.first : {}, hinted: rs ? rs.hinted : {}, solved: new Set(rs ? rs.solved : []),
     itemStart: clock.current.ms, retries: rs ? rs.retries : 0, bonus: rs ? rs.bonus || 0 : 0,
     // «Работа над ошибками»: решённые ошибки снимаются, когда урок пройден целиком (docs/mechanics.md)
-    fixed: new Set(rs ? rs.fixed || [] : []),
+    fixed: new Set(rs?.fixed || []), game: rs?.game,
   });
   /* сохранённый незаконченный урок: обычный — по уроку, «Работа над ошибками» — по юниту, «Повторить ошибки» — одно место
      на всё (пункт владельца 24.11, п. 4: «работу над ошибками нельзя продолжить»: вышли — начиналось заново) */
   const resumeKey = run.mode === 'fix' ? `fix:${run.unitId}` : run.mode === 'practice' ? 'practice' : run.lessonId;
-  const [started, setStarted] = useState(!!rs);
+  const [started, setStarted] = useState(rs ? rs.started !== false : false);
   /* урок — слой поверх страницы: пока он открыт, страница под ним не прокручивается и не
      показывает свой ползунок (на ПК он висел сбоку урока, даже когда прокручивать нечего) */
   useEffect(() => {
@@ -980,7 +980,7 @@ function Runner({ run, learn, update, onClose, onOpenBook, hidden, guest = false
   const cardNow = cardList ? cardList[Math.min(cardIdx, cardList.length - 1)] : null;
   const gameOver = !!fb && !fb.empty;
   const askTarget = cardNow ? 'card' : cur && (!GAME_KINDS.includes(cur.kind) || gameOver) ? 'ex' : null;
-  const askable = askOk && !guest && ['lesson', 'practice', 'fix', 'exam'].includes(run.mode) && !!askTarget;
+  const askable = askOk && !guest && ['lesson', 'practice', 'fix', 'exam', 'try'].includes(run.mode) && !!askTarget;
   /* разговор — один на весь урок (жалоба 01.12, bz-i2: «она не видит контекст, не помнит, что я писал до этого»); о чём
      он сейчас — название карточки или начало условия задания (src/learn-ask.jsx, topic) */
   const [gradePhase, setGradePhase] = useState('');
@@ -1203,24 +1203,27 @@ function Runner({ run, learn, update, onClose, onOpenBook, hidden, guest = false
   };
   const termCtx = useMemo(() => ({ ...noopCtx, onTerm: openTerm }), // eslint-disable-next-line react-hooks/exhaustive-deps
     [orig, fb]);
-  /* урок после первого ответа сохраняется целиком и продолжается с того же места: при выходе
+  /* урок сохраняется с первого шага и продолжается с того же места: при выходе
      крестиком, после каждого ответа и когда страницу закрывают или прячут — закрытый браузер и
      перезагрузка больше не теряют урок (жалоба: «случайно закрыл браузер — всё слетело») */
   const snapshot = () => {
-    if ((run.mode !== 'lesson' && run.mode !== 'fix' && run.mode !== 'practice') || !started || stage === 'done') return;
+    if ((run.mode !== 'lesson' && run.mode !== 'fix' && run.mode !== 'practice') || stage === 'done') return;
     const a = acc.current;
-    const at = fb && !fb.empty ? pos + 1 : pos;
-    if (at >= queue.length) { dropResume(resumeKey); return; }
+    const checked = fb && !fb.empty;
+    const at = checked ? pos + 1 : pos;
+    const lastFeedback = at >= queue.length ? fb : null;
+    if (!queue.length) return;
     saveResume(resumeKey, {
       plan: { items: plan.items, cards: plan.cards, seconds: plan.seconds, diamond }, queue, pos: Math.min(at, queue.length - 1),
-      first: a.first, hinted: a.hinted, solved: [...a.solved], retries: a.retries, elapsed: activeNow(),
-      cardsSeen: [...cardsSeen.current], log, kind: cur ? cur.kind : 'choice', history, bonus: a.bonus, fixed: [...a.fixed],
+      first: a.first, hinted: a.hinted, solved: [...a.solved], retries: a.retries, elapsed: activeNow(), game: a.game,
+      ...(lastFeedback ? { lastFeedback, lastAnswer: resp } : {}),
+      cardsSeen: [...cardsSeen.current], cardIdx: stage === 'card' && !checked ? cardIdx : 0, started, log, kind: cur ? cur.kind : 'choice', history, bonus: a.bonus, fixed: [...a.fixed],
     });
   };
   const snapRef = useRef(snapshot);
   snapRef.current = snapshot;
   // после каждого ответа и шага — свежий снимок
-  useEffect(() => { snapRef.current(); }, [pos, fb, stage, queue.length, started]);
+  useEffect(() => { snapRef.current(); }, [pos, fb, stage, queue.length, started, cardIdx]);
   // страницу закрывают, перезагружают или уводят в фон (телефон) — снимок на самом свежем месте
   useEffect(() => {
     const save = () => snapRef.current();
@@ -1327,7 +1330,7 @@ function Runner({ run, learn, update, onClose, onOpenBook, hidden, guest = false
   };
 
   return (
-    <DsRoot theme={skin ? skinTheme(skin) : dsThemeId()} accent={color} className={`ln-overlay${skin ? ' sk-on' : ''}`} data-testid="lesson" data-mode={run.mode} data-diamond={diamond ? 'true' : undefined} role="dialog" aria-label={title}
+    <DsRoot theme={skin ? skinTheme(skin) : dsThemeId()} accent={color} className={`ln-overlay lesson-ui${skin ? ' sk-on' : ''}`} data-testid="lesson" data-mode={run.mode} data-diamond={diamond ? 'true' : undefined} role="dialog" aria-label={title}
       data-peek={peek && prevShot && stage !== 'done' ? 'true' : undefined} data-skin={skin ? skin.key : undefined} style={{ ...(skin ? skinVars(skin) : null), display: hidden ? 'none' : undefined }}>
       <ArtStyle /><style>{CSS + PLAY_CSS + FEED_CSS + REPORT_CSS + MODEL_CSS + DOMINO_CSS + (sketch ? SKETCH_CSS : '') + (skin ? SKIN_CSS : '')}</style>
       {skin && <LessonSkin id={skin.id} />}
@@ -1392,7 +1395,7 @@ function Runner({ run, learn, update, onClose, onOpenBook, hidden, guest = false
           ложилась на строку «Предыдущая карточка» и флажок (жалоба ученика, mc-sum: «сломана предыдущая карточка с аксессуаром») */}
       {peek && prevShot && stage !== 'done' && (
         <div className="ln-peek" data-testid="lesson-peek-layer" style={{ top: (headRef.current ? headRef.current.offsetHeight : 64) + (deskRef.current && deskRef.current.isConnected ? deskRef.current.offsetHeight : 0) }}>
-          <div className="ln-body"><div className="ln-inner ds-rise" data-testid="lesson-peek" data-type={prevShot.type}>
+          <div className="ln-body"><div className="ln-inner lesson-surface lesson-enter" data-testid="lesson-peek" data-type={prevShot.type}>
             {/* и на прошлой карточке можно пожаловаться: нажали «Дальше» на автомате — вернулись и отметили */}
             <div className="ln-kind ds-eyebrow" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <ArrowLeft size={14} aria-hidden="true" />Предыдущая карточка<span style={{ flex: 1 }} />
@@ -1429,7 +1432,7 @@ function Runner({ run, learn, update, onClose, onOpenBook, hidden, guest = false
         const list = cardFor(cur);
         const c = list[Math.min(cardIdx, list.length - 1)];
         const last = cardIdx >= list.length - 1;
-        const firstStep = lesson && c === lesson.idea;
+        const firstStep = lesson && c.id === lesson.idea?.id;
         const kind = lesson ? lesson.kind : 'intro';
         const heading = firstStep ? bareTitle(lesson.title) : c.title;
         // подпись над карточкой: вид урока на первой, дальше — «шаг», «слово», «итог N из M»
@@ -1448,7 +1451,7 @@ function Runner({ run, learn, update, onClose, onOpenBook, hidden, guest = false
           return (
             <WordDeck key={cur.uid} cards={list} onDone={done}
               body={(inner) => (
-                <div className="ln-body"><div className="ln-inner ds-rise" data-testid="lesson-card" data-style="flash">
+                <div className="ln-body"><div className="ln-inner lesson-surface lesson-enter" data-testid="lesson-card" data-style="flash">
                   <div className="ds-eyebrow" style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
                     <span className="ln-kind" style={{ margin: 0 }}>{LESSON_KIND.words}</span><span style={{ flex: 1 }} />
                     <ReportFlag context={() => stepContext(c, lesson, 'Слова')} />
@@ -1464,7 +1467,7 @@ function Runner({ run, learn, update, onClose, onOpenBook, hidden, guest = false
           return (
             <DiscoverDay key={`${cur.uid}:${c.id}`} card={c} onDone={go}
               body={(inner) => (
-                <div className="ln-body"><div className="ln-inner ds-rise" data-testid="lesson-card" data-style="discover">
+                <div className="ln-body"><div className="ln-inner lesson-surface lesson-enter" data-testid="lesson-card" data-style="discover">
                   <div className="ds-eyebrow" style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
                     <span className="ln-kind" style={{ margin: 0 }}>Откройте сами</span><span style={{ flex: 1 }} />
                     <ReportFlag context={() => stepContext(c, lesson, 'Откройте сами')} />
@@ -1477,7 +1480,7 @@ function Runner({ run, learn, update, onClose, onOpenBook, hidden, guest = false
         }
         return (
           <>
-            <div className="ln-body"><div className="ln-inner ds-rise" data-testid="lesson-card" data-style={kind} key={c.id}>
+            <div className="ln-body"><div className="ln-inner lesson-surface lesson-enter" data-testid="lesson-card" data-style={kind} key={c.id}>
               <div className="ds-eyebrow" style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
                 <span className="ln-kind" style={{ margin: 0 }}>{eyebrow}</span><span style={{ flex: 1 }} />
                 <ReportFlag context={() => stepContext(c, lesson, eyebrow)} />
@@ -1514,7 +1517,7 @@ function Runner({ run, learn, update, onClose, onOpenBook, hidden, guest = false
 
       {!feed && stage === 'work' && inst && (
         <>
-          <div className="ln-body"><div className="ln-inner" ref={shakeRef} key={inst.uid}
+          <div className="ln-body"><div className="ln-inner lesson-surface" ref={shakeRef} key={inst.uid}
             data-testid="ex" data-kind={inst.kind} data-id={inst.id} data-answer={testAnswer(inst)}>
             <div className="ln-kind ds-eyebrow" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               {/* повтор ошибки — одна плашка: у повторённого задания из прошлых уроков «повторение» не дублируем */}
@@ -1533,8 +1536,8 @@ function Runner({ run, learn, update, onClose, onOpenBook, hidden, guest = false
                 <RotateCcw size={16} aria-hidden="true" /> {RETRY_TEXT[inst.fresh] || RETRY_TEXT.same}
               </div>
             )}
-            <ExerciseView inst={inst} ctx={termCtx} resp={resp} setResp={(v) => { setResp(v); if (fb && fb.empty) setFb(null); }} locked={!!fb && !fb.empty} fb={fb && !fb.empty ? fb : null}
-              onSubmit={(v) => doCheck(v)} />
+            <div className="lesson-enter"><ExerciseView inst={inst} ctx={termCtx} resp={resp} setResp={(v) => { setResp(v); if (fb && fb.empty) setFb(null); }} locked={!!fb && !fb.empty} fb={fb && !fb.empty ? fb : null}
+              onSubmit={(v) => doCheck(v)} /></div>
           </div></div>
           <div className={`ln-foot ${fb && !fb.empty ? `fb ${fb.ok ? 'ok' : 'bad'}` : ''}`} data-testid="lesson-foot">
             {fb && !fb.empty ? verdictBar : (
@@ -1611,7 +1614,7 @@ function Runner({ run, learn, update, onClose, onOpenBook, hidden, guest = false
       )}
 
       {stage === 'done' && result && result.tryOn && (
-        <div className="ln-body"><div className="ln-inner" data-testid="try-result">
+        <div className="ln-body"><div className="ln-inner lesson-surface lesson-enter" data-testid="try-result">
           <Card style={{ padding: 0, overflow: 'hidden', textAlign: 'center', position: 'relative' }}>
             <Guilloche height={22} />
             <div style={{ padding: '14px 16px 18px' }}>
@@ -1627,7 +1630,7 @@ function Runner({ run, learn, update, onClose, onOpenBook, hidden, guest = false
         </div></div>
       )}
       {stage === 'done' && result && !result.tryOn && (
-        <div className="ln-body"><div className="ln-inner" data-testid="lesson-result">
+        <div className="ln-body"><div className="ln-inner lesson-surface lesson-enter" data-testid="lesson-result">
           {(run.mode !== 'check' || result.pass) && coinsLive && <CoinShower seed={result.xp + 1} />}
           {/* итоги — как сертификат: гильош по краям, розетка-печать с Инфлей */}
           <Card style={{ padding: 0, overflow: 'hidden', textAlign: 'center', position: 'relative' }}>

@@ -378,7 +378,7 @@ export function finishLesson(s, lessonId, { xp, accuracy, now = Date.now(), coun
   // «Ранняя пташка» и «Сова» — по часам устройства (местное время), а не по UTC: утро у каждого своё
   const hour = new Date(now).getHours();
   const entry = {
-    ...d, l: d.l + (lessonId || extra ? 1 : 0), n: d.n + (fresh || (extra && extra.fresh) ? 1 : 0), p: d.p + ((lessonId || extra) && accuracy >= 100 ? 1 : 0), s: d.s + creditedSeconds(seconds, now),
+    ...d, l: d.l + (lessonId || extra ? 1 : 0), n: d.n + (fresh || (extra && extra.fresh) ? 1 : 0), p: d.p + ((lessonId || extra || mode === 'level') && accuracy >= 100 ? 1 : 0), s: d.s + creditedSeconds(seconds, now),
     g: d.g + (kind === 'game' ? 1 : 0), pr: d.pr + (mode === 'practice' ? 1 : 0), h: d.h | (hour < 8 ? 1 : 0) | (hour >= 22 ? 2 : 0),
   };
   return upd(s, {

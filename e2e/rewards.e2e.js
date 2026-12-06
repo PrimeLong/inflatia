@@ -2,6 +2,7 @@
    Общие помощники — e2e/helpers.js. Запуск одного раздела: npx playwright test e2e/rewards.e2e.js */
 import { test, expect } from '@playwright/test';
 import fs from 'node:fs';
+import { officeFile } from '../src/learn/office-files.js';
 import { RECORDS } from '../src/audio/records.js';
 import {
   openApp, gotoApp, shopTab, openTab, openBook, expectNoSidewaysScroll, accountApi, playLesson, answerExercise, withTestFlag, pathNode, startLesson, installHooks, ACCOUNT,
@@ -728,190 +729,105 @@ test('лавка: младше 16 — без «−30%» и «ещё N дней, 
   expect(errors).toEqual([]);
 });
 
-// пункт владельца 15.11: «в „Протереть“ одно улучшение на твой выбор, чтобы купить и через какое-то время окупить»;
-// 16.11: «улучшение микрофибры должно быть в „Протереть“, на пыльной витрине, а не в самой игре; полосок всё ещё 5»
-test('«Пыльная витрина»: микрофибра — на вкладке «Протереть», 24 монеты; тряпка шире, шесть полосок и шесть витрин в день', async ({ page }) => {
+test('работа в лавке: расследование, последствия и закрытие смены', async ({ page, isMobile }) => {
+  test.setTimeout(90_000);
+  if (isMobile) await page.setViewportSize({ width: 360, height: 768 });
+  await page.clock.setFixedTime(new Date('2026-12-06T12:00:00'));
   await page.addInitScript(() => {
     if (localStorage.getItem('ems-textbook-v1')) return;
     const at = Date.now() - 86400000;
-    localStorage.setItem('ems-textbook-v1', JSON.stringify({ learn: { lessons: { 'sc-i1': { at, runs: 1, best: 90 }, 'sc-i1b': { at, runs: 1, best: 90 } }, coins: { '2026-10-01': 130 } } }));
+    localStorage.setItem('ems-textbook-v1', JSON.stringify({ learn: {
+      lessons: { 'sc-i1': { at, runs: 1, best: 90 }, 'sc-i1b': { at, runs: 1, best: 90 } },
+      coins: { '2026-10-01': 130 }, spent: { '2026-10-01': 108 },
+      owned: { 'dust-cloth': at, 'dust-polish': at, 'dust-log': at },
+    } }));
   });
   const { errors } = await openApp(page, '/', '{}', { tab: 'shop' });
-  await page.getByTestId('shop-tabs').locator('[data-tab="dust"]').click();
-  const shop = page.getByTestId('shop');
-  await expect(shop.getByTestId('dust-polish')).toHaveCount(0);
-  // карточка улучшения — на вкладке, под пыльной витриной; в окне игры её нет
-  const cloth = shop.getByTestId('dust-cloth');
-  await expect(cloth).toHaveAttribute('data-owned', 'false');
-  await expect(cloth).toContainText('Окупится за 12 дней');
-  await expect(shop.getByTestId('dust-dots')).toHaveAttribute('data-total', '5');
-  await expect(shop.getByTestId('dust-dots').locator('i')).toHaveCount(5);
-  const glassSwipe = async (y) => {
-    await shop.getByTestId('dust-open').click();
-    const game = page.getByTestId('dust-game');
-    await expect(game.getByTestId('dust-cloth')).toHaveCount(0);
-    const glass = game.getByTestId('dust-glass');
-    const b = await glass.boundingBox(); await page.mouse.move(b.x + 6, b.y + b.height * y); await page.mouse.down(); await page.mouse.move(b.x + b.width - 6, b.y + b.height * y, { steps: 14 }); await page.mouse.up();
-    const p = Number(await game.getByTestId('dust-percent').getAttribute('data-value'));
-    const hint = await game.getByTestId('dust-hint').textContent();
-    await game.getByTestId('dust-close').click();
-    return { p, hint };
+  await shopTab(page, 'office');
+  const office = page.getByTestId('office');
+  await expect(office).toContainText('108 мон.');
+  await expect(page.getByTestId('shop-tabs')).not.toContainText('Протереть');
+  await expect(office.getByRole('heading', { name: 'Почта на смену' })).toBeVisible();
+
+  const tab = (name) => office.getByRole('button', { name, exact: true }).click();
+  const attach = (label) => office.getByRole('button', { name: `Приложить: ${label}`, exact: true }).click();
+  const order = office.getByRole('group', { name: 'Выбрать распоряжение' });
+  const submit = async (label) => {
+    await order.getByRole('button', { name: label }).click();
+    await office.getByRole('button', { name: 'Поставить штамп', exact: false }).click();
   };
-  const before = await glassSwipe(0.3);
-  expect(before.hint).toContain('из 5');
-  await cloth.getByTestId('dust-cloth-buy').click();
-  await expect(cloth).toHaveAttribute('data-owned', 'true');
-  await expect(cloth).toContainText('Вернула 0 из 24');
-  // полосок — шесть: столько витрин теперь оплачивается в день
-  await expect(shop.getByTestId('dust-dots')).toHaveAttribute('data-total', '6');
-  await expect(shop.getByTestId('dust-dots').locator('i')).toHaveCount(6);
-  const spent = await page.evaluate(() => Object.values(JSON.parse(localStorage.getItem('ems-textbook-v1')).learn.spent || {}).reduce((a, x) => a + x, 0));
-  expect(spent).toBe(24);
-  // та же полоса на свежем стекле — с микрофиброй стёрто заметно больше
-  const after = await glassSwipe(0.3);
-  expect(after.hint).toContain('из 6');
-  expect(after.p).toBeGreaterThan(before.p * 1.25);
-  // второе улучшение — «Полироль»: появляется только после микрофибры (пункт владельца 19.11, п. 11)
-  const polish = shop.getByTestId('dust-polish');
-  await expect(polish).toHaveAttribute('data-owned', 'false');
-  await expect(polish).toContainText('Блестит!');
-  await expect(polish).toContainText('Окупится за 6 дней');
-  await polish.getByTestId('dust-polish-buy').click();
-  await expect(polish).toHaveAttribute('data-owned', 'true');
-  await expect(polish).toContainText('Вернула 0 из 36');
-  // пункт владельца 21.11, п. 7: «эмодзи в витрине полироля слишком близко» — у значка своя плашка, до текста есть зазор
-  for (const card of [shop.getByTestId('dust-cloth'), polish]) {
-    const ico = await card.locator('.dg-cloth-ico').boundingBox(); const txt = await card.locator('b').first().boundingBox();
-    expect(txt.x - (ico.x + ico.width)).toBeGreaterThanOrEqual(10);
-    expect(ico.width).toBeLessThanOrEqual(52);
+  const calculate = async (expression) => {
+    await tab('Расчёт');
+    await office.getByTestId('calc-expr').fill(expression);
+    await office.getByRole('button', { name: 'Записать остаток', exact: true }).click();
+  };
+  const results = [
+    { label: /^Вернуть на правку/, voucher: 'Назначение по договору', tape: true },
+    { label: /^Задержать платёж/, voucher: 'РКО-14', registry: true },
+    { label: /^Провести/, registry: true, tape: true },
+    { label: /^Задержать платёж/, voucher: 'ПКО-12', registry: true, tape: true },
+  ];
+
+  for (let slot = 0; slot < 4; slot += 1) {
+    const file = officeFile('2026-12-06', slot);
+    const plan = results[file.route];
+
+    await office.getByRole('button', { name: 'Открыть дело' }).click();
+    await office.getByRole('button', { name: 'Кто ставил печать?' }).click();
+    await expect(office.getByRole('button', { name: 'Кто ставил печать?' })).toHaveAttribute('aria-pressed', 'true');
+    await tab('Отчёт');
+    await expect(office.getByRole('article', { name: 'Кассовый отчёт' })).toContainText(file.serial);
+
+    if (plan.voucher) {
+      await tab('Выписка');
+      await attach(plan.voucher);
+    }
+    if (plan.registry) {
+      await tab('Реестр');
+      await expect(office.getByRole('img', { name: /печать/ })).toHaveCount(2);
+      await attach('Сверка оттисков');
+    }
+    if (plan.tape) {
+      await calculate(`${file.opening}+${file.income}-${file.expenses}`);
+      await attach('Остаток на ленте');
+    }
+    if (slot === 0) {
+      await submit(/^Задержать платёж/);
+      await expect(office.getByRole('heading', { name: 'Распоряжение отозвано' })).toBeVisible();
+      await expect(office.getByLabel('Ход смены')).toContainText('0 / 4');
+      await shopTab(page, 'showcase');
+      await shopTab(page, 'office');
+      await expect(office.getByRole('heading', { name: 'Распоряжение отозвано' })).toBeVisible();
+      await office.getByRole('button', { name: 'Вернуться к делу' }).click();
+      await expect(office.getByRole('list', { name: 'Приложения' })).toContainText('Остаток на ленте');
+      await expect(office.getByRole('button', { name: 'Кто ставил печать?' })).toHaveAttribute('aria-pressed', 'true');
+
+      await calculate('641');
+      await submit(plan.label);
+      await expect(office.getByLabel('Последствие распоряжения')).toContainText('расходится с кассовым журналом');
+      await office.getByRole('button', { name: 'Вернуться к делу' }).click();
+      await calculate(`${file.opening}+${file.income}-${file.expenses}`);
+    }
+    if (slot === 1) {
+      await office.getByRole('button', { name: 'Снять: Сверка оттисков' }).click();
+      await submit(plan.label);
+      await expect(office.getByLabel('Последствие распоряжения')).toContainText('не подтверждают его целиком');
+      await office.getByRole('button', { name: 'Вернуться к делу' }).click();
+      await tab('Реестр');
+      await attach('Сверка оттисков');
+    }
+
+    await submit(plan.label);
+    await expect(office.getByRole('heading', { name: 'Распоряжение исполнено' })).toBeVisible();
+    await expect(office.getByLabel('Последствие распоряжения')).toContainText('+4 монеты');
+    await tab(slot === 3 ? 'Закрыть смену' : 'Следующее дело');
   }
-  await expect(polish).not.toContainText('мон..');
-  // третье улучшение — «Журнал уборки» (п. 8): после полироли; неделя отметок
-  const log = shop.getByTestId('dust-log');
-  await expect(log).toHaveAttribute('data-owned', 'false');
-  await expect(log).toContainText('по 3 в день');
-  await log.getByTestId('dust-log-buy').click();
-  await expect(log).toHaveAttribute('data-owned', 'true');
-  await expect(log.locator('.dg-log-week i')).toHaveCount(7);
-  await expect(log).toContainText('Вернул 0 из 48');
-  expect(errors).toEqual([]);
-});
-
-test('«Пыльная витрина»: протирка не выделяет текст', async ({ page }) => {
-  await page.addInitScript(() => {
-    if (localStorage.getItem('ems-textbook-v1')) return;
-    localStorage.setItem('ems-textbook-v1', JSON.stringify({ learn: { lessons: { 'sc-i1': { at: Date.now() - 86400000, runs: 1, best: 90 }, 'sc-i1b': { at: Date.now() - 86400000, runs: 1, best: 90 } } } }));
-  });
-  const { errors } = await openApp(page, '/', '{}', { tab: 'shop' });
-  await page.getByTestId('shop-tabs').locator('[data-tab="dust"]').click();
-  await page.getByTestId('shop-dust').getByTestId('dust-open').click();
-  const game = page.getByTestId('dust-game');
-  await expect(game).toHaveAttribute('data-phase', 'play');
-  expect(await game.evaluate((el) => getComputedStyle(el).userSelect)).toBe('none');
-  // тряпка соскользнула со стекла на подпись под ним и прошлась по ней — выделения нет
-  const hint = await game.getByTestId('dust-hint').boundingBox();
-  await page.mouse.move(hint.x + 4, hint.y + hint.height / 2); await page.mouse.down();
-  await page.mouse.move(hint.x + hint.width - 4, hint.y + hint.height / 2, { steps: 12 }); await page.mouse.up();
-  expect(await page.evaluate(() => String(window.getSelection()))).toBe('');
-  expect(errors).toEqual([]);
-});
-
-test('«Пыльная витрина»: тряпка одна — второй палец не стирает (два пальца чистили витрину за секунду)', async ({ page }) => {
-  await page.addInitScript(() => {
-    if (localStorage.getItem('ems-textbook-v1')) return;
-    localStorage.setItem('ems-textbook-v1', JSON.stringify({ learn: { lessons: { 'sc-i1': { at: Date.now() - 86400000, runs: 1, best: 90 }, 'sc-i1b': { at: Date.now() - 86400000, runs: 1, best: 90 } } } }));
-  });
-  const { errors } = await openApp(page, '/', '{}', { tab: 'shop' });
-  await page.getByTestId('shop-tabs').locator('[data-tab="dust"]').click();
-  await page.getByTestId('shop-dust').getByTestId('dust-open').click();
-  const game = page.getByTestId('dust-game');
-  await expect(game).toHaveAttribute('data-phase', 'play');
-  // первый палец стоит в левом краю, второй проходит по правому краю сверху вниз: раньше каждое движение
-  // стирало полосу от одного пальца до другого — веер на полвитрины; теперь стирает только первый
-  await game.getByTestId('dust-glass').evaluate((el) => {
-    const r = el.getBoundingClientRect();
-    const ev = (type, id, x, y) => el.dispatchEvent(new PointerEvent(type, { pointerId: id, pointerType: 'touch', isPrimary: id === 1, clientX: r.left + x * r.width, clientY: r.top + y * r.height, bubbles: true, cancelable: true }));
-    ev('pointerdown', 1, 0.1, 0.5); ev('pointerdown', 2, 0.9, 0.05);
-    for (let k = 0; k <= 30; k += 1) { ev('pointermove', 1, 0.1 + (k % 2) * 0.01, 0.5); ev('pointermove', 2, 0.9, 0.05 + k * 0.03); }
-    ev('pointerup', 2, 0.9, 0.95); ev('pointerup', 1, 0.1, 0.5);
-  });
-  const pct = Number(await game.getByTestId('dust-percent').getAttribute('data-value'));
-  expect(pct).toBeLessThan(8);
-  // а один палец по-прежнему протирает
-  const box = await game.getByTestId('dust-glass').boundingBox();
-  await page.mouse.move(box.x + 10, box.y + box.height * 0.3); await page.mouse.down();
-  await page.mouse.move(box.x + box.width - 10, box.y + box.height * 0.3, { steps: 12 }); await page.mouse.up();
-  await expect.poll(async () => Number(await game.getByTestId('dust-percent').getAttribute('data-value'))).toBeGreaterThan(pct);
-  expect(errors).toEqual([]);
-});
-
-test('лавка: «Пыльная витрина» — тряпкой по стеклу; 90% — засчитано, 2 монеты и «можно дотереть»; 100% — блик; до пяти витрин в день', async ({ page }) => {
-  await page.addInitScript(() => {
-    if (localStorage.getItem('ems-textbook-v1')) return;
-    localStorage.setItem('ems-textbook-v1', JSON.stringify({ learn: { lessons: { 'sc-i1': { at: Date.now() - 86400000, runs: 1, best: 90 }, 'sc-i1b': { at: Date.now() - 86400000, runs: 1, best: 90 } }, coins: { '2026-10-01': 50 } } }));
-  });
-  const { errors } = await openApp(page, '/', '{}', { tab: 'shop' });
-  // своя вкладка лавки «Протереть», а не карточка внизу «Витрины»
-  await expect(page.getByTestId('shop-panel').getByTestId('shop-dust')).toHaveCount(0);
-  await page.getByTestId('shop-tabs').locator('[data-tab="dust"]').click();
-  await expect(page.getByTestId('shop-panel')).toHaveAttribute('data-tab', 'dust');
-  await expect(page.getByTestId('shop-panel')).toContainText('Пыльная витрина');
-  const card = page.getByTestId('shop-dust');
-  await expect(card).toHaveAttribute('data-done', '0');
-  const earnedNow = () => page.evaluate(() => Object.values(JSON.parse(localStorage.getItem('ems-textbook-v1')).learn.coins || {}).reduce((a, x) => a + x, 0));
-  const before = await earnedNow();
-  await card.getByTestId('dust-open').click();
-  const game = page.getByTestId('dust-game');
-  await expect(game).toHaveAttribute('data-phase', 'play');
-  await expect(game.getByTestId('dust-hint')).toContainText('2 монеты');
-  // мазок мышью — часть стекла уже чистая
-  const glass = game.getByTestId('dust-glass');
-  const box = await glass.boundingBox();
-  await page.mouse.move(box.x + 10, box.y + box.height * 0.4);
-  await page.mouse.down();
-  await page.mouse.move(box.x + box.width - 10, box.y + box.height * 0.4, { steps: 16 });
-  await page.mouse.move(box.x + 10, box.y + box.height * 0.42, { steps: 16 });
-  await page.mouse.up();
-  await expect.poll(async () => Number(await game.getByTestId('dust-percent').getAttribute('data-value'))).toBeGreaterThan(0);
-  // остальное — с клавиатуры: Enter протирает полосу за полосой
-  await glass.focus();
-  const enough = game.getByTestId('dust-enough');
-  for (let k = 0; k < 40 && !(await enough.count()); k += 1) await page.keyboard.press('Enter');
-  // 90% — засчитано: монеты сразу, плашка «можно дотереть до 100%», игра идёт дальше
-  await expect(enough).toHaveAttribute('data-paid', '2');
-  await expect(enough).toContainText('+2 монеты');
-  await expect(enough).toContainText('Можно дотереть до 100%');
-  await expect(enough.getByTestId('dust-next')).toBeVisible();
-  await expect(game).toHaveAttribute('data-phase', 'play');
-  const mid = Number(await game.getByTestId('dust-percent').getAttribute('data-value'));
-  expect(mid).toBeGreaterThanOrEqual(90);
-  expect(mid).toBeLessThan(100);
-  // перфекционист дотирает до 100% — блик и «Блестит!», второй раз монеты не платятся
-  for (let k = 0; k < 120 && (await game.getAttribute('data-phase')) === 'play'; k += 1) await page.keyboard.press('Enter');
-  await expect(game.getByTestId('dust-percent')).toHaveAttribute('data-value', '100');
-  const res = game.getByTestId('dust-result');
-  await expect(res).toHaveAttribute('data-paid', '2');
-  await expect(res.getByTestId('dust-coins')).toContainText('+2 монеты');
-  await expect(res).toContainText('ещё 4 из 5');
-  // дождь монет — сразу на всё окно, а не в плашке «Блестит!» (пункт владельца 28.11, п. 6): слой прямо в <body>
-  const shower = page.locator('body > [data-testid="coins"]');
-  await expect(shower).toHaveCount(1);
-  const vp = page.viewportSize();
-  const sb = await shower.boundingBox();
-  expect(Math.round(sb.width)).toBe(vp.width);
-  expect(Math.round(sb.height)).toBe(vp.height);
-  // ещё витрина — снова пыль, проценты с нуля; монеты не обрываются, а гаснут
-  await res.getByTestId('dust-again').click();
-  await expect(page.locator('body > .ds-coins.ds-coins-out')).toHaveCount(1);
-  await expect(page.locator('body > .ds-coins')).toHaveCount(0);
-  await expect(game).toHaveAttribute('data-phase', 'play');
-  await expect(game.getByTestId('dust-percent')).toHaveAttribute('data-value', '0');
-  await game.getByTestId('dust-close').click();
-  await expect(game).toHaveCount(0);
-  await expect(card).toHaveAttribute('data-done', '1');
-  // две монеты витрины (вместе с ними могли прийти и печати, которые ждали расчёта наград)
-  expect(await earnedNow()).toBeGreaterThanOrEqual(before + 2);
-  expect(await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('ems-textbook-v1')).learn.claimed).filter((k) => k.startsWith('dust:')).length)).toBe(1);
+  await expect(office.getByRole('heading', { name: 'Смена закрыта' })).toBeVisible();
+  await expect(office).toContainText('16 монет за смену');
+  await shopTab(page, 'showcase');
+  await shopTab(page, 'office');
+  await expect(office.getByRole('heading', { name: 'Смена закрыта' })).toBeVisible();
+  await expectNoSidewaysScroll(page);
   expect(errors).toEqual([]);
 });
 

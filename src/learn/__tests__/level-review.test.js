@@ -2,7 +2,7 @@
 import { describe, it, expect } from 'vitest';
 import { pathState, buildLevelReview, levelUnits, LEVEL_REVIEW_SIZE, EXERCISES, LEVELS } from '../course.js';
 import { extraLocks } from '../stops.js';
-import { emptyLearn, finishLesson, passUnit, addMistake, normalizeLearn, mergeLearn, finishLevelReview, levelReviewDone, levelConfirmed, LEVEL_REVIEW_OK } from '../../textbook/learn-state.js';
+import { dayOf, emptyLearn, finishLesson, passUnit, addMistake, normalizeLearn, mergeLearn, finishLevelReview, levelReviewDone, levelConfirmed, LEVEL_REVIEW_OK } from '../../textbook/learn-state.js';
 import { runCoins, runKey, COIN } from '../rewards.js';
 import { seeded } from '../../textbook/variants.js';
 
@@ -89,6 +89,11 @@ describe('Путь: новый уровень ждёт большого повт
 });
 
 describe('прогресс и награды', () => {
+  it('повторение без ошибок засчитывается в дневном задании, 99% — нет', () => {
+    const result = (accuracy) => finishLesson(emptyLearn(), null, { xp: 10, accuracy, now: AT, mode: 'level' }).daily[dayOf(AT)];
+    expect(result(100)).toMatchObject({ p: 1, l: 0, n: 0 });
+    expect(result(99)).toMatchObject({ p: 0 });
+  });
   it('80% и выше — уровень подтверждён; лучшая точность и первое прохождение помнятся', () => {
     let s = finishLevelReview(emptyLearn(), 'start', { accuracy: 60, now: 100 });
     expect(levelReviewDone(s, 'start')).toBe(true);

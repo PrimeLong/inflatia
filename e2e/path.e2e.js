@@ -10,6 +10,8 @@ installHooks();
 
 test('путь: карточка урока, «Знакомство» шагами, ошибка и её повтор, итоги, замок следующего урока', async ({ page }) => {
   slowInWebkit();
+  // Набор ежедневных заданий зависит от даты.
+  await page.clock.setFixedTime(new Date('2026-12-06T12:00:00Z'));
   await withTestFlag(page);
   const { errors, external } = await openApp(page, '/', '{}', { tab: 'path' });
   const path = page.getByTestId('path');
@@ -30,16 +32,16 @@ test('путь: карточка урока, «Знакомство» шагам
   // глав «в планах» в Начальном больше нет — «Рынок труда» вышел
   await expect(path.getByTestId('path-soon')).toHaveCount(0);
   // в списке уровней: Начальный открыт, Базовый — с тестом (по Начальному), Средний — после него,
-  // Продвинутый и Профессиональный строятся
+  // Продвинутый закрыт, Профессиональный строится
   await path.getByTestId('level-switch-open').click();
   const picker = page.getByTestId('level-picker');
   expect(await picker.getByTestId('level-pick').evaluateAll((els) => els.map((e) => `${e.dataset.level}:${e.dataset.state}`)))
-    .toEqual(['start:open', 'basic:locked', 'middle:locked', 'advanced:soon', 'pro:soon']);
+    .toEqual(['start:open', 'basic:locked', 'middle:locked', 'advanced:locked', 'pro:soon']);
   await expect(picker.getByTestId('level-pick-test')).toHaveCount(1);
   await expect(picker.locator('[data-testid=level-pick][data-level="basic"]')).toContainText('тест по уровню «Начальный»');
   await expect(picker.locator('[data-testid=level-pick][data-level="basic"]')).toContainText('Рынок · Кофейня · Порт · Банк · Гастроном');
   await expect(picker.locator('[data-testid=level-pick][data-level="middle"]')).toContainText('сначала откройте уровень «Базовый»');
-  await expect(picker.locator('[data-testid=level-pick][data-level="advanced"]')).toContainText('строится');
+  await expect(picker.locator('[data-testid=level-pick][data-level="advanced"]')).toContainText('закрыт');
   await expectNoSidewaysScroll(page);
   await picker.locator('[data-nav="back"]').click();
   await expect(picker).toHaveCount(0);
@@ -70,7 +72,7 @@ test('путь: карточка урока, «Знакомство» шагам
   await openTab(page, 'path');
 
   // «Знакомство»: шаг — вопрос — шаг — вопрос; первое упражнение неверно
-  await startLesson(page, 'sc-i1');
+  await startLesson(page, 'sc-i1', 'Продолжить');
   await page.getByRole('button', { name: 'Понятно' }).click();
   await answerExercise(page, { wrong: true });
   await expect(page.getByTestId('lesson-foot')).toContainText('Правильно:');
@@ -116,7 +118,7 @@ test('путь: карточка урока, «Знакомство» шагам
   await expect(page.getByTestId('goal')).toContainText(/\d+\/10\s*мин/);
   // ошибка ушла в практику (экран «Задания» с Пути), статистика — в «Профиль»
   await openTasks(page);
-  await expect(page.getByTestId('practice-mistakes')).toBeEnabled();
+  await expect(page.getByTestId('practice-mistakes')).toBeDisabled();
   await openTab(page, 'profile');
   // «Мои четыре недели»: календарь и уроки; разбивки по типам упражнений нет
   await expect(page.getByTestId('prof-lessons')).toHaveText('1');
@@ -203,7 +205,7 @@ test('путь: выход после первого ответа — урок �
   await page.getByRole('button', { name: 'Выйти из урока' }).click();
   await expect(page.getByTestId('lesson')).toHaveCount(0);
   // после первого ответа — вопрос с обещанием сохранить прогресс
-  await startLesson(page, 'sd-l3');
+  await startLesson(page, 'sd-l3', 'Продолжить');
   await answerExercise(page);
   await page.getByRole('button', { name: 'Дальше', exact: true }).click();
   await page.getByRole('button', { name: 'Выйти из урока' }).click();
@@ -224,9 +226,9 @@ test('путь: выход после первого ответа — урок �
   await page.getByRole('dialog', { name: 'Выйти из урока?' }).getByRole('button', { name: 'Выйти', exact: true }).click();
   // не продолжили за сутки — урок брошен: только теперь он в «не доведён до конца»
   await page.evaluate(() => {
-    const m = JSON.parse(localStorage.getItem('ems-learn-resume'));
-    Object.values(m).forEach((r) => { r.at -= 25 * 3600 * 1000; });
-    localStorage.setItem('ems-learn-resume', JSON.stringify(m));
+    const progress = JSON.parse(localStorage.getItem('ems-textbook-v1'));
+    Object.values(progress.resumes).forEach((r) => { r.at -= 25 * 3600 * 1000; });
+    localStorage.setItem('ems-textbook-v1', JSON.stringify(progress));
   });
   await gotoApp(page, '/', 'profile');
   await expect(page.getByTestId('prof-calendar')).toBeVisible();
@@ -245,11 +247,9 @@ test('путь: выход после первого ответа — урок �
   }
   await playLesson(page, { wrongAt: [2], mistake: true });
   await page.getByTestId('lesson-result').getByRole('button', { name: 'Дальше', exact: true }).click();
-  // практика: ошибка решается — и уходит из списка
+  // Одной ошибки недостаточно для отдельного урока.
   await openTasks(page);
-  await page.getByTestId('practice-mistakes').click();
-  await playLesson(page);
-  await page.getByTestId('lesson-result').getByRole('button', { name: 'Дальше', exact: true }).click();
+  await expect(page.getByTestId('practice-mistakes')).toContainText('нужно 5 разных задач');
   await expect(page.getByTestId('practice-mistakes')).toBeDisabled();
 
   // проверки юнита у непройденного юнита нет (пункт владельца от 06.11: «доступна проверка юнита, что не пройден, и того,
@@ -261,7 +261,9 @@ test('путь: выход после первого ответа — урок �
   await expect(path.locator('[data-testid="path-unit"][data-unit="supply-demand"]').getByTestId('chest')).toHaveCount(0);
   // «уровня легенды» больше нет: пройденный урок берут на алмазном уровне — задачи и теория сложнее
   await expect(page.getByTestId('unit-legend')).toHaveCount(0);
-  await pathNode(page, 'sd-i1').click();
+  const reviewLesson = pathNode(page, 'sd-i1');
+  await reviewLesson.evaluate((node) => node.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  await reviewLesson.click();
   await expect(page.getByTestId('lesson-sheet').getByTestId('lesson-diamond-info')).toContainText('теория глубже');
   await expect(page.getByTestId('lesson-sheet').getByTestId('lesson-start')).toHaveText('Пройти ещё раз');
   // алмазный уровень — малиновый гранат из тёплой палитры, не холодный синий
@@ -1100,8 +1102,8 @@ test('Путь: тест уровня — сдан, и Путь сразу на 
   await expect(pathNode(page, 'cs-i1')).toHaveAttribute('data-state', 'open');
   await path.getByTestId('level-switch-open').click();
   expect(await picker.getByTestId('level-pick').evaluateAll((els) => els.map((e) => `${e.dataset.level}:${e.dataset.state}`)))
-    .toEqual(['start:done', 'basic:open', 'middle:open', 'advanced:soon', 'pro:soon']);
-  await expect(picker.getByTestId('level-pick-test')).toHaveCount(0);
+    .toEqual(['start:done', 'basic:open', 'middle:open', 'advanced:locked', 'pro:soon']);
+  await expect(picker.getByTestId('level-pick-test')).toHaveCount(1);
   await picker.locator('[data-nav="back"]').click();
   // уровень назад — уроки сданного «Базового» открыты, но пройденными не стали
   await path.getByTestId('level-prev').click();

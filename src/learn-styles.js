@@ -308,28 +308,18 @@ export const TEXTBOOK_CSS = `
   .tb-chtoc-row:hover { background: var(--c-panel); }
   .tb-chtoc-row[aria-current="page"] { font-weight: 700; color: var(--u-ink, var(--c-gold-soft)); cursor: default; }
   .tb-chtoc-row[data-status="draft"] { color: var(--c-muted); }
-  /* ПК (от 1024 px): учебник во весь экран — оглавление в две колонки, у главы слева закреплены
-     оглавление и список разделов */
+  .ln-textbook.wide { max-width: 760px; margin: 0 auto; padding: 6px 16px 40px; }
+  /* На ПК глава занимает свободную ширину рядом с закреплённым оглавлением. */
   @media (min-width: 1024px) {
-    .ln-textbook.wide { max-width: 1240px !important; }
-    .ln-textbook.wide .tbl-parts { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
-    .ln-textbook.wide .tb-ch-grid { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 36px; align-items: start; }
-    /* учебник с увеличенным текстом масштабируется (zoom): высоту панели делим на масштаб, иначе она
-       уходила за низ экрана и «В этой главе» нельзя было докрутить до конца */
+    .ln-textbook.wide { max-width: 100%; padding-inline: clamp(16px, 2.3vw, 42px); box-sizing: border-box; }
+    .ln-textbook.wide .tbl { max-width: none; }
+    .ln-textbook.wide .tb-ch-grid { display: grid; grid-template-columns: clamp(205px, 19vw, 280px) minmax(0, 1fr); gap: clamp(16px, 2.3vw, 36px); align-items: start; }
     .ln-textbook.wide .tb-ch-aside { position: sticky; top: calc(64px / var(--tb-zoom, 1)); max-height: calc((100vh - 96px) / var(--tb-zoom, 1)); overflow: auto; overscroll-behavior: contain; }
-    /* строка главы — не шире 75 знаков (docs/mechanics.md, «Учебник: чтение главы»; пункт владельца 13.11): колонка
-       текста 33em при шрифте 18 px — в среднем 67 знаков, самая длинная строка — до 75. Раньше колонка была 860 px
-       при 16 px — в среднем 109 знаков в строке, глаз терял начало следующей. Ширина в em: с размером текста (A− / A+) число знаков в строке не меняется */
-    .ln-textbook.wide .tb-ch-main { max-width: 33em; }
-    /* оглавление свёрнуто — узкая полоска с кнопкой, глава шире (пункт владельца 09.11) */
     .ln-textbook.wide .tb-ch-grid.folded { grid-template-columns: 44px minmax(0, 1fr); }
-    /* «Повторение» на ПК — колонкой посередине, как глава (пункт владельца 15.11: «повторение в учебнике съехало вправо»):
-       на строке во всю ширину метка «была ошибка», флажок и «Убрать из повторения» уезжали к правому краю экрана */
-    .ln-textbook.wide [data-testid="review-page"] { max-width: 860px; margin: 0 auto; }
-    .ln-textbook.wide .tb-ch-grid.folded .tb-ch-main { max-width: 33em; margin: 0 auto; width: 100%; }
     .ln-textbook.wide .tb-body { font-size: 16px; }
     .ln-textbook.wide .tb-ch-main.tb-body { font-size: 18px; }
   }
+  @media (min-width: 1180px) { .ln-textbook.wide .tbl-parts { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; } }
   /* ОГЛАВЛЕНИЕ КАК В КНИГЕ (пункт владельца 19.11, п. 3: «мне теперь ещё больше не нравится оглавление» — карточки 18.11
      читались как плитка приложений). Одна колонка для чтения: заголовок «Оглавление» антиквой и строка итогов; закладка
      «Продолжить чтение»; уровни — части книги («Уровень 2 · Базовый» и пояснение курсивом); главы — строками: номер антиквой
@@ -371,7 +361,6 @@ export const TEXTBOOK_CSS = `
   .tbl-chs .tbl-ch.locked .tbl-no { font-size: 16px; padding-top: 3px; color: var(--ds-ink3); }
   .tbl-part:not(.locked) .tbl-ch.locked { opacity: .62; }
   @media (max-width: 520px) { .tbl-chs .tbl-ch { grid-template-columns: 28px minmax(0, 1fr); gap: 10px; } .tbl-chs .tbl-no { font-size: 19px; } .tbl-chs .tbl-ch-title { font-size: 16px; } .tbl-dots { display: none; } .tbl-ch-line { justify-content: space-between; } }
-  @media (min-width: 1024px) { .ln-textbook.wide .tbl-parts { grid-template-columns: 1fr; } }
   /* РЕДИЗАЙН ОГЛАВЛЕНИЯ (пункт владельца 30.11, п. 10: «сделай редизайн учебника»). Главы — по-прежнему строками «как в книге»,
      без карточек (решение владельца 19.11, п. 3); новое: уровень — заголовком с медальоном номера в цвете уровня, сводка
      «главы · задачи» — плашками, у каждой главы — медальон номера в цвете юнита и полоса пройденного во всю строку */
@@ -403,7 +392,6 @@ export const TEXTBOOK_CSS = `
     .ln-textbook.wide .tb-cover-art svg { width: 60px; height: 60px; }
     .ln-textbook.wide .tb-cover-title { font-size: 22px; margin: 2px 0 6px; }
     .ln-textbook.wide .tb-cover { margin-bottom: 12px; }
-    .ln-textbook.wide .tb-ch-grid { grid-template-columns: 250px minmax(0, 1fr); gap: 28px; }
     .ln-textbook.wide .tb-ch-main { margin: 0 auto; width: 100%; }
     .ln-textbook.wide .tb-chtoc { border: 0; background: none; padding: 0 0 0 2px; }
     .ln-textbook.wide .tb-chtoc .tb-secnav-head { font-weight: 800; letter-spacing: .12em; }
@@ -434,6 +422,52 @@ export const TEXTBOOK_CSS = `
     .tb-ch-aside .tb-secnav-row { display: inline-flex; width: auto; gap: 6px; padding: 7px 12px 7px 7px; border: 1px solid var(--c-border); border-radius: 999px; background: var(--c-panel); white-space: nowrap; font-size: 13.5px; }
     .tb-ch-aside .tb-secnav-list li:first-child .tb-secnav-row { border-top: 1px solid var(--c-border); }
     .tb-ch-aside .tb-secnav-min { font-size: 12px; }
+  }
+
+  /* Учебник: обложка главы, поля для чтения и общая табличка оглавления. */
+  .tbl .tbl-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px 18px;
+    margin-bottom: 16px; padding: 16px 18px; border: 1px solid var(--ds-rule); border-radius: 18px; background: var(--ds-card); }
+  .tbl .tbl-title { margin: 0; color: var(--ds-ink); font: 700 clamp(25px, 4vw, 34px)/1.1 var(--ds-head); grid-column: 1 / -1; }
+  .tbl .tbl-head .tbl-stats { padding: 0; border: 0; justify-content: flex-start; }
+  .tbl .tbl-head .tb-lab-entry { justify-self: start; }
+  .tbl .tbl-chs { border: 1px solid var(--ds-rule); border-radius: 16px; background: var(--ds-card); }
+  .tbl .tbl-chs .tbl-ch { padding-inline: 13px; transition: background-color .18s ease; }
+  .tbl .tbl-chs .tbl-ch:first-child { border-radius: 15px 15px 0 0; }
+  .tbl .tbl-chs .tbl-ch:last-child { border-bottom: 0; border-radius: 0 0 15px 15px; }
+  .tbl .tbl-chs .tbl-ch:only-child { border-radius: 15px; }
+  .tb-reader-chapter .tb-cover { border-color: color-mix(in srgb, var(--u) 26%, var(--ds-rule)); margin-bottom: 18px;
+    background: radial-gradient(ellipse at 100% 0%, color-mix(in srgb, var(--u) 19%, transparent), transparent 72%), var(--ds-card); }
+  .tb-reader-chapter .tb-cover-band { background: transparent; height: 9px; opacity: .65; }
+  .tb-reader-chapter .tb-cover-copy { min-width: 0; }
+  .tb-reader-chapter .tb-cover-summary { margin: 2px 0 12px; max-width: 54ch; text-wrap: pretty; color: var(--ds-ink2); font-size: .96rem; line-height: 1.45; }
+  .tb-reader-chapter .tb-cover-meta { gap: 8px 13px; }
+  .tb-reader-chapter .tb-cover-meta span { padding: 0; background: transparent; border: 0; }
+  .tb-reader-chapter .tb-ch-grid .tb-ch-main { min-width: 0; box-sizing: border-box; line-height: 1.65;
+    padding: 6px clamp(12px, 2vw, 28px) 16px; background: var(--ds-card); border: 1px solid var(--ds-rule); border-radius: 16px; }
+  .tb-reader-chapter .tb-ch-main > h2 { margin: 32px 0 12px; padding-top: 14px; border-top: 1px solid var(--ds-rule);
+    font: 700 clamp(1.25em, 2.2vw, 1.55em)/1.18 var(--ds-head); color: var(--ds-ink); text-wrap: balance; }
+  .tb-reader-chapter .tb-ch-main > h2:first-child { margin-top: 5px; border-top: 0; }
+  .tb-reader-chapter .tb-ch-main > p { margin-block: 0 1em; }
+  .tb-reader-chapter .tb-ch-main > .tb-key,
+  .tb-reader-chapter .tb-ch-main > .tb-box { border-radius: 12px; }
+  .tb-reader-chapter .tb-secnav-row { transition: background-color .18s ease; }
+  .tb-reader-chapter .tb-secnav-row:hover { background: color-mix(in srgb, var(--book-accent) 10%, var(--ds-card)); }
+  @media (min-width: 1024px) {
+    .ln-textbook.wide .tb-reader-chapter .tb-cover-in { padding-block: 16px; column-gap: 18px; }
+    .ln-textbook.wide .tb-reader-chapter .tb-cover-title { font-size: clamp(24px, 3vw, 36px); }
+    .ln-textbook.wide .tb-reader-chapter .tb-cover-art { align-self: start; margin-top: 8px; }
+  }
+  @media (max-width: 600px) {
+    .tbl .tbl-head { grid-template-columns: minmax(0, 1fr); padding: 13px; }
+    .tbl .tbl-chs .tbl-ch { padding-inline: 9px; }
+    .tb-reader-chapter .tb-cover-summary { font-size: .88rem; }
+    .tb-reader-chapter .tb-cover-in { grid-template-columns: minmax(0, 1fr) 52px; gap: 8px; }
+    .tb-reader-chapter .tb-cover-art { align-self: start; width: 48px; height: 48px; margin-top: 5px; }
+    .tb-reader-chapter .tb-cover-art svg { width: 44px; height: 44px; }
+    .tb-reader-chapter .tb-ch-grid .tb-ch-main { padding-inline: 10px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .tbl .tbl-chs .tbl-ch, .tb-reader-chapter .tb-secnav-row { transition: none; }
   }
 `;
 
@@ -747,6 +781,9 @@ export const DOMINO_CSS = `
   .lm-deck { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-top: 6px; }
   .lm-card { font: 14.5px/1.3 var(--ds-sans); text-align: left; padding: 9px 11px; border-radius: 4px; border: 1px solid var(--ds-rule2); border-bottom-width: 2px; background: var(--ds-card); color: var(--ds-ink); cursor: pointer; max-width: 100%; }
   .lm-card:disabled { cursor: default; }
+  .lm-mark-mode { margin: 2px 0 8px; }
+  .lm-mark-help { margin: 0 0 8px; font-size: 13px; }
+  .lm-card[data-crossed] { text-decoration: line-through; color: var(--ds-ink3); border-style: dashed; }
   .lm-card.gone { text-decoration: line-through; color: var(--ds-ink3); background: none; border-style: dashed; }
   .lm-done { border-left: 3px solid var(--ds-ok); background: var(--ds-ok-bg); color: var(--ds-ok-ink); font-weight: 700; padding: 8px 10px; font-size: 15px; margin: 6px 0; }
   .lm-why { border-left: 3px solid var(--ds-sel-rule); background: color-mix(in srgb, var(--ds-sel-rule) 12%, var(--ds-card)); padding: 8px 10px; font-size: 14.5px; line-height: 1.4; margin: 6px 0; }

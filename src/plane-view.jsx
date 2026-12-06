@@ -43,6 +43,8 @@ const CSS = `
   .pv-btn.wide { width: auto; padding: 0 12px; gap: 6px; display: inline-flex; align-items: center; font: 600 13px var(--ds-sans, sans-serif); }
   .pv-stage { position: relative; flex: 1; min-height: 0; overflow: hidden; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; overscroll-behavior: contain;
     border-top: 1px solid var(--ds-rule2, #d9cdb8); border-bottom: 1px solid var(--ds-rule2, #d9cdb8); background: var(--ds-card, #fff); }
+  .pv.pv-inline { position: relative; inset: auto; z-index: auto; padding: 0; border: 1px solid var(--ds-rule2); border-radius: 12px; overflow: hidden; }
+  .pv-inline .pv-stage { min-height: clamp(258px, 38vw, 370px); touch-action: pan-y; }
   .pv-stage.dragging { cursor: grabbing; }
   .pv-stage.drawing { cursor: crosshair; }
   .pv-stage svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
@@ -130,9 +132,10 @@ const numOf = (v) => { const n = Number(String(v).replace(/\s/g, '').replace(','
    нет числовой плоскости, как в разборе»): касание одним пальцем или мышью — рисование (draw.down → true), щипок, средняя
    кнопка и режим «Двигать» (draw.hand) — сдвиг и масштаб; draw.overlay(P) — точки, линии и мазки ученика поверх графика.
    side — своя боковая панель (задание и кнопки) вместо ползунков модели. */
-export function PlaneViewer({ title, scene: scene0, caption = null, from = null, model = null, focus = null, report = null, onClose, draw = null, side = null, closeLabel = 'Закрыть', closeTestid = 'plane-close', snap = null }) {
+export function PlaneViewer({ title, scene: scene0, caption = null, from = null, model = null, focus = null, report = null, onClose, draw = null, side = null, closeLabel = 'Закрыть', closeTestid = 'plane-close', snap = null, inline = false, values = null }) {
   // живая модель: значения ползунков, сцена по ним; сцена «как было» — по исходным
-  const [vals, setVals] = useState(() => (model ? { ...model.values } : null));
+  const [internalValues, setVals] = useState(() => (model ? { ...model.values } : null));
+  const vals = values ?? internalValues;
   /* Замечание владельца 18.11, вечер: «анимаций нет, когда дёргаешь ползунки». Ползунок встаёт сразу, а модель
      догоняет его плавно: показанные значения (shown) тянутся к выбранным за ~0,3 с — кривые переезжают, точки
      равновесия скользят, числа справа бегут. «Как было» возвращает так же плавно. */
@@ -206,6 +209,7 @@ export function PlaneViewer({ title, scene: scene0, caption = null, from = null,
   }, []);
   // Esc закрывает только просмотр; страница под слоем не прокручивается; фокус — на крестик
   useEffect(() => {
+    if (inline) return () => cancelAnimationFrame(anim.current);
     const prev = document.activeElement;
     // открыта шторка жалобы — Esc закрывает её, а не плоскость
     const esc = (e) => { if (e.key === 'Escape' && !document.querySelector('.ln-report-root')) { e.stopImmediatePropagation(); e.stopPropagation(); onClose(); } };
@@ -213,12 +217,13 @@ export function PlaneViewer({ title, scene: scene0, caption = null, from = null,
     const over = document.body.style.overflow; document.body.style.overflow = 'hidden';
     if (closeBtn.current) closeBtn.current.focus({ preventScroll: true });
     return () => { window.removeEventListener('keydown', esc, true); document.body.style.overflow = over; cancelAnimationFrame(anim.current); if (prev && prev.focus) { try { prev.focus({ preventScroll: true }); } catch { /* нет элемента */ } } };
-  }, [onClose]);
+  }, [onClose, inline]);
   const local = (e) => { const r = stage.current.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
   // колёсико — к курсору (Shift — только x, Alt — только y); жест тачпада Safari
   useEffect(() => {
     const st = stage.current; if (!st) return undefined;
     const wheel = (e) => {
+      if (inline && !e.ctrlKey && !e.metaKey) return;
       e.preventDefault(); stopGlide();
       const { w, h } = sizeRef.current; if (!w) return;
       const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY; const p = local(e);
@@ -312,16 +317,16 @@ export function PlaneViewer({ title, scene: scene0, caption = null, from = null,
   const halo = { stroke: 'var(--ds-card, #fff)', strokeWidth: 4, paintOrder: 'stroke', strokeLinejoin: 'round' };
   const level = zoomLevel(fit.current, v);
 
-  return createPortal(
-    <div className={`pv ${theme.className}`} data-skin={skin || undefined} style={(!skin && theme.style) || undefined} role="dialog" aria-modal="true" aria-label={`${title} — числовая плоскость`} data-testid="plane-view">
+  const viewer = (
+    <div className={`pv ${inline ? 'pv-inline' : theme.className}`} data-skin={skin || undefined} style={(!skin && theme.style) || undefined} role={inline ? "group" : "dialog"} aria-modal={inline ? undefined : true} aria-label={`${title} — числовая плоскость`} data-testid="plane-view">
       <style>{CSS}</style>
-      <div className="pv-head">
+      {!inline && <div className="pv-head">
         <div className="pv-title">{title}</div>
         {/* флажок жалобы (замечание владельца 18.11, вечер, п. 3): шаг, график и значения ползунков уходят в жалобу */}
         <span className="pv-flag"><ReportFlag withText text="Ошибка?" testid="plane-report" reasons={EXPLAIN_REASONS} sub="Что не так на графике? Название, шаг и положение ползунков приложатся сами."
           context={() => ({ ...(report ? report() : { screen: 'plane' }), page: `на весь экран: ${title}`.slice(0, 200), ...(vals ? { numbers: JSON.stringify(Object.fromEntries(Object.entries(vals).map(([k, x]) => [k, Math.round(x * 100) / 100]))) } : {}) })} /></span>
         <button ref={closeBtn} type="button" className="pv-btn" aria-label={closeLabel} title={closeLabel} data-testid={closeTestid} onClick={() => { Audio.play('paper'); onClose(); }}><X size={18} /></button>
-      </div>
+      </div>}
       <div className="pv-body">
       <div ref={stage} className={`pv-stage${dragging ? ' dragging' : ''}${draw && !draw.hand ? ' drawing' : ''}`} tabIndex={0} aria-label="График: двигайте и приближайте. Стрелки — сдвиг, плюс и минус — масштаб, ноль — вписать"
         data-testid="plane-stage" data-x0={v.x0} data-x1={v.x1} data-y0={v.y0} data-y1={v.y1} data-step-x={sxStep} data-step-y={syStep}
@@ -340,16 +345,16 @@ export function PlaneViewer({ title, scene: scene0, caption = null, from = null,
             {(scene.rects || []).map((r, i) => <rect key={`r${i}`} x={P.x(r.x0)} y={P.y(r.y1)} width={Math.max(0, P.x(r.x1) - P.x(r.x0))} height={Math.max(0, P.y(r.y0) - P.y(r.y1))} fill={col(r.tone === 'rust' ? 'rust' : 'gold')} fillOpacity=".18" />)}
             {(scene.polys || []).map((g, i) => <path key={`p${i}`} className="pv-fadein" d={`${path(g.points)} Z`} fill={col(g.tone || 'gold')} fillOpacity=".2" />)}
             {/* «как было»: исходные кривые бледным пунктиром, когда модель сдвинули ползунками */}
-            {changed && (base.curves || []).filter((c) => ((c.points && c.points.length > 1) || c.fn) && !c.ghost).map((c) => <path key={`was${c.id}`} d={piecePath(pieces(c))} fill="none" stroke={col(c.color)} strokeWidth="2" strokeOpacity=".32" strokeDasharray="6 6" data-testid="plane-was" />)}
+            {!inline && changed && (base.curves || []).filter((c) => ((c.points && c.points.length > 1) || c.fn) && !c.ghost).map((c) => <path key={`was${c.id}`} d={piecePath(pieces(c))} fill="none" stroke={col(c.color)} strokeWidth="2" strokeOpacity=".32" strokeDasharray="6 6" data-testid="plane-was" />)}
             {curves.map(({ c, parts }) => {
               const dim = focus && focus.size && !focus.has(c.id);
               if (!parts.length) return null;
-              return <path key={c.id} d={piecePath(parts)} pathLength={drawn ? undefined : 1} className={drawn ? undefined : 'pv-draw'} fill="none" stroke={col(c.color)} strokeWidth={c.ghost ? 2 : dim ? 2.2 : 3.4} strokeOpacity={c.ghost ? 0.4 : dim ? 0.35 : 1} strokeDasharray={c.dashed || c.ghost ? '7 6' : undefined} strokeLinecap="round" strokeLinejoin="round" data-testid="plane-curve" data-curve={c.id} data-focus={focus && focus.has(c.id) ? 'true' : undefined} />;
+              return <path key={c.id} d={piecePath(parts)} pathLength={drawn && !inline ? undefined : 1} className={drawn && !inline ? undefined : 'pv-draw'} fill="none" stroke={col(c.color)} strokeWidth={c.ghost ? 2 : dim ? 2.2 : 3.4} strokeOpacity={c.ghost ? 0.4 : dim ? 0.35 : 1} strokeDasharray={c.dashed || c.ghost ? '7 6' : undefined} strokeLinecap="round" strokeLinejoin="round" data-testid="plane-curve" data-curve={c.id} data-focus={focus && focus.has(c.id) ? 'true' : undefined} />;
             })}
             {(scene.points || []).filter((q) => q.guide).map((q, i) => (
               <g key={`gd${i}`} stroke="var(--pv-axis)" strokeDasharray="4 5" strokeWidth="1.2"><line x1={P.x(q.x)} x2={P.x(q.x)} y1={P.y(q.y)} y2={P.y(0)} /><line x1={P.x(0)} x2={P.x(q.x)} y1={P.y(q.y)} y2={P.y(q.y)} /></g>
             ))}
-            {(scene.points || []).map((q, i) => <circle key={`pt${i}`} cx={P.x(q.x)} cy={P.y(q.y)} r={q.small ? 4.5 : 6.5} fill="var(--ds-card, #fff)" stroke="var(--pv-gold)" strokeWidth="2.6" />)}
+            {(scene.points || []).map((q, i) => <circle key={`pt${i}`} cx={P.x(q.x)} cy={P.y(q.y)} r={q.small ? 4.5 : 6.5} fill="var(--ds-card, #fff)" stroke={col(q.color)} strokeWidth="2.6" />)}
             {/* подписи: деления — у осей (или у края экрана), названия осей — в углах */}
             {xt.filter((t) => Math.abs(t) > 1e-12 || P.x(0) < 8 || P.x(0) > w - 8).map((t) => <text key={`tx${t}`} x={P.x(t)} y={axY + 15} fontSize="12.5" fill="var(--ds-ink3, #888)" textAnchor="middle" {...halo}>{fmtPlane(t, sxStep)}</text>)}
             {yt.filter((t) => Math.abs(t) > 1e-12).map((t) => <text key={`ty${t}`} x={axX - 6 < 40 ? axX + 6 : axX - 6} y={P.y(t) + 4} fontSize="12.5" fill="var(--ds-ink3, #888)" textAnchor={axX - 6 < 40 ? 'start' : 'end'} {...halo}>{fmtPlane(t, syStep)}</text>)}
@@ -380,10 +385,10 @@ export function PlaneViewer({ title, scene: scene0, caption = null, from = null,
             {scene.xLabel || 'x'} <b>{fmtPlane(read.x, sxStep / 10)}</b> · {scene.yLabel || 'y'} <b>{fmtPlane(read.y, syStep / 10)}</b>
           </div>
         )}
-        <div className="pv-hint">{draw ? (draw.hand ? 'тяните — двигать · колёсико или щипок — масштаб' : 'касание — точка · двумя пальцами или колёсиком — двигать и масштаб') : 'тяните — двигать · колёсико или щипок — масштаб'}</div>
+        {!inline && <div className="pv-hint">{draw ? (draw.hand ? 'тяните — двигать · колёсико или щипок — масштаб' : 'касание — точка · двумя пальцами или колёсиком — двигать и масштаб') : 'тяните — двигать · колёсико или щипок — масштаб'}</div>}
       </div>
       {side && <aside className="pv-side pv-side-draw" data-testid="plane-side" aria-label="Задание">{side}</aside>}
-      {!side && (model || (scene.readout && scene.readout.length) || caption) && (
+      {!inline && !side && (model || (scene.readout && scene.readout.length) || caption) && (
         <aside className={`pv-side${sideOpen ? '' : ' closed'}`} data-testid="plane-side" aria-label="Модель графика">
           <div className="pv-side-t"><span className="pv-side-name">{model ? 'Меняйте модель' : 'Значения'}</span>
             <button type="button" className="pv-btn wide" style={{ height: 30 }} data-testid="plane-side-toggle" aria-expanded={sideOpen} onClick={() => setSideOpen((o) => !o)}>{sideOpen ? 'Свернуть' : 'Модель'}</button>
@@ -425,7 +430,7 @@ export function PlaneViewer({ title, scene: scene0, caption = null, from = null,
         <button type="button" className="pv-btn" aria-label="Приблизить" data-testid="plane-in" onClick={() => zoomBy(1.6)}><Plus size={18} /></button>
         <button type="button" className="pv-btn wide" data-testid="plane-fit" onClick={fitAll}><Maximize2 size={15} aria-hidden="true" />Вписать</button>
       </div>
-    </div>,
-    document.body,
+    </div>
   );
+  return inline ? viewer : createPortal(viewer, document.body);
 }

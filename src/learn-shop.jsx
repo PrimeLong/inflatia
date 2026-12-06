@@ -6,7 +6,7 @@ import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { trackDaily } from './lib/client.js';
 import { loadAccount } from './account.jsx';
 import { noScarcity } from './lib/age.js';
-import { ShieldCheck, Check, Coins, TrendingUp, TrendingDown, Minus, Gem, Zap, Ghost, Crown, Lock, Plus, Store, Palette, Shirt, PiggyBank, ChevronDown, Sparkles, Play, Pause, Eye } from 'lucide-react';
+import { ShieldCheck, Check, Coins, TrendingUp, TrendingDown, Minus, Gem, Zap, Ghost, Crown, Lock, Plus, Store, Palette, Shirt, PiggyBank, ChevronDown, Stamp, Play, Pause, Eye } from 'lucide-react';
 import { Audio } from './MacroSimulator.jsx';
 import { Mascot } from './mascot.jsx';
 import { Button, Card, Heading } from './ds.jsx';
@@ -55,15 +55,12 @@ export function GardenLoading() {
     </div>
   );
 }
-const DustGame = React.lazy(() => import('./learn-dust.jsx'));
+const Office = React.lazy(() => import('./learn-office.jsx'));
 import {
   balance, rateOn, rateHistory, priceOf, crownsOn, inflationInfo, buy, setWear, outfitOf, deskOf, themeOf, FREEZE, BOOST, ASK_PACK, WARDROBE, OUTFIT_BY_ID, SLOT_LABEL, shopDay, boostActive, DEAL_OFF,
-  policyInfo, takePolicy, cancelPolicy, PREMIUM, coinsWord, plural, hasClaim, PIGGY, piggyState, piggyPut, piggyTake, piggyAdd, topupRate, piggyValue, forgone, REAL_RATE, realCurve, weekRate,
+  policyInfo, takePolicy, cancelPolicy, PREMIUM, coinsWord, plural, PIGGY, piggyState, piggyPut, piggyTake, piggyAdd, topupRate, piggyValue, forgone, REAL_RATE, realCurve, weekRate,
   yearGrowth, rewardInfo,
 } from './learn/rewards.js';
-import { Rag, PolishBottle, CleanLog } from './learn-rag.jsx';
-import { DUST, dustDone, dustItem, dustPerDay, CLOTH, hasCloth, buyCloth, clothReturn, clothPaybackDays, POLISH, hasPolish, buyPolish, polishReturn, polishPaybackDays,
-  LOG, hasLog, buyLog, logReturn, logStreak, logKey, logPaybackDays } from './learn/dust.js';
 import { createPreview, PREVIEW } from './learn/record-preview.js';
 import { buyAskPack } from './ask-pack.js';
 import { dayOf, addDays, dayStart, ownedFreezes, rolloverLocal } from './textbook/learn-state.js';
@@ -388,165 +385,13 @@ function Wardrobe({ learn, wear, onWear }) {
   );
 }
 
-/* «Пыльная витрина» — карточка мини-игры на «Витрине» (src/learn-dust.jsx): окошко в пыли с протёртой
-   полосой, сколько витрин оплачено сегодня и кнопка «Протереть» */
-const DUST_CSS = `
-  .sh-dust { display: flex; align-items: center; gap: 14px; margin: 4px 0 18px; padding: 14px; border-radius: 20px; color: #F6EEE2; position: relative; overflow: hidden;
-    background: radial-gradient(120% 120% at 0% 0%, #4A3628, #21180F 70%); box-shadow: 0 16px 30px -22px rgba(0,0,0,.8); }
-  .sh-dust-win { position: relative; flex: none; width: 74px; height: 92px; border-radius: 12px; padding: 5px; background: linear-gradient(145deg, #E2C084, #8A6532 40%, #D9B97D 60%, #6E4B22); }
-  .sh-dust-win > div { position: relative; width: 100%; height: 100%; border-radius: 8px; overflow: hidden; display: grid; place-items: end center; padding-bottom: 6px;
-    background: radial-gradient(80% 60% at 50% 30%, #FFF8E8, #C6A472); }
-  .sh-dust-win > div::after { content: ''; position: absolute; inset: 0; background:
-      radial-gradient(circle at 20% 30%, rgba(120,108,90,.35) 0 2px, transparent 3px) 0 0 / 9px 11px,
-      linear-gradient(rgba(176,164,144,.88), rgba(150,138,118,.92));
-    -webkit-mask: linear-gradient(118deg, #000 30%, transparent 36%, transparent 52%, #000 60%); mask: linear-gradient(118deg, #000 30%, transparent 36%, transparent 52%, #000 60%);
-    animation: sh-dust-wipe 3.6s ease-in-out infinite; }
-  @keyframes sh-dust-wipe { 0%, 100% { -webkit-mask-position: 0 0; mask-position: 0 0; } 50% { -webkit-mask-position: 12px 0; mask-position: 12px 0; } }
-  .sh-dust-t { flex: 1; min-width: 0; }
-  .sh-dust-t b { display: block; font: 700 17px var(--ds-head); }
-  .sh-dust-t span { display: block; margin-top: 3px; font: 500 13.5px/1.4 var(--ds-sans); color: rgba(246,238,226,.78); }
-  .sh-dust-dots { display: flex; gap: 5px; margin-top: 8px; }
-  .sh-dust-dots i { width: 22px; height: 6px; border-radius: 3px; background: rgba(246,238,226,.18); }
-  .sh-dust-dots i.on { background: #F3D98E; }
-  .sh-dust .ds-btn { flex: none; }
-  @media (max-width: 420px) { .sh-dust { flex-wrap: wrap; } .sh-dust .ds-btn { width: 100%; } }
-  @media (prefers-reduced-motion: reduce) { .sh-dust-win > div::after { animation: none; } }
-`;
-const CLOTH_CSS = `
-  .dg-cloth { display: flex; align-items: center; gap: 12px; margin-top: 12px; padding: 12px 14px; border-radius: 18px; text-align: left; font: 14px/1.4 var(--ds-sans, sans-serif);
-    background: color-mix(in srgb, #3B8DB0 12%, var(--ds-card)); border: 1px solid color-mix(in srgb, #3B8DB0 35%, var(--ds-rule2)); color: var(--ds-ink); }
-  .dg-cloth b { font-weight: 800; }
-  .dg-cloth[data-owned="true"] { background: color-mix(in srgb, var(--ds-ok, #2B8A5E) 12%, var(--ds-card)); border-color: color-mix(in srgb, var(--ds-ok, #2B8A5E) 40%, var(--ds-rule2)); }
-  .dg-cloth-ico { flex: none; width: 50px; margin-right: 4px; } .dg-cloth-ico svg { width: 50px; height: auto; display: block; }
-  .dg-log-week { display: flex; gap: 4px; margin-top: 6px; }
-  .dg-log-week i { width: 14px; height: 14px; border-radius: 4px; background: color-mix(in srgb, var(--ds-ink) 10%, transparent); }
-  .dg-log-week i.on { background: #2E8A5B; } .dg-log-week i.now { box-shadow: inset 0 0 0 1.5px #2E8A5B; }
-  .dg-cloth-msg { margin-top: 4px; color: var(--ds-bad, #B03A2E); font-size: 13px; }
-  .dg-cloth .ds-btn { flex: none; width: auto; }
-`;
-
-/* улучшение «Микрофибра» (src/learn/dust.js, CLOTH): купить — шире тряпка и шестая витрина в день; куплено — сколько
-   уже вернула из цены. Стоит на вкладке «Протереть», под карточкой пыльной витрины, а не в окне игры (пункт владельца 16.11) */
-function ClothCard({ learn, update }) {
-  const [msg, setMsg] = useState(null);
-  const own = hasCloth(learn);
-  const back = clothReturn(learn);
-  const buy = () => {
-    let r = null;
-    update((s) => { r = buyCloth(s, Date.now()); return r.ok ? r.s : s; }, { settle: true });
-    if (r && !r.ok) setMsg(r.reason); else { Audio.play('register'); setMsg(null); }
-  };
-  return (
-    <div className="dg-cloth" data-testid="dust-cloth" data-owned={String(own)}>
-      <div className="dg-cloth-ico" aria-hidden="true"><Rag /></div>
-      <div style={{ minWidth: 0, flex: 1 }}>
-        <b>Микрофибра</b>
-        {own ? (
-          <div data-testid="dust-cloth-return">Тряпка шире, витрин в день — {dustPerDay(learn)}. Вернула {back} из {CLOTH.price} мон.{back >= CLOTH.price ? ' — окупилась.' : ''}</div>
-        ) : (
-          <div>Тряпка шире и чище трёт, а в день оплачивается шестая витрина: +{DUST.coins} мон. в день. Окупится за {clothPaybackDays()} дней.</div>
-        )}
-        {msg && <div className="dg-cloth-msg" role="alert">{msg}</div>}
-      </div>
-      {!own && <Button variant="secondary" onClick={buy} data-testid="dust-cloth-buy">{CLOTH.price} мон.</Button>}
-    </div>
-  );
-}
-
-/* «Полироль» — второе улучшение витрины (пункт владельца 19.11, п. 11): после микрофибры; «Блестит!» — ещё монета за витрину */
-function PolishCard({ learn, update }) {
-  const [msg, setMsg] = useState(null);
-  if (!hasCloth(learn)) return null;
-  const own = hasPolish(learn);
-  const back = polishReturn(learn);
-  const buy = () => {
-    let r = null;
-    update((s) => { r = buyPolish(s, Date.now()); return r.ok ? r.s : s; }, { settle: true });
-    if (r && !r.ok) setMsg(r.reason); else { Audio.play('register'); setMsg(null); }
-  };
-  return (
-    <div className="dg-cloth" data-testid="dust-polish" data-owned={String(own)}>
-      <div className="dg-cloth-ico" aria-hidden="true"><PolishBottle /></div>
-      <div style={{ minWidth: 0, flex: 1 }}>
-        <b>Полироль</b>
-        {own ? (
-          <div data-testid="dust-polish-return">Дотёрли до «Блестит!» — +{POLISH.bonus} мон. за витрину. Вернула {back} из {POLISH.price} мон.{back >= POLISH.price ? ' — окупилась.' : ''}</div>
-        ) : (
-          <div>Витрина, дотёртая до «Блестит!» (всё стекло, а не 90%), приносит ещё +{POLISH.bonus} мон. Окупится за {polishPaybackDays()} дней, если дотирать каждую.</div>
-        )}
-        {msg && <div className="dg-cloth-msg" role="alert">{msg}</div>}
-      </div>
-      {!own && <Button variant="secondary" onClick={buy} data-testid="dust-polish-buy">{POLISH.price} мон.</Button>}
-    </div>
-  );
-}
-
-/* «Журнал уборки» — третье улучшение витрины (пункт владельца 21.11, п. 8): после полироли; день, когда протёрты все
-   оплачиваемые витрины, — отметка и бонус по серии (1, 2, дальше по 3 монеты). На карточке — неделя отметок. */
-function LogCard({ learn, update }) {
-  const [msg, setMsg] = useState(null);
-  if (!hasPolish(learn)) return null;
-  const own = hasLog(learn);
-  const back = logReturn(learn);
-  const streak = logStreak(learn);
-  const today = dayOf(Date.now());
-  const week = Array.from({ length: 7 }, (_, i) => dayOf(Date.now() - (6 - i) * 86400000));
-  const buy = () => {
-    let r = null;
-    update((s) => { r = buyLog(s, Date.now()); return r.ok ? r.s : s; }, { settle: true });
-    if (r && !r.ok) setMsg(r.reason); else { Audio.play('register'); setMsg(null); }
-  };
-  return (
-    <div className="dg-cloth" data-testid="dust-log" data-owned={String(own)} data-streak={streak}>
-      <div className="dg-cloth-ico" aria-hidden="true"><CleanLog /></div>
-      <div style={{ minWidth: 0, flex: 1 }}>
-        <b>Журнал уборки</b>
-        {own ? <>
-          <div data-testid="dust-log-return">{streak ? `Серия — ${streak} ${plural(streak, 'день', 'дня', 'дней')}: ` : 'Протрите все витрины дня — '}за день, когда протёрты все витрины, +{Math.min(LOG.max, streak + (hasClaim(learn, logKey(today)) ? 0 : 1))} мон. Вернул {back} из {LOG.price} мон.{back >= LOG.price ? ' — окупился.' : ''}</div>
-          <div className="dg-log-week" aria-label="Отметки за неделю">{week.map((d) => <i key={d} className={hasClaim(learn, logKey(d)) ? 'on' : d === today ? 'now' : ''} title={d} />)}</div>
-        </> : (
-          <div>День, когда протёрты все витрины, — отметка в журнале и бонус: 1 мон., на второй день подряд — 2, дальше по {LOG.max} в день. Пропустили день — серия с начала. Окупится примерно за {logPaybackDays()} дней.</div>
-        )}
-        {msg && <div className="dg-cloth-msg" role="alert">{msg}</div>}
-      </div>
-      {!own && <Button variant="secondary" onClick={buy} data-testid="dust-log-buy">{LOG.price} мон.</Button>}
-    </div>
-  );
-}
-
-function DustCard({ learn, onOpen }) {
-  const done = dustDone(learn);
-  // полосок — сколько витрин оплачивается в день: с микрофиброй шесть (пункт владельца 16.11: «всё ещё 5 показывает»)
-  const per = dustPerDay(learn);
-  const item = dustItem(learn, dayOf(Date.now()), done);
-  return (
-    <div className="sh-dust" data-testid="shop-dust" data-done={done}>
-      <style>{DUST_CSS}</style>
-      <div className="sh-dust-win" aria-hidden="true"><div><Mascot mood="hello" size={44} outfit={item ? { [OUTFIT_BY_ID[item].slot]: item } : outfitOf(learn)} /></div></div>
-      <div className="sh-dust-t">
-        <b>Пыльная витрина</b>
-        <span>{done < per ? `Протрите стекло — под пылью новинка дня. За витрину — ${DUST.coins} ${coinsWord(DUST.coins)}.` : 'Монеты за сегодня собраны. Протирать можно и просто так.'}</span>
-        <div className="sh-dust-dots" aria-label={`Сегодня протёрто ${Math.min(done, per)} из ${per}`} role="img" data-testid="dust-dots" data-total={per}>
-          {Array.from({ length: per }, (_, k) => <i key={k} className={k < done ? 'on' : ''} />)}
-        </div>
-      </div>
-      <Button small variant="warm" onClick={() => { Audio.play('paper'); onOpen(); }} data-testid="dust-open">Протереть</Button>
-    </div>
-  );
-}
-/* ЛАВКА — вкладки вместо одной длинной ленты (docs/mechanics.md, «Лавка»): сверху кошелёк и курс
-   дня (касание — график и что такое кроны), ниже шесть вкладок: «Витрина» (вещи дня, на Хеллоуин —
-   и сезонные), «Для урока» (темы и украшения урока), «Ювелир» (редкое, на что копят), «Гардероб»
-   (примерочная), «Полезное» (копилка, страховка серии, двойной опыт) и «Протереть» (мини-игра
-   «Пыльная витрина»). «Шахту» владелец убрал 22.11.2026. Вкладка помнится, пока открыто приложение; из уведомления «вклад созрел»
-   лавка открывается на «Полезном». */
 const SHOP_TABS = [
   { id: 'showcase', label: 'Витрина', icon: Store },
   { id: 'lesson', label: 'Для урока', icon: Palette },
   { id: 'rare', label: 'Ювелир', icon: Gem },
   { id: 'wardrobe', label: 'Гардероб', icon: Shirt },
   { id: 'useful', label: 'Полезное', icon: PiggyBank },
-  { id: 'dust', label: 'Протереть', icon: Sparkles },
+  { id: 'office', label: 'Работа', icon: Stamp },
 ];
 let lastShopTab = 'showcase';
 // шахту владелец убрал 22.11.2026: её копии на этом устройстве больше не нужны
@@ -566,7 +411,6 @@ export function ShopView({ learn, update, now = Date.now(), focus = null }) {
   const [view, setView] = useState(focus === 'garden' ? 'garden' : 'shop');
   const [tab, setTabState] = useState(focus === 'piggy' ? 'useful' : lastShopTab);
   const [rateOpen, setRateOpen] = useState(false);
-  const [dust, setDust] = useState(false);
   const setTab = (t) => { lastShopTab = t; setTabState(t); setMsg(null); };
   // из уведомления «вклад созрел» — сразу к копилке
   useEffect(() => {
@@ -614,7 +458,7 @@ export function ShopView({ learn, update, now = Date.now(), focus = null }) {
         {view === 'garden' ? (featureOpen(learn, 'garden')
           ? <React.Suspense fallback={<GardenLoading />}><GardenView learn={learn} update={update} /></React.Suspense>
           : <FeatureLocked id="garden" learn={learn} />) : <>
-        <Card className="sh-head-card" data-testid="rate">
+        {tab !== 'office' && <Card className="sh-head-card" data-testid="rate">
           <div className="sh-head">
             <Mascot mood="joy" size={52} outfit={wear} />
             <div style={{ minWidth: 0 }}>
@@ -659,7 +503,7 @@ export function ShopView({ learn, update, now = Date.now(), focus = null }) {
               <div className="rw-money-rate" data-testid="shop-inflation-more"><b>Инфляция.</b> Цены Лавки в кронах растут каждый месяц на 1–2%: те же вещи стоят всё больше крон. Монеты в кошельке от этого дешевеют, а в копилке растут быстрее цен — её ставка 1–3% в день. Отложенная покупка дорожает; сбережения под процент — нет. Награды за учёбу догоняют цены с опозданием на месяц: в декабре они больше на инфляцию ноября — как индексация зарплат и пенсий.</div>
             </div>
           )}
-        </Card>
+        </Card>}
 
         <div className="sh-tabs" role="tablist" aria-label="Отделы лавки" data-testid="shop-tabs">
           {SHOP_TABS.map((t) => {
@@ -694,14 +538,7 @@ export function ShopView({ learn, update, now = Date.now(), focus = null }) {
             </div>
           </>}
 
-          {tab === 'dust' && <>
-            <Heading level={3} title="Пыльная витрина" sub={`Мини-игра: ночью в лавке пыль — протрите стекло тряпкой, под ним новинка витрины дня. За витрину — ${DUST.coins} ${coinsWord(DUST.coins)}, до ${dustPerDay(learn)} витрин в день.`} />
-            <div style={{ marginTop: 10 }}><DustCard learn={learn} onOpen={() => setDust(true)} /></div>
-            <style>{CLOTH_CSS}</style>
-            <ClothCard learn={learn} update={update} />
-            <PolishCard learn={learn} update={update} />
-            <LogCard learn={learn} update={update} />
-          </>}
+          {tab === 'office' && <React.Suspense fallback={<p>Открываем кабинет ревизора…</p>}><Office learn={learn} update={update} now={now} /></React.Suspense>}
 
           {tab === 'lesson' && <>
             <style>{SKIN_CSS}</style>
@@ -755,11 +592,7 @@ export function ShopView({ learn, update, now = Date.now(), focus = null }) {
         </div>
         </>}
       </div>
-      {dust && (
-        <React.Suspense fallback={null}>
-          <DustGame learn={learn} update={update} onClose={() => setDust(false)} onShowcase={() => { setDust(false); setView('shop'); setTab('showcase'); }} />
-        </React.Suspense>
-      )}
+
     </div>
   );
 }
