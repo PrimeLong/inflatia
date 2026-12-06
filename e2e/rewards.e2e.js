@@ -729,7 +729,7 @@ test('лавка: младше 16 — без «−30%» и «ещё N дней, 
   expect(errors).toEqual([]);
 });
 
-test('работа в лавке: отчёты, выписка, печати, калькулятор и закрытие смены', async ({ page, isMobile }) => {
+test('работа в лавке: расследование, последствия и закрытие смены', async ({ page, isMobile }) => {
   test.setTimeout(90_000);
   if (isMobile) await page.setViewportSize({ width: 360, height: 768 });
   await page.clock.setFixedTime(new Date('2026-12-06T12:00:00'));
@@ -749,64 +749,78 @@ test('работа в лавке: отчёты, выписка, печати, к
   await expect(page.getByTestId('shop-tabs')).not.toContainText('Протереть');
   await expect(office.getByRole('heading', { name: 'Почта на смену' })).toBeVisible();
 
-  const tape = office.getByRole('group', { name: 'Счётная лента', exact: true });
-  const press = office.getByRole('button', { name: 'Поставить штамп', exact: false });
-  const next = office.getByRole('button', { name: 'Следующее дело' });
-  const returnToReport = async () => {
-    if (isMobile) await office.getByRole('button', { name: 'Отчёт', exact: true }).click();
+  const tab = (name) => office.getByRole('button', { name, exact: true }).click();
+  const attach = (label) => office.getByRole('button', { name: `Приложить: ${label}`, exact: true }).click();
+  const order = office.getByRole('group', { name: 'Выбрать распоряжение' });
+  const submit = async (label) => {
+    await order.getByRole('button', { name: label }).click();
+    await office.getByRole('button', { name: 'Поставить штамп', exact: false }).click();
   };
-  const calculate = async (field, expression) => {
-    await office.getByRole('button', { name: 'Счёт', exact: true }).click();
-    await office.getByRole('group', { name: 'Строка счётной ленты' }).getByRole('button', { name: field, exact: true }).click();
+  const calculate = async (expression) => {
+    await tab('Расчёт');
     await office.getByTestId('calc-expr').fill(expression);
-    await office.getByRole('button', { name: 'На счётную ленту', exact: true }).click();
-    await returnToReport();
+    await office.getByRole('button', { name: 'Записать остаток', exact: true }).click();
   };
-  const compare = async (id, mismatch, wrong = false) => {
-    await office.locator(`[data-mark="${id}"]`).click();
-    if (wrong) {
-      await office.locator('[data-source="line-3"]').click();
-      await expect(office.getByRole('status')).toContainText('Это другой документ');
-    }
-    if (id !== 'closing') await office.locator(`[data-source="${id}"]`).click();
-    await office.getByRole('button', { name: mismatch ? 'Есть расхождение' : 'Совпадает', exact: true }).click();
-  };
+  const results = [
+    { label: /^Вернуть на правку/, voucher: 'Назначение по договору', tape: true },
+    { label: /^Задержать платёж/, voucher: 'РКО-14', registry: true },
+    { label: /^Провести/, registry: true, tape: true },
+    { label: /^Задержать платёж/, voucher: 'ПКО-12', registry: true, tape: true },
+  ];
 
   for (let slot = 0; slot < 4; slot += 1) {
     const file = officeFile('2026-12-06', slot);
-    const findings = file.findings.map(({ id }) => id);
-    const needsReturn = findings.length > 0;
+    const plan = results[file.route];
+
     await office.getByRole('button', { name: 'Открыть дело' }).click();
+    await office.getByRole('button', { name: 'Кто ставил печать?' }).click();
+    await expect(office.getByRole('button', { name: 'Кто ставил печать?' })).toHaveAttribute('aria-pressed', 'true');
+    await tab('Отчёт');
     await expect(office.getByRole('article', { name: 'Кассовый отчёт' })).toContainText(file.serial);
 
-    await calculate('Расходы', file.rows.filter((row) => row.type === 'out').map((row) => `${row.quantity}*${row.rate}`).join('+'));
+    if (plan.voucher) {
+      await tab('Выписка');
+      await attach(plan.voucher);
+    }
+    if (plan.registry) {
+      await tab('Реестр');
+      await expect(office.getByRole('img', { name: /печать/ })).toHaveCount(2);
+      await attach('Сверка оттисков');
+    }
+    if (plan.tape) {
+      await calculate(`${file.opening}+${file.income}-${file.expenses}`);
+      await attach('Остаток на ленте');
+    }
     if (slot === 0) {
-      await calculate('Остаток кассы', '641');
-      await office.getByRole('button', { name: 'Заверить', exact: true }).click();
-      await press.click();
-      await expect(office.getByRole('status').filter({ hasText: 'Пересчитайте остаток' })).toBeVisible();
+      await submit(/^Задержать платёж/);
+      await expect(office.getByRole('heading', { name: 'Распоряжение отозвано' })).toBeVisible();
       await expect(office.getByLabel('Ход смены')).toContainText('0 / 4');
-    }
-    await calculate('Остаток кассы', `${file.opening}+${file.income}-${file.expenses}`);
-    await expect(tape).toContainText(`${file.closing} кр.`);
-
-    await compare('seal', findings.includes('seal'));
-    for (const id of findings.filter((item) => item !== 'seal')) {
-      await compare(id, true, slot === 1 && id === 'line-2');
-    }
-    if (slot === 1) {
       await shopTab(page, 'showcase');
       await shopTab(page, 'office');
-      await expect(tape).toContainText('935 кр.');
-      await expect(office.locator('[data-find=true]')).toHaveCount(3);
+      await expect(office.getByRole('heading', { name: 'Распоряжение отозвано' })).toBeVisible();
+      await office.getByRole('button', { name: 'Вернуться к делу' }).click();
+      await expect(office.getByRole('list', { name: 'Приложения' })).toContainText('Остаток на ленте');
+      await expect(office.getByRole('button', { name: 'Кто ставил печать?' })).toHaveAttribute('aria-pressed', 'true');
+
+      await calculate('641');
+      await submit(plan.label);
+      await expect(office.getByLabel('Последствие распоряжения')).toContainText('расходится с кассовым журналом');
+      await office.getByRole('button', { name: 'Вернуться к делу' }).click();
+      await calculate(`${file.opening}+${file.income}-${file.expenses}`);
+    }
+    if (slot === 1) {
+      await office.getByRole('button', { name: 'Снять: Сверка оттисков' }).click();
+      await submit(plan.label);
+      await expect(office.getByLabel('Последствие распоряжения')).toContainText('не подтверждают его целиком');
+      await office.getByRole('button', { name: 'Вернуться к делу' }).click();
+      await tab('Реестр');
+      await attach('Сверка оттисков');
     }
 
-    await office.getByRole('button', { name: needsReturn ? 'Вернуть' : 'Заверить', exact: true }).click();
-    await press.click();
-    await expect(office.getByRole('heading', { name: needsReturn ? 'Отчёт возвращён на исправление' : 'Отчёт заверен' })).toBeVisible();
-    if (slot === 1) await expect(office.getByLabel('Разбор дела')).toContainText('ГА-038 выведена из обращения');
-    await expect(office.getByRole('status').filter({ hasText: '+4 монеты' })).toBeVisible();
-    await (slot === 3 ? office.getByRole('button', { name: 'Закрыть смену' }) : next).click();
+    await submit(plan.label);
+    await expect(office.getByRole('heading', { name: 'Распоряжение исполнено' })).toBeVisible();
+    await expect(office.getByLabel('Последствие распоряжения')).toContainText('+4 монеты');
+    await tab(slot === 3 ? 'Закрыть смену' : 'Следующее дело');
   }
   await expect(office.getByRole('heading', { name: 'Смена закрыта' })).toBeVisible();
   await expect(office).toContainText('16 монет за смену');

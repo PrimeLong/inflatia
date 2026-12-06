@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { checkOfficeReport, officeFile } from '../office-files.js';
+import { officeFile } from '../office-files.js';
+import { investigation, judgeInvestigation } from '../office-investigation.js';
 
 const day = '2026-12-06';
 
@@ -19,20 +20,26 @@ describe('финансовые отчёты ревизора', () => {
         expect(file.closing).toBe(net);
         const flagged = file.findings.map(({ id }) => id);
         expect(flagged.includes('seal')).toBe(file.seal.series !== file.printedSeal.series || file.seal.format !== file.printedSeal.format);
+        const story = investigation(file);
+        const attachments = flagged.length
+          ? flagged.map((id) => ({ purpose: 'permit', seal: 'registry', closing: 'tape' }[id] || id.replace('line-', 'voucher-')))
+          : ['registry', 'tape'];
+        const order = flagged.includes('seal') ? 'hold' : flagged.length ? 'return' : 'approve';
+        expect(story.order).toBe(order);
+        expect(judgeInvestigation(file, { order, pins: attachments, closing: String(net) }).ok).toBe(true);
         expect(file.rows.filter((row) => flagged.includes(row.id)).every((row) => row.printed !== row.amount)).toBe(true);
       });
     }
   });
 
-  it('требует верные расходы, остаток, расхождения и решение', () => {
+  it('отзывает распоряжение с неверным штампом, приложением или расчётом', () => {
     const file = officeFile(day, 1);
-    const flags = new Set(['line-2', 'closing', 'seal']);
-    const verified = { flags, expenses: '1 222', closing: '935,00', decision: 'return' };
-    expect(checkOfficeReport(file, verified).ok).toBe(true);
-    expect(checkOfficeReport(file, { ...verified, closing: '0x3a7' }).amounts.closing).toBe(false);
-    expect(checkOfficeReport(file, { ...verified, decision: 'approve' }).ok).toBe(false);
-    expect(checkOfficeReport(file, { ...verified, flags: new Set(['line-2', 'line-3', 'closing']) })).toMatchObject({
-      ok: false, missed: 1, extra: 1,
+    const verified = { pins: ['voucher-2', 'tape', 'registry'], closing: '935.00', order: 'hold' };
+    expect(judgeInvestigation(file, verified).ok).toBe(true);
+    expect(judgeInvestigation(file, { ...verified, closing: '0x3a7' })).toMatchObject({ ok: false, message: expect.stringContaining('кассовым журналом') });
+    expect(judgeInvestigation(file, { ...verified, order: 'approve' })).toMatchObject({ ok: false, message: expect.stringContaining('Платёж ушёл') });
+    expect(judgeInvestigation(file, { ...verified, pins: ['voucher-2', 'voucher-3', 'tape'] })).toMatchObject({
+      ok: false, message: expect.stringContaining('Приложенные документы'),
     });
   });
 });

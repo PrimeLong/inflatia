@@ -67,7 +67,8 @@ export function officeFile(day, slot) {
   const department = DEPARTMENTS[order];
   const number = (dayNumber * 4 + slot).toString().padStart(6, '0');
   const serial = `${department.initials}/${number}`;
-  const issues = ROUTES[(slot + Math.floor(dayNumber / 4)) % ROUTES.length];
+  const route = (slot + Math.floor(dayNumber / 4)) % ROUTES.length;
+  const issues = ROUTES[route];
   const seal = { label: department.title, initials: department.initials, series: department.series, format: department.format, ink: department.ink };
   const opening = 185 + (dayNumber + slot * 29) % 310;
   const rows = department.entries.map(([type, label, evidence, baseQuantity, rate], i) => {
@@ -98,19 +99,5 @@ export function officeFile(day, slot) {
       ? `Печать серии ${printedSeal.series} выведена из обращения. Действующая серия — ${seal.series}.`
       : `У печати серии ${seal.series} другая форма. Сверьте оттиск с действующим образцом.`,
   });
-  return { serial, day, department, opening, income, expenses, closing, printedPurpose, printedClosing, rows, seal, printedSeal, findings };
-}
-
-function toCrowns(input) {
-  const value = input.trim().replace(/[\s\u00a0\u202f]/g, '').replace('−', '-').replace(',', '.');
-  return /^-?\d+(?:\.\d+)?$/.test(value) ? Number(value) : NaN;
-}
-
-export function checkOfficeReport(file, { flags, expenses, closing, decision }) {
-  const actual = new Set(file.findings.map(({ id }) => id));
-  const missed = [...actual].filter((id) => !flags.has(id)).length;
-  const extra = [...flags].filter((id) => !actual.has(id)).length;
-  const amounts = { expenses: toCrowns(expenses) === file.expenses, closing: toCrowns(closing) === file.closing };
-  const correctDecision = decision === (actual.size ? 'return' : 'approve');
-  return { ok: !missed && !extra && amounts.expenses && amounts.closing && correctDecision, missed, extra, amounts, correctDecision };
+  return { serial, day, route, department, opening, income, expenses, closing, printedPurpose, printedClosing, rows, seal, printedSeal, findings };
 }
