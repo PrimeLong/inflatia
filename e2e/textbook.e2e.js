@@ -1041,7 +1041,7 @@ test('учебник: оглавление главы сворачивается
   const ch = page.getByTestId('chapter');
   await expect(ch.getByTestId('tb-sections')).toBeVisible();
   if (!isMobile) await expect(ch.getByTestId('tb-side-toc')).toBeVisible();
-  // колонка текста: ширина и середина (строка главы — не длиннее 75 знаков, поэтому шире колонка не становится)
+  // После сворачивания глава занимает освободившееся место.
   const mainBox = async () => { const b = await ch.locator('.tb-ch-main').boundingBox(); return { w: b.width, mid: b.x + b.width / 2 }; };
   const b0 = await mainBox();
   await ch.getByTestId('tb-toc-fold').click();
@@ -1059,8 +1059,8 @@ test('учебник: оглавление главы сворачивается
     const cell = await ch.getByTestId('tb-ch-grid').evaluate((g) => { const r = g.getBoundingClientRect(); return { left: r.left + 44, right: r.right }; });
     expect(Math.abs(b1.mid - (cell.left + cell.right) / 2)).toBeLessThan(40);
   }
-  await page.reload({ waitUntil: 'networkidle' });
-  await openChapter();
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await expect(ch).toBeVisible();
   await expect(page.getByTestId('chapter').getByTestId('tb-ch-grid')).toHaveAttribute('data-folded', 'true');
   await page.getByTestId('chapter').getByTestId('tb-toc-unfold').click();
   await expect(page.getByTestId('chapter').getByTestId('tb-sections')).toBeVisible();
@@ -1365,6 +1365,8 @@ test('учебник на широком ПК: черновик на полях,
   const canvas = page.getByTestId('sketch-canvas');
   await page.getByTestId('sketch-toggle').click();
   await expect(page.getByTestId('sketch-toggle')).toHaveAttribute('aria-checked', 'true');
+  // Поля появляются после того, как учебник плавно сужается из полноширинного режима.
+  await expect.poll(async () => (await page.locator('.ln-textbook').boundingBox()).x).toBeGreaterThan(450);
   await page.mouse.move(120, 300); await page.mouse.down(); await page.mouse.move(280, 340, { steps: 10 }); await page.mouse.up();
   await expect(canvas).toHaveAttribute('data-strokes', '1');
   // справа от учебника — тоже поле
