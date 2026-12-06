@@ -8,6 +8,7 @@ import { dayOf } from './textbook/learn-state.js';
 import { earn, hasClaim } from './learn/rewards.js';
 import { officeKey, officeRefund, OFFICE_LIMIT, OFFICE_PAY } from './learn/office.js';
 import { checkOfficeReport, officeFile } from './learn/office-files.js';
+import { useActivityDraft } from './learn/activity-draft.js';
 import './learn-office.css';
 
 const crown = new Intl.NumberFormat('ru-RU');
@@ -22,6 +23,16 @@ const TOOLS = [
 ];
 const SIDEBAR_QUERY = '(min-width: 820px)';
 const LABELS = { expenses: 'Фактические расходы, кр.', closing: 'Фактический остаток, кр.' };
+const cleanAmount = (value) => typeof value === 'string' ? value.slice(0, 20) : '';
+function cleanDraft(draft) {
+  return {
+    serial: typeof draft?.serial === 'string' ? draft.serial : '',
+    ids: Array.isArray(draft?.ids) ? [...new Set(draft.ids.filter((id) => /^(purpose|closing|seal|line-[1-6])$/.test(id)))] : [],
+    expenses: cleanAmount(draft?.expenses),
+    closing: cleanAmount(draft?.closing),
+  };
+}
+
 
 function Seal({ specimen }) {
   const Emblem = EMBLEMS[specimen.initials];
@@ -85,11 +96,12 @@ function CaseReceipt({ file, decision, onNext, last }) {
   </section>;
 }
 
-function Desk({ file, onSign, decision, onNext, last }) {
+function Desk({ file, onSign, decision, onNext, last, draft, onDraft }) {
   const sidebar = useMedia(SIDEBAR_QUERY);
   const [tool, setTool] = useState('report');
-  const [flags, setFlags] = useState(() => new Set());
-  const [amounts, setAmounts] = useState({ expenses: '', closing: '' });
+  const flags = new Set(draft.ids);
+  const { expenses, closing } = draft;
+  const amounts = { expenses, closing };
   const [destination, setDestination] = useState('expenses');
   const [feedback, setFeedback] = useState(null);
   const panel = useRef(null);
@@ -107,7 +119,7 @@ function Desk({ file, onSign, decision, onNext, last }) {
   }
 
   function setAmount(field, value) {
-    setAmounts((last) => ({ ...last, [field]: String(value) }));
+    onDraft({ ...draft, [field]: cleanAmount(String(value)) });
     setFeedback(null);
   }
 
@@ -139,7 +151,7 @@ function Desk({ file, onSign, decision, onNext, last }) {
     return <button type="button" className="office-mark" aria-label={`Отметить расхождение: ${label}`}
       aria-pressed={flagged} data-mark={id} disabled={submitted} onClick={() => {
         Audio.play('tick');
-        setFlags((old) => { const next = new Set(old); if (!next.delete(id)) next.add(id); return next; });
+        onDraft({ ...draft, ids: flagged ? draft.ids.filter((item) => item !== id) : [...draft.ids, id] });
         setFeedback(null);
       }}><Flag size={17} aria-hidden="true" /></button>;
   }
@@ -177,7 +189,7 @@ function Desk({ file, onSign, decision, onNext, last }) {
             <div className="office-calculation-head"><h4>Расчёт ревизора</h4><span><Flag size={14} aria-hidden="true" /> {flags.size}</span></div>
             <div className="office-amounts">
               {[['expenses', expensesInput], ['closing', closingInput]].map(([field, ref]) =>
-                <label key={field}>{LABELS[field]}<input ref={ref} value={amounts[field]} inputMode="decimal" autoComplete="off" required
+                <label key={field}>{LABELS[field]}<input ref={ref} value={amounts[field]} inputMode="decimal" autoComplete="off" maxLength={20} required
                   aria-invalid={feedback && !feedback.amounts[field] || undefined} onChange={(e) => setAmount(field, e.target.value)} /></label>)}
             </div>
             <div className="office-actions">
@@ -203,10 +215,11 @@ function Shift({ learn, update, day }) {
   const completed = files.filter(({ credited }) => credited).length;
   const refund = officeRefund(learn);
   const [receipt, setReceipt] = useState(null);
+  const [draft, setDraft] = useActivityDraft('office', day, cleanDraft);
   const [error, setError] = useState('');
   const active = receipt ? files[receipt.slot] : files.find(({ credited }) => !credited);
   const heading = useRef(null);
-  const next = () => { Audio.play('paper'); setReceipt(null); heading.current?.focus(); };
+  const next = () => { Audio.play('paper'); setDraft(cleanDraft(null)); setReceipt(null); heading.current?.focus(); };
 
   return <section className="office" data-testid="office">
     <header className="office-hero">
@@ -228,7 +241,9 @@ function Shift({ learn, update, day }) {
       </li>)}
     </ol>
     {error && <p role="status" className="office-feedback">{error}</p>}
-    {active ? <Desk key={active.serial} file={active} decision={receipt?.decision} onNext={next} last={completed === OFFICE_LIMIT} onSign={(decision) => {
+    {active ? <Desk key={active.serial} file={active} decision={receipt?.decision} onNext={next} last={completed === OFFICE_LIMIT}
+      draft={draft.serial === active.serial ? draft : cleanDraft(null)}
+      onDraft={(fields) => setDraft({ ...fields, serial: active.serial })} onSign={(decision) => {
       if (dayOf(Date.now()) !== day) {
         setError('Начались новые сутки. Откройте сегодняшнюю почту.');
         return false;

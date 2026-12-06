@@ -785,6 +785,11 @@ test('работа в лавке: отчёты, выписка, печати, к
   await approve.click();
   await expect(office.getByRole('status').filter({ hasText: 'Расхождений без отметки: 3.' })).toBeVisible();
   for (const id of ['line-2', 'closing', 'seal']) await office.locator(`[data-mark="${id}"]`).click();
+  await shopTab(page, 'showcase');
+  await shopTab(page, 'office');
+  await expect(expenses).toHaveValue('1222');
+  await expect(closing).toHaveValue('935');
+  await expect(office.locator('[data-mark][aria-pressed=true]')).toHaveCount(3);
   await sendBack.click();
   await expect(office.getByRole('heading', { name: 'Отчёт возвращён на исправление' })).toBeVisible();
   await expect(office.getByLabel('Разбор дела')).toContainText('ГА-038 выведена из обращения');

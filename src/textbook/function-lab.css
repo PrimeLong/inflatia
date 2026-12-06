@@ -27,3 +27,8 @@
 @media(max-width: 630px) { .lab-grid { grid-template-columns: minmax(0, 1fr); } }
 @keyframes lab-card-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
 @media(prefers-reduced-motion: no-preference) { .lab-curve { animation: lab-card-in .24s ease-out both; } }
+
+.lab-equilibrium { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:4px 12px;
+  padding:10px 12px; margin:10px 0; border:1px solid var(--ds-rule2); border-inline-start:3px solid #4e8b79;
+  border-radius:8px; background:var(--ds-card); font-size:14px; }
+.lab-equilibrium span { font:600 13px var(--ds-mono); }

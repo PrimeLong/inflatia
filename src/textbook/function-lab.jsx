@@ -13,6 +13,23 @@ const MODELS = {
 const COLORS = ['blue', 'rust', 'teal', 'gold'];
 const fmt = (value) => value.toLocaleString('ru-RU', { maximumFractionDigits: 1 });
 
+function marketEquilibrium(curves, values) {
+  const demand = curves.filter(({ kind }) => kind === 'demand');
+  const supply = curves.filter(({ kind }) => kind === 'supply');
+  if (demand.length !== 1 || supply.length !== 1) return null;
+  const d = demand[0].id;
+  const s = supply[0].id;
+  const startDemand = values[d + 'a'];
+  const startSupply = values[s + 'a'];
+  const demandSlope = values[d + 'b'];
+  const supplySlope = values[s + 'b'];
+  if (demandSlope + supplySlope === 0 || startDemand < startSupply ||
+      (startSupply === 0 && supplySlope === 0)) return null;
+  const x = (startDemand - startSupply) / (demandSlope + supplySlope);
+  if (x > 100) return null;
+  return { x, y: startSupply + supplySlope * x };
+}
+
 function Workspace({ group }) {
   const [lines, setLines] = useState(() => [{ id: 1, kind: group === 'market' ? 'demand' : 'revenue', color: COLORS[0] }]);
   const id = useRef(1);
@@ -32,14 +49,19 @@ function Workspace({ group }) {
     setLines((old) => [...old, { id: next, kind, color }]);
   }
   const evaluate = (line, q, v) => MODELS[line.kind].value(q, v[line.id + 'a'] ?? MODELS[line.kind].a, v[line.id + 'b'] ?? MODELS[line.kind].b);
+  const equilibrium = market ? marketEquilibrium(lines, values) : null;
   function build(v) {
+    const cross = market ? marketEquilibrium(lines, v) : null;
     return {
       xDomain: [0, 100], yDomain: [0, market ? 260 : 3400], xLabel: 'Объём Q', yLabel,
       curves: lines.map((line) => ({
         id: line.id, label: MODELS[line.kind].symbol + line.id, labelPos: 0.55, color: line.color,
         dom: [0, 100], fn: (q) => evaluate(line, q, v),
       })),
-      points: lines.map((line) => ({ x: v.q, y: evaluate(line, v.q, v), color: line.color, guide: true, small: true })),
+      points: [
+        ...lines.map((line) => ({ x: v.q, y: evaluate(line, v.q, v), color: line.color, guide: true, small: true })),
+        ...(cross ? [{ ...cross, label: 'E', color: 'teal' }] : []),
+      ],
     };
   }
   return <div className="lab-grid">
@@ -48,6 +70,9 @@ function Workspace({ group }) {
       <label className="lab-slider">Объём <span className="lab-value">{values.q} ед.</span>
         <input type="range" min="0" max="100" value={values.q} onChange={(e) => set('q', e.target.value)} />
       </label>
+      {equilibrium && <p className="lab-equilibrium" data-testid="lab-equilibrium">
+        <strong>Точка равновесия E</strong><span>{fmt(equilibrium.x)} ед. · {fmt(equilibrium.y)} кр./ед.</span>
+      </p>}
       <div className="lab-readings">{lines.map((line) => <div key={line.id} data-tone={line.color}>
         <span>{MODELS[line.kind].label} {line.id}</span><strong>{fmt(evaluate(line, values.q, values))} {market ? 'кр./ед.' : 'кр.'}</strong>
       </div>)}</div>
@@ -68,6 +93,7 @@ function Workspace({ group }) {
           </label>)}
         </article>;
       })}
+      {lines.length === 0 && <p className="ds-sub">Выберите функцию, чтобы построить кривую.</p>}
       <div className="lab-add">
         <select className="ds-field" aria-label="Тип функции" value={kind} onChange={(e) => setKind(e.target.value)}>
           {Object.entries(MODELS).filter(([, model]) => model.group === group).map(([key, model]) => <option key={key} value={key}>{model.label}</option>)}

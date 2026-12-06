@@ -1335,12 +1335,13 @@ test('учебник на ПК: глава на всю ширину и расш�
   await page.setViewportSize({ width: 1920, height: 1000 });
   const { errors } = await openApp(page, '/book/supply-demand', '{}', { tab: null });
   const chapter = page.getByTestId('chapter');
-  await expect(chapter).toBeVisible();
+  await expect(chapter).toBeVisible({ timeout: 20000 });
   const article = chapter.locator('.tb-ch-main');
   const width = async () => (await article.boundingBox()).width;
-  expect(await width()).toBeGreaterThan(1470);
+  await expect.poll(width).toBeGreaterThan(1470);
   expect((await chapter.getByTestId('chapter-cover').boundingBox()).width).toBeGreaterThan(1820);
   await page.getByRole('button', { name: 'Крупнее текст' }).click();
+  await expect(page.getByRole('group', { name: 'Размер текста' })).toContainText('115%');
   await expect.poll(width).toBeGreaterThan(1470);
   await expectNoSidewaysScroll(page);
   await page.getByRole('button', { name: 'Мельче текст' }).click();

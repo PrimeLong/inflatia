@@ -10,6 +10,8 @@ installHooks();
 
 test('путь: карточка урока, «Знакомство» шагами, ошибка и её повтор, итоги, замок следующего урока', async ({ page }) => {
   slowInWebkit();
+  // Набор ежедневных заданий зависит от даты.
+  await page.clock.setFixedTime(new Date('2026-12-06T12:00:00Z'));
   await withTestFlag(page);
   const { errors, external } = await openApp(page, '/', '{}', { tab: 'path' });
   const path = page.getByTestId('path');
@@ -259,7 +261,9 @@ test('путь: выход после первого ответа — урок �
   await expect(path.locator('[data-testid="path-unit"][data-unit="supply-demand"]').getByTestId('chest')).toHaveCount(0);
   // «уровня легенды» больше нет: пройденный урок берут на алмазном уровне — задачи и теория сложнее
   await expect(page.getByTestId('unit-legend')).toHaveCount(0);
-  await pathNode(page, 'sd-i1').click();
+  const reviewLesson = pathNode(page, 'sd-i1');
+  await reviewLesson.evaluate((node) => node.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  await reviewLesson.click();
   await expect(page.getByTestId('lesson-sheet').getByTestId('lesson-diamond-info')).toContainText('теория глубже');
   await expect(page.getByTestId('lesson-sheet').getByTestId('lesson-start')).toHaveText('Пройти ещё раз');
   // алмазный уровень — малиновый гранат из тёплой палитры, не холодный синий

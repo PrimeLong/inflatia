@@ -5,6 +5,7 @@ import { dayOf } from './textbook/learn-state.js';
 import { earn, hasClaim } from './learn/rewards.js';
 import { winterSeason } from './learn/season.js';
 import { WINTER_ACTS, WINTER_DAYS } from './learn/winter-programme.js';
+import { useActivityDraft } from './learn/activity-draft.js';
 import './winter-calendar.css';
 
 const reward = (day) => day === 31 ? 12 : day % 7 === 0 ? 8 : 4;
@@ -12,6 +13,16 @@ const claimKey = (day) => `winter26:${day}`;
 const weekdays = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
 const offset = (new Date(Date.UTC(2026, 11, 1)).getUTCDay() + 6) % 7;
 const INITIAL = { index: 0, cleared: false };
+function cleanAttempts(saved) {
+  const attempts = {};
+  WINTER_DAYS.forEach(({ steps }, i) => {
+    const attempt = saved?.[i + 1];
+    if (Number.isInteger(attempt?.index) && attempt.index >= 0 && attempt.index < steps.length) {
+      attempts[i + 1] = { index: attempt.index, cleared: attempt.cleared === true && attempt.index < steps.length - 1 };
+    }
+  });
+  return attempts;
+}
 
 function MarketLedger({ table }) {
   return <div className="winter-ledger">
@@ -30,7 +41,7 @@ export default function Winter({ learn, update }) {
   const [open, setOpen] = useState(false);
   const [selected, setSelected] = useState(current);
   const [datesOpen, setDatesOpen] = useState(false);
-  const [attempts, setAttempts] = useState({});
+  const [attempts, setAttempts] = useActivityDraft('winter', '2026-12', cleanAttempts);
   const [answer, setAnswer] = useState('');
   const [incorrect, setIncorrect] = useState(false);
   const entry = useRef(null);
@@ -76,13 +87,15 @@ export default function Winter({ learn, update }) {
     e.preventDefault();
     const now = dayOf(Date.now());
     if (done || cleared || !winterSeason(now) || Number(now.slice(-2)) < day) return;
-    const value = answer.trim().replace(',', '.');
+    const value = answer.trim().replace(/(?<=\d)[ \u00a0\u202f](?=\d)/g, '').replace('−', '-').replace(',', '.');
     if (!/^-?\d+(?:\.\d+)?$/.test(value) || Number(value) !== step.answer) {
       setIncorrect(true);
       return;
     }
     if (index === steps.length - 1) {
       update((state) => earn(state, reward(day), claimKey(day)), { settle: true });
+      setAttempts(({ [day]: _finished, ...previous }) => previous);
+      requestAnimationFrame(() => taskHeading.current?.focus({ preventScroll: true }));
     } else {
       setAttempts((previous) => ({ ...previous, [day]: { index, cleared: true } }));
     }
@@ -112,9 +125,10 @@ export default function Winter({ learn, update }) {
                 const date = i + 1;
                 const claimed = hasClaim(learn, claimKey(date));
                 const future = date > current;
-                return <button type="button" key={date} aria-label={`${date} декабря · ${future ? 'ещё закрыто' : title}${claimed ? ' · награда получена' : ''}`}
+                const inProgress = !claimed && !!attempts[date];
+                return <button type="button" key={date} aria-label={`${date} декабря · ${future ? 'ещё закрыто' : title}${claimed ? ' · награда получена' : inProgress ? ' · начато' : ''}`}
                   aria-current={date === current ? 'date' : undefined} aria-pressed={date === day} disabled={future}
-                  data-done={claimed || undefined} onClick={() => {
+                  data-done={claimed || undefined} data-in-progress={inProgress || undefined} onClick={() => {
                     select(date);
                     requestAnimationFrame(() => dayHeading.current?.focus());
                   }}>

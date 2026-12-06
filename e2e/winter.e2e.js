@@ -33,7 +33,11 @@ test('зимняя ярмарка: даты, разбор, награда и в�
   await expect(calendar.getByText('Награда получена', { exact: true })).toHaveCount(0);
   await chooseDay(/^2 декабря/);
   await expect(calendar.getByRole('table', { name: 'Прогноз пекарни' })).toBeVisible();
-  await chooseDay(/^1 декабря/);
+  await calendar.getByRole('button', { name: 'Закрыть календарь' }).click();
+  await openTab(page, 'book');
+  await openTab(page, 'path');
+  await page.getByTestId('winter-entry').click();
+  await chooseDay(/^1 декабря.*начато/);
   await calendar.getByRole('button', { name: 'К следующему шагу' }).click();
   await calendar.getByRole('radio', { name: 'Гирлянда за 480 и коврики за 270' }).check();
   await calendar.getByRole('button', { name: 'Проверить' }).click();
@@ -65,8 +69,10 @@ test('лаборатория: меняет кривую, сохраняет ма
   await expect(stage).toHaveAttribute('data-y1', initialScale);
   await lab.getByRole('button', { name: 'Добавить', exact: true }).click();
   await expect(market.getByTestId('plane-curve')).toHaveCount(2);
+  await expect(market.getByTestId('lab-equilibrium')).toContainText('36,3 ед. · 41,1 кр./ед.');
   await lab.getByRole('button', { name: 'Удалить: Предложение 2' }).click();
   await expect(market.getByTestId('plane-curve')).toHaveCount(1);
+  await expect(market.getByTestId('lab-equilibrium')).toHaveCount(0);
   await lab.getByRole('button', { name: 'Фирма', exact: true }).click();
   await expect(lab.getByRole('heading', { name: 'Выручка 1' })).toBeVisible();
   await lab.getByRole('button', { name: 'Рынок', exact: true }).click();
