@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Archive, ArrowRight, BookOpen, BusFront, Calculator, Check, Coins, FileText, Flag, FolderOpen, Landmark, Mail, Stamp } from 'lucide-react';
+import { Archive, ArrowRight, BookOpen, BusFront, Calculator, Check, Coins, FileText, Flag, FolderOpen, Landmark, Mail, Stamp, Link2, X } from 'lucide-react';
 import { Button } from './ds.jsx';
 import { useMedia } from './ds-art-core.jsx';
 import { CalcPad } from './calc-pad.jsx';
@@ -22,12 +22,15 @@ const TOOLS = [
   ['calc', 'Счёт', Calculator],
 ];
 const SIDEBAR_QUERY = '(min-width: 820px)';
-const LABELS = { expenses: 'Фактические расходы, кр.', closing: 'Фактический остаток, кр.' };
+const LABELS = { expenses: 'Расходы', closing: 'Остаток кассы' };
+const SOURCE = { purpose: 'voucher', seal: 'register', closing: 'calc' };
+const MARK = { purpose: 'Назначение счёта', closing: 'Заявленный остаток', seal: 'Печать ведомства' };
 const cleanAmount = (value) => typeof value === 'string' ? value.slice(0, 20) : '';
 function cleanDraft(draft) {
   return {
     serial: typeof draft?.serial === 'string' ? draft.serial : '',
     ids: Array.isArray(draft?.ids) ? [...new Set(draft.ids.filter((id) => /^(purpose|closing|seal|line-[1-6])$/.test(id)))] : [],
+    sealRead: draft?.sealRead === true,
     expenses: cleanAmount(draft?.expenses),
     closing: cleanAmount(draft?.closing),
   };
@@ -42,17 +45,19 @@ function Seal({ specimen }) {
   </span>;
 }
 
-function Evidence({ file, tool, onUse, destination, onDestination }) {
+function Evidence({ file, tool, onUse, destination, selectDestination, target, onLink }) {
   const { department, rows } = file;
   return <aside className="office-tools" aria-label="Материалы дела" hidden={tool === 'report'}>
     {tool === 'voucher' && <div className="office-material" key="voucher">
       <header><FolderOpen size={18} aria-hidden="true" /><div><h4>Выписка кассы</h4><span>Счёт {department.account} · {dateLabel(file.day)}</span></div></header>
       <p>Назначение счёта <strong>{department.purpose}</strong></p>
+      {target && <button className="office-source" type="button" data-source="purpose" onClick={() => onLink('purpose')}><Link2 size={15} /> Сопоставить назначение</button>}
       <p className="office-opening"><span>На начало смены</span><b>{money(file.opening)} кр.</b></p>
       <ol className="office-vouchers" aria-label="Приложенные квитанции">
-        {rows.map((row) => <li key={row.id}>
+        {[...rows].reverse().map((row) => <li key={row.id}>
           <div><span className="office-ref">{row.reference}</span><span className={`office-transaction ${row.type}`}>{row.type === 'in' ? 'Приход' : 'Расход'}</span></div>
           <span>{row.evidence}</span><b>{row.quantity} × {money(row.rate)} кр.</b>
+          {target && <button className="office-source" data-source={row.id} type="button" onClick={() => onLink(row.id)}><Link2 size={14} /> Сопоставить {row.reference}</button>}
         </li>)}
       </ol>
     </div>}
@@ -66,16 +71,15 @@ function Evidence({ file, tool, onUse, destination, onDestination }) {
         <li><span>Действует</span><b>{file.seal.series}</b></li>
         <li><span>Списана</span><b>{department.oldSeries}</b></li>
       </ul>
-      <p>Сверьте ведомство, форму и серию. Если оттиск отличается, отметьте печать на бланке.</p>
+      {target && <button className="office-source" data-source="seal" type="button" onClick={() => onLink('seal')}><Link2 size={15} /> Сопоставить оттиски</button>}
     </div>}
     <div className="office-material" hidden={tool !== 'calc'}>
       <header><Calculator size={18} aria-hidden="true" /><div><h4>Счётная машинка</h4><span>Перенос результата в расчёт ревизора</span></div></header>
-      <label className="office-destination">Куда перенести
-        <select value={destination} onChange={(e) => onDestination(e.target.value)}>
-          <option value="expenses">В расходы</option><option value="closing">В остаток</option>
-        </select>
-      </label>
-      <CalcPad onUse={onUse} />
+      <div className="office-destination" role="group" aria-label="Строка счётной ленты">
+        {Object.entries(LABELS).map(([key, label]) => <button key={key} type="button" aria-pressed={destination === key} onClick={() => selectDestination(key)}>{label}</button>)}
+      </div>
+      <p>{destination === 'expenses' ? 'Сложите расходы по квитанциям.' : 'Остаток = деньги на начало смены + поступления − расходы.'}</p>
+      <CalcPad onUse={onUse} useLabel="На счётную ленту" />
     </div>
   </aside>;
 }
@@ -104,9 +108,14 @@ function Desk({ file, onSign, decision, onNext, last, draft, onDraft }) {
   const amounts = { expenses, closing };
   const [destination, setDestination] = useState('expenses');
   const [feedback, setFeedback] = useState(null);
+  const [target, setTarget] = useState(null);
+  const [linked, setLinked] = useState(false);
+  const [notice, setNotice] = useState('');
+  const [stamp, setStamp] = useState(null);
   const panel = useRef(null);
-  const expensesInput = useRef(null);
-  const closingInput = useRef(null);
+  const workbar = useRef(null);
+  const settleRef = useRef(null);
+  const stampSpot = useRef(null);
   const submitted = Boolean(decision);
   const shownTool = sidebar && tool === 'report' ? 'voucher' : tool;
   const showReport = sidebar || tool === 'report' || submitted;
@@ -118,57 +127,113 @@ function Desk({ file, onSign, decision, onNext, last, draft, onDraft }) {
     if (!sidebar) panel.current?.scrollIntoView({ block: 'start' });
   }
 
-  function setAmount(field, value) {
-    onDraft({ ...draft, [field]: cleanAmount(String(value)) });
+  const labelOf = (id) => MARK[id] || file.rows.find((row) => row.id === id)?.label;
+  const sourceOf = (id) => SOURCE[id] || 'voucher';
+  const selectedRow = file.rows.find(({ id }) => id === target);
+  const comparison = target === 'purpose' ? [file.printedPurpose, file.department.purpose]
+    : target === 'closing' ? [`${money(file.printedClosing)} кр.`, `${closing} кр.`]
+    : selectedRow ? [`${money(selectedRow.printed)} кр.`, `${selectedRow.quantity} × ${money(selectedRow.rate)} кр.`] : null;
+
+  function carry(value) {
+    onDraft({ ...draft, [destination]: cleanAmount(String(value)) });
+    setFeedback(null);
+    if (destination === 'closing' && target === 'closing') {
+      setLinked(true);
+      setNotice('');
+    } else {
+      setNotice(`На ленте: ${LABELS[destination].toLowerCase()} · ${value} кр.`);
+    }
+  }
+
+  function arm(decision) {
+    Audio.play('paper');
+    setStamp(decision);
+    setTarget(null);
+    setLinked(false);
+    setNotice('');
+    setFeedback(null);
+    requestAnimationFrame(() => stampSpot.current?.focus());
+  }
+
+  function sign() {
+    if (submitted || !stamp) return;
+    const result = checkOfficeReport(file, { ...amounts, flags, decision: stamp });
+    if (!result.ok || !draft.sealRead) {
+      Audio.play('down');
+      setFeedback({ ...result, sealRead: draft.sealRead });
+      requestAnimationFrame(() => settleRef.current?.focus());
+      return;
+    }
+    if (onSign(stamp)) Audio.play('stamp');
+  }
+
+  function inspect(id) {
+    Audio.play('paper');
+    setTarget(id);
+    setLinked(id === 'closing' && Boolean(closing));
+    setStamp(null);
+    setNotice('');
+    setTool(sourceOf(id));
+    if (id === 'closing') setDestination('closing');
+    workbar.current?.scrollIntoView({ block: 'start' });
+  }
+
+  function link(id) {
+    if (id !== target) {
+      Audio.play('down');
+      setNotice('Это другой документ. Сверьте номер или реквизиты выбранной строки.');
+      return;
+    }
+    Audio.play('tick');
+    setLinked(true);
+    setNotice('');
+  }
+
+  function record(mismatch) {
+    const ids = draft.ids.filter((id) => id !== target);
+    onDraft({ ...draft, ids: mismatch ? [...ids, target] : ids, sealRead: draft.sealRead || target === 'seal' });
+    Audio.play(mismatch ? 'tick' : 'paper');
+    setNotice(mismatch ? 'Расхождение прикреплено к делу.' : 'Сверка записана.');
+    setTarget(null);
+    setLinked(false);
+    setTool('report');
     setFeedback(null);
   }
 
-  function carry(value) {
-    setAmount(destination, value);
-    setDestination(destination === 'expenses' ? 'closing' : 'expenses');
-    if (!sidebar) {
-      setTool('report');
-      requestAnimationFrame(() => (destination === 'expenses' ? expensesInput : closingInput).current?.focus());
-    }
-  }
-
-  function sign(e) {
-    e.preventDefault();
-    if (submitted) return;
-    const selected = e.nativeEvent.submitter?.value;
-    if (selected !== 'approve' && selected !== 'return') return;
-    const result = checkOfficeReport(file, { ...amounts, flags, decision: selected });
-    if (!result.ok) {
-      Audio.play('down');
-      setFeedback(result);
-      return;
-    }
-    if (onSign(selected)) Audio.play('stamp');
-  }
-
   function flag(id, label) {
-    const flagged = flags.has(id);
-    return <button type="button" className="office-mark" aria-label={`Отметить расхождение: ${label}`}
-      aria-pressed={flagged} data-mark={id} disabled={submitted} onClick={() => {
-        Audio.play('tick');
-        onDraft({ ...draft, ids: flagged ? draft.ids.filter((item) => item !== id) : [...draft.ids, id] });
-        setFeedback(null);
-      }}><Flag size={17} aria-hidden="true" /></button>;
+    return <button type="button" className="office-mark" aria-label={`Сверить: ${label}`}
+      aria-pressed={target === id} data-find={flags.has(id) || undefined} data-mark={id} disabled={submitted}
+      onClick={() => inspect(id)}>{flags.has(id) ? <Flag size={16} aria-hidden="true" /> : <Link2 size={17} aria-hidden="true" />}</button>;
   }
 
   return <div className="office-desk" ref={panel}>
-    {!submitted && <nav className="office-tools-bar" aria-label="Инструменты ревизора">
-      {TOOLS.filter(([id]) => !sidebar || id !== 'report').map(([id, label, Icon]) =>
-        <button type="button" key={id} aria-pressed={shownTool === id} onClick={() => open(id)}><Icon size={17} aria-hidden="true" />{label}</button>)}
-    </nav>}
+    {!submitted && <div className="office-console" ref={workbar}>
+      <nav className="office-tools-bar" aria-label="Инструменты ревизора">
+        {TOOLS.filter(([id]) => !sidebar || id !== 'report').map(([id, label, Icon]) =>
+          <button type="button" key={id} aria-pressed={shownTool === id} onClick={() => open(id)}><Icon size={17} aria-hidden="true" />{label}</button>)}
+      </nav>
+      {(target || notice) && <div className="office-case-note">
+        {target && <div><Link2 size={16} aria-hidden="true" /><span><b>{labelOf(target)}</b><small>{linked ? 'Улика сопоставлена. Суммы или реквизиты совпали?' : target === 'closing' ? 'Пересчитайте кассу и перенесите число на ленту.' : 'Найдите соответствующий документ.'}</small></span>
+          <button type="button" aria-label="Закрыть сверку" onClick={() => { setTarget(null); setLinked(false); setNotice(''); }}><X size={16} /></button></div>}
+        {notice && <p role="status">{notice}</p>}
+        {linked && comparison && <dl className="office-comparison">
+          <div><dt>В отчёте</dt><dd>{comparison[0]}</dd></div>
+          <div><dt>{target === 'closing' ? 'На ленте' : 'В выписке'}</dt><dd>{comparison[1]}</dd></div>
+        </dl>}
+        {target && linked && <div className="office-link-result">
+          <button type="button" onClick={() => record(false)}>Совпадает</button>
+          <button type="button" onClick={() => record(true)}>Есть расхождение</button>
+        </div>}
+      </div>}
+    </div>}
     <div className="office-grid" data-submitted={submitted || undefined}>
-      <form className="office-paper" aria-label="Кассовый отчёт" onSubmit={sign} hidden={!showReport}>
+      <article className="office-paper" aria-label="Кассовый отчёт" hidden={!showReport}>
         <header className="office-paperhead">
           <div className="office-form-meta"><span>Форма {file.department.form}</span><span>№ {file.serial}</span></div>
           <div className="office-paper-title"><Landmark size={27} aria-hidden="true" /><div><h3>Кассовый отчёт</h3><span>{file.department.title}</span></div></div>
           <dl><div><dt>Подразделение</dt><dd>{file.department.office}</dd></div><div><dt>Счёт</dt><dd>{file.department.account}</dd></div><div><dt>Дата</dt><dd>{dateLabel(file.day)}</dd></div></dl>
         </header>
-        {!submitted && <p className="office-instruction"><Flag size={13} aria-hidden="true" /> Сверяйте строки с выпиской и ставьте флажки у расхождений.</p>}
+        {!submitted && <p className="office-instruction"><Flag size={13} aria-hidden="true" /> Нажмите на значок рядом со строкой, чтобы найти её пару.</p>}
         <div className="office-paper-line"><div><span>Назначение счёта</span><strong>{file.printedPurpose}</strong></div>{flag('purpose', 'назначение счёта')}</div>
         <table className="office-journal">
           <caption className="ds-sr">Кассовые операции</caption>
@@ -184,28 +249,38 @@ function Desk({ file, onSign, decision, onNext, last, draft, onDraft }) {
         <div className="office-paper-line office-closing"><div><span>Остаток на начало смены</span><b>{money(file.opening)} кр.</b></div></div>
         <div className="office-paper-line office-closing"><div><span>Заявленный остаток</span><b>{money(file.printedClosing)} кр.</b></div>{flag('closing', 'заявленный остаток')}</div>
         <div className="office-signature"><div><span>Подписано старшим кассиром</span><b>М.П.</b></div><Seal specimen={file.printedSeal} />{flag('seal', 'печать ведомства')}</div>
+        {!submitted && stamp && <button ref={stampSpot} type="button" className="office-press" data-stamp={stamp} onClick={sign}>
+          <Stamp size={21} aria-hidden="true" /><span>Поставить штамп <b>{stamp === 'approve' ? '«Заверено»' : '«Возврат»'}</b></span>
+        </button>}
         {submitted ? <CaseReceipt file={file} decision={decision} onNext={onNext} last={last} /> :
           <section className="office-calculations" aria-label="Расчёт ревизора">
             <div className="office-calculation-head"><h4>Расчёт ревизора</h4><span><Flag size={14} aria-hidden="true" /> {flags.size}</span></div>
-            <div className="office-amounts">
-              {[['expenses', expensesInput], ['closing', closingInput]].map(([field, ref]) =>
-                <label key={field}>{LABELS[field]}<input ref={ref} value={amounts[field]} inputMode="decimal" autoComplete="off" maxLength={20} required
-                  aria-invalid={feedback && !feedback.amounts[field] || undefined} onChange={(e) => setAmount(field, e.target.value)} /></label>)}
+            <div className="office-amounts" role="group" aria-label="Счётная лента">
+              {Object.entries(LABELS).map(([field, label]) =>
+                <button key={field} type="button" data-tape={field} onClick={() => {
+                  setDestination(field); open('calc'); workbar.current?.scrollIntoView({ block: 'start' });
+                }}><span>{label}</span><strong>{amounts[field] ? `${amounts[field]} кр.` : '—'}</strong></button>)}
             </div>
-            <div className="office-actions">
-              <Button type="submit" value="approve" icon={Stamp}>Заверить</Button>
-              <Button type="submit" value="return" variant="secondary" icon={ArrowRight}>Вернуть</Button>
+            <div className="office-actions" role="group" aria-label="Штампы ревизора">
+              <button type="button" data-stamp="approve" aria-pressed={stamp === 'approve'} onClick={() => arm('approve')}>
+                <Stamp size={22} aria-hidden="true" /> Заверить
+              </button>
+              <button type="button" data-stamp="return" aria-pressed={stamp === 'return'} onClick={() => arm('return')}>
+                <Stamp size={22} aria-hidden="true" /> Вернуть
+              </button>
             </div>
-            {feedback && <ul className="office-feedback" role="status">
+
+            {feedback && <ul className="office-feedback" tabIndex={-1} ref={settleRef} role="status">
+              {!feedback.sealRead && <li>Сопоставьте печать с образцом в реестре.</li>}
               {!feedback.amounts.expenses && <li>Сложите суммы по расходным квитанциям из выписки.</li>}
               {!feedback.amounts.closing && <li>Пересчитайте остаток. Начало смены + поступления − расходы.</li>}
               {feedback.missed > 0 && <li>Расхождений без отметки: {feedback.missed}.</li>}
               {feedback.extra > 0 && <li>Лишних отметок: {feedback.extra}.</li>}
-              {!feedback.correctDecision && <li>Если в отчёте есть расхождения, отправьте его на исправление.</li>}
+              {!feedback.correctDecision && <li>Выбранный штамп не подходит к этому отчёту.</li>}
             </ul>}
           </section>}
-      </form>
-      {!submitted && <Evidence file={file} tool={shownTool} onUse={carry} destination={destination} onDestination={setDestination} />}
+      </article>
+      {!submitted && <Evidence file={file} tool={shownTool} onUse={carry} destination={destination} selectDestination={setDestination} target={target && sourceOf(target) === shownTool ? target : null} onLink={link} />}
     </div>
   </div>;
 }
@@ -217,9 +292,17 @@ function Shift({ learn, update, day }) {
   const [receipt, setReceipt] = useState(null);
   const [draft, setDraft] = useActivityDraft('office', day, cleanDraft);
   const [error, setError] = useState('');
-  const active = receipt ? files[receipt.slot] : files.find(({ credited }) => !credited);
+  const [opened, setOpened] = useState(() => files.find(({ serial, credited }) => serial === draft.serial && !credited)?.slot ?? null);
+  const active = receipt ? files[receipt.slot] : files.find(({ slot, credited }) => slot === opened && !credited);
   const heading = useRef(null);
-  const next = () => { Audio.play('paper'); setDraft(cleanDraft(null)); setReceipt(null); heading.current?.focus(); };
+  const next = () => { Audio.play('paper'); setDraft(cleanDraft(null)); setOpened(null); setReceipt(null); heading.current?.focus(); };
+  const openCase = (slot) => {
+    if (active) return;
+    Audio.play('paper');
+    setOpened(slot);
+    setDraft({ ...cleanDraft(null), serial: files[slot].serial });
+    requestAnimationFrame(() => document.getElementById('office-active-case')?.focus());
+  };
 
   return <section className="office" data-testid="office">
     <header className="office-hero">
@@ -235,13 +318,15 @@ function Shift({ learn, update, day }) {
     </header>
     {refund > 0 && <p className="office-refund"><Coins size={15} aria-hidden="true" /> За улучшения витрины возвращено {refund} мон.</p>}
     <ol className="office-inbox" aria-label="Входящие дела">
-      {files.map(({ slot, department, credited }) => <li key={slot} aria-current={active?.slot === slot ? 'step' : undefined}>
-        <span className="office-folder">{credited ? <Check size={18} aria-hidden="true" /> : <FolderOpen size={18} aria-hidden="true" />}</span>
-        <div><b>{department.title}</b><small>{credited ? 'Проверено' : active?.slot === slot ? 'На столе' : 'В очереди'}</small></div>
+      {files.map(({ slot, department, serial, credited }) => <li key={slot} aria-current={active?.slot === slot ? 'step' : undefined}>
+        <button type="button" disabled={credited || Boolean(active)} aria-pressed={active?.slot === slot} onClick={() => openCase(slot)}>
+          <span className="office-folder">{credited ? <Check size={18} aria-hidden="true" /> : <FolderOpen size={18} aria-hidden="true" />}</span>
+          <span><b>{department.title}</b><small>{credited ? 'В архиве' : active?.slot === slot ? 'На столе' : `Дело ${serial}`}</small></span>
+        </button>
       </li>)}
     </ol>
     {error && <p role="status" className="office-feedback">{error}</p>}
-    {active ? <Desk key={active.serial} file={active} decision={receipt?.decision} onNext={next} last={completed === OFFICE_LIMIT}
+    {active ? <div id="office-active-case" tabIndex={-1} aria-label="Открытое дело"><Desk key={active.serial} file={active} decision={receipt?.decision} onNext={next} last={completed === OFFICE_LIMIT}
       draft={draft.serial === active.serial ? draft : cleanDraft(null)}
       onDraft={(fields) => setDraft({ ...fields, serial: active.serial })} onSign={(decision) => {
       if (dayOf(Date.now()) !== day) {
@@ -251,10 +336,14 @@ function Shift({ learn, update, day }) {
       update((state) => earn(state, OFFICE_PAY, officeKey(day, active.slot)), { settle: true });
       setReceipt({ slot: active.slot, decision });
       return true;
-    }} /> : <div className="office-finished">
+    }} /></div> : completed === OFFICE_LIMIT ? <div className="office-finished">
       <Archive size={30} aria-hidden="true" />
       <div><h3>Смена закрыта</h3><p>{completed} дела проверены · {completed * OFFICE_PAY} монет за смену.</p><p>Следующие отчёты поступят завтра.</p></div>
-    </div>}
+    </div> : <section className="office-empty" aria-label="Рабочий стол">
+      <div className="office-envelope" aria-hidden="true"><Mail size={39} strokeWidth={1.25} /></div>
+      <h3>Почта на смену</h3><p>Возьмите папку. На столе появятся отчёт и документы для сверки.</p>
+      <Button type="button" icon={FolderOpen} onClick={() => openCase(files.find(({ credited }) => !credited).slot)}>Открыть дело</Button>
+    </section>}
   </section>;
 }
 

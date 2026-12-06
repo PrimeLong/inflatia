@@ -745,65 +745,68 @@ test('работа в лавке: отчёты, выписка, печати, к
   const { errors } = await openApp(page, '/', '{}', { tab: 'shop' });
   await shopTab(page, 'office');
   const office = page.getByTestId('office');
-  const first = officeFile('2026-12-06', 0);
-  const second = officeFile('2026-12-06', 1);
   await expect(office).toContainText('108 мон.');
-  await expect(office).toContainText(first.serial);
   await expect(page.getByTestId('shop-tabs')).not.toContainText('Протереть');
-  const expenses = office.getByLabel('Фактические расходы, кр.');
-  const closing = office.getByLabel('Фактический остаток, кр.');
-  const approve = office.getByRole('button', { name: 'Заверить', exact: true });
-  const sendBack = office.getByRole('button', { name: 'Вернуть', exact: true });
+  await expect(office.getByRole('heading', { name: 'Почта на смену' })).toBeVisible();
+
+  const tape = office.getByRole('group', { name: 'Счётная лента', exact: true });
+  const press = office.getByRole('button', { name: 'Поставить штамп', exact: false });
   const next = office.getByRole('button', { name: 'Следующее дело' });
+  const returnToReport = async () => {
+    if (isMobile) await office.getByRole('button', { name: 'Отчёт', exact: true }).click();
+  };
+  const calculate = async (field, expression) => {
+    await office.getByRole('button', { name: 'Счёт', exact: true }).click();
+    await office.getByRole('group', { name: 'Строка счётной ленты' }).getByRole('button', { name: field, exact: true }).click();
+    await office.getByTestId('calc-expr').fill(expression);
+    await office.getByRole('button', { name: 'На счётную ленту', exact: true }).click();
+    await returnToReport();
+  };
+  const compare = async (id, mismatch, wrong = false) => {
+    await office.locator(`[data-mark="${id}"]`).click();
+    if (wrong) {
+      await office.locator('[data-source="line-3"]').click();
+      await expect(office.getByRole('status')).toContainText('Это другой документ');
+    }
+    if (id !== 'closing') await office.locator(`[data-source="${id}"]`).click();
+    await office.getByRole('button', { name: mismatch ? 'Есть расхождение' : 'Совпадает', exact: true }).click();
+  };
 
-  await office.getByRole('button', { name: 'Выписка', exact: true }).click();
-  await expect(office.getByRole('list', { name: 'Приложенные квитанции' }).getByRole('listitem')).toHaveCount(6);
-  if (isMobile) await office.getByRole('button', { name: 'Отчёт', exact: true }).click();
-  await expenses.fill('1348');
-  await closing.fill('641');
-  await approve.click();
-  await expect(office.getByRole('status').filter({ hasText: 'Пересчитайте остаток' })).toBeVisible();
-  await expect(office.getByLabel('Ход смены')).toContainText('0 / 4');
-  await office.getByRole('button', { name: 'Счёт', exact: true }).click();
-  await office.getByLabel('Куда перенести').selectOption('closing');
-  await office.getByTestId('calc-expr').fill(`${first.opening}+${first.income}-${first.expenses}`);
-  await office.getByRole('button', { name: 'В ответ' }).click();
-  await expect(closing).toHaveValue('640');
-  await approve.click();
-  await expect(office.getByRole('heading', { name: 'Отчёт заверен' })).toBeVisible();
-  await expect(office.getByRole('status').filter({ hasText: '+4 монеты' })).toBeVisible();
-  await next.click();
-  await expect(office).toContainText(second.serial);
-
-  await office.getByRole('button', { name: 'Реестр', exact: true }).click();
-  const register = office.getByLabel('Материалы дела');
-  await expect(register.getByRole('img', { name: /Городской архив, печать ГА-038, форма: квадратная/ })).toBeVisible();
-  await expect(register.getByRole('img', { name: /Городской архив, печать ГА-083, форма: квадратная/ })).toBeVisible();
-  if (isMobile) await office.getByRole('button', { name: 'Отчёт', exact: true }).click();
-  await expenses.fill('1222');
-  await closing.fill('935');
-  await approve.click();
-  await expect(office.getByRole('status').filter({ hasText: 'Расхождений без отметки: 3.' })).toBeVisible();
-  for (const id of ['line-2', 'closing', 'seal']) await office.locator(`[data-mark="${id}"]`).click();
-  await shopTab(page, 'showcase');
-  await shopTab(page, 'office');
-  await expect(expenses).toHaveValue('1222');
-  await expect(closing).toHaveValue('935');
-  await expect(office.locator('[data-mark][aria-pressed=true]')).toHaveCount(3);
-  await sendBack.click();
-  await expect(office.getByRole('heading', { name: 'Отчёт возвращён на исправление' })).toBeVisible();
-  await expect(office.getByLabel('Разбор дела')).toContainText('ГА-038 выведена из обращения');
-  await next.click();
-
-  for (const slot of [2, 3]) {
+  for (let slot = 0; slot < 4; slot += 1) {
     const file = officeFile('2026-12-06', slot);
-    await expect(office).toContainText(file.serial);
-    await expenses.fill(String(file.expenses));
-    await closing.fill(String(file.closing));
-    for (const { id } of file.findings) await office.locator(`[data-mark="${id}"]`).click();
-    await sendBack.click();
-    await expect(office.getByRole('heading', { name: 'Отчёт возвращён на исправление' })).toBeVisible();
-    await office.getByRole('button', { name: slot === 3 ? 'Закрыть смену' : 'Следующее дело' }).click();
+    const findings = file.findings.map(({ id }) => id);
+    const needsReturn = findings.length > 0;
+    await office.getByRole('button', { name: 'Открыть дело' }).click();
+    await expect(office.getByRole('article', { name: 'Кассовый отчёт' })).toContainText(file.serial);
+
+    await calculate('Расходы', file.rows.filter((row) => row.type === 'out').map((row) => `${row.quantity}*${row.rate}`).join('+'));
+    if (slot === 0) {
+      await calculate('Остаток кассы', '641');
+      await office.getByRole('button', { name: 'Заверить', exact: true }).click();
+      await press.click();
+      await expect(office.getByRole('status').filter({ hasText: 'Пересчитайте остаток' })).toBeVisible();
+      await expect(office.getByLabel('Ход смены')).toContainText('0 / 4');
+    }
+    await calculate('Остаток кассы', `${file.opening}+${file.income}-${file.expenses}`);
+    await expect(tape).toContainText(`${file.closing} кр.`);
+
+    await compare('seal', findings.includes('seal'));
+    for (const id of findings.filter((item) => item !== 'seal')) {
+      await compare(id, true, slot === 1 && id === 'line-2');
+    }
+    if (slot === 1) {
+      await shopTab(page, 'showcase');
+      await shopTab(page, 'office');
+      await expect(tape).toContainText('935 кр.');
+      await expect(office.locator('[data-find=true]')).toHaveCount(3);
+    }
+
+    await office.getByRole('button', { name: needsReturn ? 'Вернуть' : 'Заверить', exact: true }).click();
+    await press.click();
+    await expect(office.getByRole('heading', { name: needsReturn ? 'Отчёт возвращён на исправление' : 'Отчёт заверен' })).toBeVisible();
+    if (slot === 1) await expect(office.getByLabel('Разбор дела')).toContainText('ГА-038 выведена из обращения');
+    await expect(office.getByRole('status').filter({ hasText: '+4 монеты' })).toBeVisible();
+    await (slot === 3 ? office.getByRole('button', { name: 'Закрыть смену' }) : next).click();
   }
   await expect(office.getByRole('heading', { name: 'Смена закрыта' })).toBeVisible();
   await expect(office).toContainText('16 монет за смену');
