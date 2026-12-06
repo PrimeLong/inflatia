@@ -3,7 +3,7 @@
    один домен, запросы к /api — с той же страницы. Регистрация в интерфейсе → сессия переживает перезагрузку → адрес экрана
    открывается сразу → вход с другого устройства → прогресс на месте → «Скачать мои данные». */
 import { test, expect } from '@playwright/test';
-import { answerExercise, installHooks, startLesson } from './helpers.js';
+import { installHooks, startLesson } from './helpers.js';
 
 installHooks();
 const SERVER = `http://localhost:${Number(process.env.E2E_SERVER_PORT || 4175)}`;
@@ -21,6 +21,7 @@ async function watch(page) {
 
 test('вход: через сервер ONREZA Compute — регистрация, сессия после перезагрузки, адрес экрана, вход с другого устройства, выгрузка данных', async ({ page, browser }) => {
   test.setTimeout(120_000);
+  page.setDefaultTimeout(12000);
   await page.setExtraHTTPHeaders({ 'x-forwarded-for': ip() });
   const { errors, external, api } = await watch(page);
   const doc = await page.goto('/', { waitUntil: 'load' });
@@ -31,10 +32,10 @@ test('вход: через сервер ONREZA Compute — регистраци�
   const goal = page.getByTestId('welcome-goal');
   for (const g of ['Цель', 'Минут в день', 'Знания']) await goal.getByRole('group', { name: g }).getByRole('button').first().click();
   await goal.getByRole('button', { name: 'Продолжить' }).click();
-  const openRegister = page.getByRole('button', { name: 'Создать аккаунт', exact: true });
-  await expect(page.getByTestId('lesson').or(openRegister).first()).toBeVisible({ timeout: 15000 });
-  if (await page.getByTestId('lesson').isVisible()) await page.getByRole('button', { name: 'Выйти из урока' }).click();
-  await openRegister.click();
+  const guestLesson = page.getByTestId('lesson');
+  await guestLesson.waitFor({ state: 'visible', timeout: 15000 }).catch(() => {});
+  if (await guestLesson.isVisible()) await guestLesson.getByRole('button', { name: 'Выйти из урока' }).click();
+  await page.getByTestId('guest-register').click({ timeout: 12000 });
   const reg = page.getByTestId('welcome-register');
   const login = `srv${Date.now().toString(36).slice(-6)}`;
   await reg.getByLabel('Логин').fill(login);
@@ -68,7 +69,8 @@ test('вход: через сервер ONREZA Compute — регистраци�
     const data = await response.json().catch(() => null);
     return data?.profile?.textbook?.resumes?.['sc-i1']?.pos === 1;
   }, { timeout: 12000 });
-  await answerExercise(page);
+  await page.getByTestId('ex').getByRole('button', { name: 'Верно', exact: true }).click();
+  await page.getByRole('button', { name: 'Проверить', exact: true }).click();
   await page.getByRole('button', { name: 'Дальше', exact: true }).click();
   const step = page.getByTestId('lesson-card').getByRole('heading');
   await expect(step).toContainText('Деньги Инфляции');
