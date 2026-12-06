@@ -2484,7 +2484,7 @@ export function TextbookScreen({ onBack, onExit = null, resume = false, startPag
     const canBack = asTab ? cur.kind !== 'toc' : true;
     const onBackTap = () => { Audio.play('paper'); if (stack.length || asTab) back(); else onExit(); };
     return (
-      <div className="ln-textbook wide" style={{ maxWidth: 760, margin: '0 auto', padding: '6px 16px 40px' }}>
+      <div className="ln-textbook wide">
         {/* верхняя панель с «назад» прилипает к верху: из длинной темы не нужно листать наверх */}
         <div className="tb-sticky-top" data-testid="tb-topbar">
           <TopBar back={canBack ? <IconButton label="Назад" icon={ArrowLeft} data-nav="back" onClick={onBackTap} /> : null}

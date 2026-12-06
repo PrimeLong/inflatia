@@ -308,28 +308,18 @@ export const TEXTBOOK_CSS = `
   .tb-chtoc-row:hover { background: var(--c-panel); }
   .tb-chtoc-row[aria-current="page"] { font-weight: 700; color: var(--u-ink, var(--c-gold-soft)); cursor: default; }
   .tb-chtoc-row[data-status="draft"] { color: var(--c-muted); }
-  /* ПК (от 1024 px): учебник во весь экран — оглавление в две колонки, у главы слева закреплены
-     оглавление и список разделов */
+  .ln-textbook.wide { max-width: 760px; margin: 0 auto; padding: 6px 16px 40px; }
+  /* На ПК глава занимает свободную ширину рядом с закреплённым оглавлением. */
   @media (min-width: 1024px) {
-    .ln-textbook.wide { max-width: 1240px !important; }
-    .ln-textbook.wide .tbl-parts { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
-    .ln-textbook.wide .tb-ch-grid { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 36px; align-items: start; }
-    /* учебник с увеличенным текстом масштабируется (zoom): высоту панели делим на масштаб, иначе она
-       уходила за низ экрана и «В этой главе» нельзя было докрутить до конца */
+    .ln-textbook.wide { max-width: 100%; padding-inline: clamp(16px, 2.3vw, 42px); box-sizing: border-box; }
+    .ln-textbook.wide .tbl { max-width: none; }
+    .ln-textbook.wide .tb-ch-grid { display: grid; grid-template-columns: clamp(205px, 19vw, 280px) minmax(0, 1fr); gap: clamp(16px, 2.3vw, 36px); align-items: start; }
     .ln-textbook.wide .tb-ch-aside { position: sticky; top: calc(64px / var(--tb-zoom, 1)); max-height: calc((100vh - 96px) / var(--tb-zoom, 1)); overflow: auto; overscroll-behavior: contain; }
-    /* строка главы — не шире 75 знаков (docs/mechanics.md, «Учебник: чтение главы»; пункт владельца 13.11): колонка
-       текста 33em при шрифте 18 px — в среднем 67 знаков, самая длинная строка — до 75. Раньше колонка была 860 px
-       при 16 px — в среднем 109 знаков в строке, глаз терял начало следующей. Ширина в em: с размером текста (A− / A+) число знаков в строке не меняется */
-    .ln-textbook.wide .tb-ch-main { max-width: 33em; }
-    /* оглавление свёрнуто — узкая полоска с кнопкой, глава шире (пункт владельца 09.11) */
     .ln-textbook.wide .tb-ch-grid.folded { grid-template-columns: 44px minmax(0, 1fr); }
-    /* «Повторение» на ПК — колонкой посередине, как глава (пункт владельца 15.11: «повторение в учебнике съехало вправо»):
-       на строке во всю ширину метка «была ошибка», флажок и «Убрать из повторения» уезжали к правому краю экрана */
-    .ln-textbook.wide [data-testid="review-page"] { max-width: 860px; margin: 0 auto; }
-    .ln-textbook.wide .tb-ch-grid.folded .tb-ch-main { max-width: 33em; margin: 0 auto; width: 100%; }
     .ln-textbook.wide .tb-body { font-size: 16px; }
     .ln-textbook.wide .tb-ch-main.tb-body { font-size: 18px; }
   }
+  @media (min-width: 1180px) { .ln-textbook.wide .tbl-parts { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; } }
   /* ОГЛАВЛЕНИЕ КАК В КНИГЕ (пункт владельца 19.11, п. 3: «мне теперь ещё больше не нравится оглавление» — карточки 18.11
      читались как плитка приложений). Одна колонка для чтения: заголовок «Оглавление» антиквой и строка итогов; закладка
      «Продолжить чтение»; уровни — части книги («Уровень 2 · Базовый» и пояснение курсивом); главы — строками: номер антиквой
@@ -371,7 +361,6 @@ export const TEXTBOOK_CSS = `
   .tbl-chs .tbl-ch.locked .tbl-no { font-size: 16px; padding-top: 3px; color: var(--ds-ink3); }
   .tbl-part:not(.locked) .tbl-ch.locked { opacity: .62; }
   @media (max-width: 520px) { .tbl-chs .tbl-ch { grid-template-columns: 28px minmax(0, 1fr); gap: 10px; } .tbl-chs .tbl-no { font-size: 19px; } .tbl-chs .tbl-ch-title { font-size: 16px; } .tbl-dots { display: none; } .tbl-ch-line { justify-content: space-between; } }
-  @media (min-width: 1024px) { .ln-textbook.wide .tbl-parts { grid-template-columns: 1fr; } }
   /* РЕДИЗАЙН ОГЛАВЛЕНИЯ (пункт владельца 30.11, п. 10: «сделай редизайн учебника»). Главы — по-прежнему строками «как в книге»,
      без карточек (решение владельца 19.11, п. 3); новое: уровень — заголовком с медальоном номера в цвете уровня, сводка
      «главы · задачи» — плашками, у каждой главы — медальон номера в цвете юнита и полоса пройденного во всю строку */
@@ -403,7 +392,6 @@ export const TEXTBOOK_CSS = `
     .ln-textbook.wide .tb-cover-art svg { width: 60px; height: 60px; }
     .ln-textbook.wide .tb-cover-title { font-size: 22px; margin: 2px 0 6px; }
     .ln-textbook.wide .tb-cover { margin-bottom: 12px; }
-    .ln-textbook.wide .tb-ch-grid { grid-template-columns: 250px minmax(0, 1fr); gap: 28px; }
     .ln-textbook.wide .tb-ch-main { margin: 0 auto; width: 100%; }
     .ln-textbook.wide .tb-chtoc { border: 0; background: none; padding: 0 0 0 2px; }
     .ln-textbook.wide .tb-chtoc .tb-secnav-head { font-weight: 800; letter-spacing: .12em; }
@@ -454,7 +442,7 @@ export const TEXTBOOK_CSS = `
   .tb-reader-chapter .tb-cover-summary { margin: 2px 0 12px; max-width: 54ch; text-wrap: pretty; color: var(--ds-ink2); font-size: .96rem; line-height: 1.45; }
   .tb-reader-chapter .tb-cover-meta { gap: 8px 13px; }
   .tb-reader-chapter .tb-cover-meta span { padding: 0; background: transparent; border: 0; }
-  .tb-reader-chapter .tb-ch-grid .tb-ch-main { min-width: 0; max-width: min(100%, 33em); box-sizing: border-box; line-height: 1.65;
+  .tb-reader-chapter .tb-ch-grid .tb-ch-main { min-width: 0; box-sizing: border-box; line-height: 1.65;
     padding: 6px clamp(12px, 2vw, 28px) 16px; background: var(--ds-card); border: 1px solid var(--ds-rule); border-radius: 16px; }
   .tb-reader-chapter .tb-ch-main > h2 { margin: 32px 0 12px; padding-top: 14px; border-top: 1px solid var(--ds-rule);
     font: 700 clamp(1.25em, 2.2vw, 1.55em)/1.18 var(--ds-head); color: var(--ds-ink); text-wrap: balance; }

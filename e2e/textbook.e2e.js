@@ -1330,49 +1330,23 @@ test('повторение прочитанного: у вопроса «Всп�
   expect(errors).toEqual([]);
 });
 
-/* ЧИТАЕМОСТЬ (docs/mechanics.md, «Учебник: чтение главы»; пункт владельца 13.11): на компьютере строка главы — не шире
-   75 знаков. Считаются настоящие строки абзацев и пунктов списков (без формул); раньше в строке было 110–119 знаков. */
-test('учебник на ПК: строка главы не шире 75 знаков — и при свёрнутом оглавлении, и при крупном тексте', async ({ page, isMobile }) => {
+test('учебник на ПК: глава на всю ширину и расширяется при сворачивании оглавления', async ({ page, isMobile }) => {
   test.skip(isMobile, 'раскладка ПК');
+  await page.setViewportSize({ width: 1920, height: 1000 });
   const { errors } = await openApp(page, '/book/supply-demand', '{}', { tab: null });
-  await expect(page.getByTestId('chapter')).toBeVisible();
-  const lineLengths = () => page.evaluate(() => {
-    const lens = [];
-    document.querySelectorAll('[data-testid=chapter] .tb-ch-main p, [data-testid=chapter] .tb-ch-main li').forEach((el) => {
-      if (el.querySelector('.katex')) return;
-      const rows = new Map(); const range = document.createRange();
-      const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-      while (w.nextNode()) {
-        const n = w.currentNode;
-        for (let i = 0; i < n.length; i += 1) {
-          range.setStart(n, i); range.setEnd(n, i + 1);
-          const rc = range.getClientRects()[0];
-          if (rc) { const k = Math.round(rc.top / 4); rows.set(k, (rows.get(k) || 0) + 1); }
-        }
-      }
-      const v = [...rows.values()];
-      if (v.length >= 3) lens.push(...v.slice(0, -1)); // последняя строка абзаца короткая — не в счёт
-    });
-    lens.sort((a, b) => a - b);
-    return { n: lens.length, median: lens[Math.floor(lens.length / 2)], max: lens[lens.length - 1] };
-  });
-  const check = async (name) => {
-    await page.waitForTimeout(600);
-    const l = await lineLengths();
-    expect(l.n, `${name}: строк`).toBeGreaterThan(15);
-    expect(l.max, `${name}: самая длинная строка`).toBeLessThanOrEqual(75);
-    // и не узкая газетная колонка: в средней строке не меньше 50 знаков
-    expect(l.median, `${name}: средняя строка`).toBeGreaterThanOrEqual(50);
-  };
-  await check('глава');
-  // текст крупнее — знаков в строке столько же
+  const chapter = page.getByTestId('chapter');
+  await expect(chapter).toBeVisible();
+  const article = chapter.locator('.tb-ch-main');
+  const width = async () => (await article.boundingBox()).width;
+  expect(await width()).toBeGreaterThan(1470);
+  expect((await chapter.getByTestId('chapter-cover').boundingBox()).width).toBeGreaterThan(1820);
   await page.getByRole('button', { name: 'Крупнее текст' }).click();
-  await check('крупный текст');
+  await expect.poll(width).toBeGreaterThan(1470);
+  await expectNoSidewaysScroll(page);
   await page.getByRole('button', { name: 'Мельче текст' }).click();
-  // оглавление свёрнуто — колонка текста не расползается
-  await page.getByTestId('tb-ch-grid').getByRole('button', { name: /Свернуть/ }).first().click();
-  await expect(page.getByTestId('tb-ch-grid')).toHaveAttribute('data-folded', 'true');
-  await check('оглавление свёрнуто');
+  await chapter.getByTestId('tb-toc-fold').click();
+  await expect(chapter.getByTestId('tb-ch-grid')).toHaveAttribute('data-folded', 'true');
+  await expect.poll(width).toBeGreaterThan(1720);
   await expectNoSidewaysScroll(page);
   expect(errors).toEqual([]);
 });
