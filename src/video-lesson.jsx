@@ -20,11 +20,11 @@ export default function VideoLesson() {
     </button>
     <dialog ref={dialog} aria-label="Два источника" onClose={()=>player.current.pause()}>
       <header>Модель Курно<button type="button" onClick={()=>dialog.current.close()} aria-label="Закрыть видео">×</button></header>
-      <video ref={player} controls playsInline preload="none" poster="/cournot.webp" aria-label="Два источника. Модель Курно с русской озвучкой и субтитрами"
+      <video ref={player} controls playsInline preload="none" poster="/cournot.webp?v=3" aria-label="Два источника. Модель Курно с русской озвучкой и субтитрами"
         onPlay={()=>{Audio.duck(true);setQuiz(false);}} onPause={()=>Audio.duck(false)} onEnded={()=>{Audio.duck(false);setQuiz(true);}}>
-        <source type="video/mp4" src="/cournot.mp4?v=2" />
-        <source type="video/webm" src="/cournot.webm?v=2" />
-        <track kind="captions" srcLang="ru" label="Русский" src="/cournot.vtt" />
+        <source type="video/mp4" src="/cournot.mp4?v=3" />
+        <source type="video/webm" src="/cournot.webm?v=3" />
+        <track kind="captions" srcLang="ru" label="Русский" src="/cournot.vtt?v=3" />
       </video>
       {quiz ? <section>
         <h3>Теперь затраты снизились только у второй фирмы. Как сдвинется её линия реакции?</h3>

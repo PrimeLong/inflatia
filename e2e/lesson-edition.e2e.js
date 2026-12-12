@@ -39,9 +39,9 @@ test('видеоурок Курно воспроизводится и откры
   await unit.locator('.cinema-entry').click();
   const video = unit.locator('video');
   await expect.poll(()=>video.evaluate(el=>el.currentTime)).toBeGreaterThan(0);
-  await expect(video).toHaveAttribute('poster', '/cournot.webp');
+  await expect(video).toHaveAttribute('poster', '/cournot.webp?v=3');
   await video.evaluate(el=>{el.textTracks[0].mode='showing';});
-  await expect.poll(()=>video.evaluate(el=>el.textTracks[0].cues?.length)).toBe(13);
+  await expect.poll(()=>video.evaluate(el=>el.textTracks[0].cues?.length)).toBe(19);
   expect(await video.evaluate(el=>el.duration)).toBeCloseTo(90, 1);
   await video.evaluate(el=>{el.currentTime=el.duration-.3;});
   await unit.getByRole('button',{name:'Вверх',exact:true}).click();
