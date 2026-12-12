@@ -43,7 +43,7 @@
 @media(min-width:1100px) {
   [data-winter][data-testid=shell] > main::before,
   [data-winter][data-testid=shell] > main::after {
-    content:''; position:fixed; pointer-events:none; top:38px; width:80px; height:124px;
+    content:''; position:fixed; pointer-events:none; top:0; width:90px; height:180px; mask-image:radial-gradient(ellipse at left top, black 24%, transparent 72%);
     background: var(--winter-flurry), radial-gradient(ellipse at 0 2%, #66979f50, transparent 60%);
   }
   [data-winter][data-testid=shell] > main::before { left:0; }

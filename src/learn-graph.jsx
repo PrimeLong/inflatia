@@ -184,6 +184,10 @@ export default function GraphLesson({ id, learn, update, onClose, peek = false, 
   };
   // на весь экран — то, что сейчас на сцене: шаг разбора или график вопроса
   const stageK = phase === 'quiz' ? quizK : k;
+  const graphData = () => {
+    const step = stepView(g, stageK);
+    return JSON.stringify({chart:g.chart, parameters:{...g.attrs,...step.values}, visible:[...step.shown].filter(x=>phase!=='quiz'||!g.quiz.hide?.includes(x))});
+  };
   const fullView = full && (() => {
     const def = CHARTS[g.chart]; const v = stepView(g, stageK);
     const defs = Object.fromEntries((def.controls ? def.controls(g.attrs) : []).filter((c) => !c.button).map((c) => [c.id, c.def]));
@@ -199,20 +203,20 @@ export default function GraphLesson({ id, learn, update, onClose, peek = false, 
   })();
   const back = () => { Audio.play('paper'); if (phase === 'quiz') { setPhase('tour'); return; } if (k > 0) setK(k - 1); };
   const body = (
-    <div className="gl lesson-ui" ref={root} role="dialog" aria-label={`Разбор графика: ${g.title}`} data-testid="graph-lesson" data-id={id} data-phase={phase}>
+    <div data-unit={g.unitId} className="gl lesson-ui" ref={root} role="dialog" aria-label={`Разбор графика: ${g.title}`} data-testid="graph-lesson" data-id={id} data-phase={phase}>
       <style>{GRAPH_CSS}</style>
       <div className="gl-head">
       {/* шапка как у урока: «✕», полоса прогресса по шагам и вопросу, молния «верно подряд» и Инфля (learn-special.jsx);
          подсказка из урока (peek) — без серии */}
-      <SpecialHead closeLabel={peek ? 'Вернуться к уроку' : 'Закрыть'} closeTestid="graph-close" onClose={() => { Audio.play('paper'); onClose(); }} run={peek ? null : run}
+      <SpecialHead decor={!peek && <SpecialDesk learn={learn} />} closeLabel={peek ? 'Вернуться к уроку' : 'Закрыть'} closeTestid="graph-close" onClose={() => { Audio.play('paper'); onClose(); }} run={peek ? null : run}
         total={n + 1}
         answers={[...Array.from({ length: phase === 'tour' ? k : n }, (_, i) => !czMiss.current.has(i)), ...(firstOk.current != null ? [firstOk.current] : [])]}
         onBack={phase !== 'done' && !(phase === 'tour' && k === 0) ? back : null}
         /* разговор с Инфлей о шаге разбора или о вопросе к графику: шаг — как фрагмент учебника, вопрос — подсказка/разбор */
         ask={peek || phase === 'done' ? null : () => (phase === 'tour'
-          ? { key: `graph:${id}:${k}${gem ? ':gem' : ''}`, mode: 'book', context: { chapter: `Разбор графика: ${g.title}`, text: `Шаг ${k + 1} из ${n}. ${g.steps[k].text}`.replace(/\*\*/g, '').slice(0, 2400) } }
+          ? { key: `graph:${id}:${k}${gem ? ':gem' : ''}`, mode: 'book', context: { chapter: `Разбор графика: ${g.title}`, text: graphData() + " " + `Шаг ${k + 1} из ${n}. ${g.steps[k].text}`.replace(/\*\*/g, '').slice(0, 2400) } }
           : { key: `graph:${id}:quiz${gem ? ':gem' : ''}`, mode: picked != null ? 'after' : 'before', context: {
-            kind: 'Разбор графика', lesson: g.title, prompt: g.quiz.q.replace(/\*\*/g, ''), options: g.quiz.options.map((o) => o.text),
+            kind: 'Разбор графика', lesson: g.title, prompt: graphData() + ' ' + g.quiz.q.replace(/\*\*/g, ''), options: g.quiz.options.map((o) => o.text),
             correct: (g.quiz.options.find((o) => o.ok) || {}).text || '', explain: g.steps.map((st) => st.text).join(' ').replace(/\*\*/g, '').slice(0, 1500),
             answer: picked != null ? order[picked].text : '', ok: picked != null ? !!order[picked].ok : null,
           } })} >
@@ -228,7 +232,7 @@ export default function GraphLesson({ id, learn, update, onClose, peek = false, 
           answer: phase === 'quiz' && picked != null ? order[picked].text : '',
         })} />
       </SpecialLabel>
-      {!peek && <SpecialDesk learn={learn} />}
+
       {/* открыли из урока — путь назад виден словами, как «Вернуться» в учебнике (жалоба 01.12: «попал в этот урок через другой —
           почему нет кнопки „вернуться“») */}
       {peek && phase !== 'done' && (

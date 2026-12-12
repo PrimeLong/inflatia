@@ -82,3 +82,19 @@ test('лаборатория: меняет кривую, сохраняет ма
   await expect(page.getByTestId('textbook')).toBeVisible({ timeout: 15000 });
   expect(errors).toEqual([]);
 });
+
+test('зимняя витрина открывает четыре отдела без горизонтальной прокрутки',async ({page})=>{
+  await page.clock.setFixedTime(new Date('2026-12-12T12:00:00Z'));
+  await page.addInitScript(()=>{
+    const at=Date.now()-86400000;
+    localStorage.setItem('ems-textbook-v1',JSON.stringify({learn:{lessons:{'sc-i1':{at,runs:1,best:90},'sc-i1b':{at,runs:1,best:90}}}}));
+  });
+  const {errors}=await openApp(page,'/','{}',{tab:'shop'});
+  const fair=page.locator('.ice-shop');
+  for(const [i,id] of ['ushanka','desk-ice','rec-aurora','theme-aurora'].entries()){
+    await fair.locator('.ice-nav button').nth(i).click();
+    await expect(fair.locator('[data-item="'+id+'"]')).toBeVisible();
+    await expectNoSidewaysScroll(page);
+  }
+  expect(errors).toEqual([]);
+});

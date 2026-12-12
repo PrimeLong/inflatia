@@ -246,10 +246,22 @@ export const REPORT_EX_CSS = `
   @media (prefers-reduced-motion: reduce) { .ln-rep-val::after, .ln-rep-fix, .ln-rep-row.marked::before { transition: none; animation: none; } }
 `;
 function ReportEx({ inst, resp, setResp, locked, fb }) {
+  const [tool,select] = useState('stamp');
+  const [notes,write] = useState({});
+  const marked = inst.rows.filter(row=>resp?.[row.key]);
   const r = resp || {};
   const n = inst.rows.filter((x) => x.fix).length;
   return (
-    <div className="ln-rep" data-testid="report-ex">
+    <div className="audit-folder">
+      <div className="audit-tools">
+        <strong>Ревизия　/　{marked.length} из {n}</strong>
+        {!fb && [['stamp','Печать'],['pencil','Черновик'],['list','Замечания']].map(([id,label])=>
+          <button type="button" key={id} aria-pressed={tool===id} onClick={()=>{select(id);Audio.play('paper');}}>{label}</button>)}
+      </div>
+      {!fb && tool==='list' && <aside className="audit-slip">
+        {marked.length ? marked.map(row=><p key={row.key}>{row.raw} · {row.value} → {notes[row.key] || 'проверить'}</p>) : 'Отметьте спорные строки печатью.'}
+      </aside>}
+      <div className="ln-rep" data-testid="report-ex">
       <style>{REPORT_EX_CSS}</style>
       <div className="ln-rep-head"><b>{inst.title}</b><span>{fb ? 'проверено' : 'черновик'}</span></div>
       <div className="ln-rep-rows" role="group" aria-label="Строки отчёта: отметьте ошибки">
@@ -257,8 +269,9 @@ function ReportEx({ inst, resp, setResp, locked, fb }) {
           const on = !!r[row.key];
           const st = fb ? (row.fix ? (on ? 'hit' : 'miss') : on ? 'extra' : '') : on ? 'marked' : '';
           return (
-            <button key={row.key} type="button" className={`ln-rep-row ${st}`} aria-pressed={on} disabled={locked} data-testid="report-row" data-key={row.key}
-              data-state={st || undefined} onClick={() => { Audio.play('tick'); setResp({ ...r, [row.key]: !on }); }}>
+            <React.Fragment key={row.key}>
+            <button type="button" className={`ln-rep-row ${st}`} aria-pressed={on} disabled={locked} data-testid="report-row" data-key={row.key}
+              data-state={st || undefined} onClick={() => { Audio.play(on ? 'paper' : 'stamp'); setResp({ ...r, [row.key]: !on }); }}>
               <span className="ln-rep-label"><Inline nodes={row.text} ctx={noopCtx} /></span>
               <span className="ln-rep-dots" aria-hidden="true" />
               <span className="ln-rep-val">{row.value}</span>
@@ -267,10 +280,14 @@ function ReportEx({ inst, resp, setResp, locked, fb }) {
               {fb && st === 'miss' && <span className="ln-rep-note">Здесь ошибка — её пропустили</span>}
               {fb && st === 'extra' && <span className="ln-rep-note">Здесь всё верно</span>}
             </button>
+            {!fb && tool==='pencil' && <input className="audit-note" aria-label={'Расчёт: '+row.raw} placeholder="Мой расчёт…" maxLength={80}
+              value={notes[row.key] || ''} onChange={e=>write({...notes,[row.key]:e.target.value})}/>}
+            </React.Fragment>
           );
         })}
       </div>
       {!fb && <div className="ln-rep-hint">Коснитесь строки с ошибкой — сумма зачеркнётся; ещё раз — отметка снимется. {n === 1 ? 'Ошибка в отчёте одна.' : `Ошибок в отчёте: ${n}.`}</div>}
+      </div>
     </div>
   );
 }
@@ -709,7 +726,7 @@ function ExerciseView({ inst, resp, setResp, locked, fb, ctx = noopCtx, onSubmit
       return (
         <div>
           <div className="ln-prompt ds-text tb-body"><Blocks blocks={inst.prompt} ctx={ctx} /></div>
-          <ReportEx inst={inst} resp={resp} setResp={(v) => !locked && setResp(v)} locked={locked} fb={fb} />
+          <ReportEx key={inst.uid} inst={inst} resp={resp} setResp={(v) => !locked && setResp(v)} locked={locked} fb={fb} />
         </div>
       );
     // открытый вопрос: свой ответ словами, потом — разбор (неверного ответа нет)
@@ -1330,7 +1347,7 @@ function Runner({ run, learn, update, onClose, onOpenBook, hidden, guest = false
   };
 
   return (
-    <DsRoot theme={skin ? skinTheme(skin) : dsThemeId()} accent={color} className={`ln-overlay lesson-ui${skin ? ' sk-on' : ''}`} data-testid="lesson" data-mode={run.mode} data-diamond={diamond ? 'true' : undefined} role="dialog" aria-label={title}
+    <DsRoot theme={skin ? skinTheme(skin) : dsThemeId()} accent={color} className={`ln-overlay lesson-ui${skin ? ' sk-on' : ''}`} data-unit={unitId} data-testid="lesson" data-mode={run.mode} data-diamond={diamond ? 'true' : undefined} role="dialog" aria-label={title}
       data-peek={peek && prevShot && stage !== 'done' ? 'true' : undefined} data-skin={skin ? skin.key : undefined} style={{ ...(skin ? skinVars(skin) : null), display: hidden ? 'none' : undefined }}>
       <ArtStyle /><style>{CSS + PLAY_CSS + FEED_CSS + REPORT_CSS + MODEL_CSS + DOMINO_CSS + (sketch ? SKETCH_CSS : '') + (skin ? SKIN_CSS : '')}</style>
       {skin && <LessonSkin id={skin.id} />}

@@ -73,3 +73,90 @@
 
 .lesson-ui .gl-text.lesson-surface { margin: 0 0 12px; }
 .lesson-ui .gl-quiz > .lesson-surface { margin: 0 0 12px; }
+
+/* Мягкая граница прокрутки и общая геометрия обоих видов шапки. */
+.lesson-ui.lesson-ui :is(.ln-head,.ln-desk,.sp-desk) {
+  width:100%; box-sizing:border-box; max-width:calc(var(--lesson-column) + 2 * var(--lesson-gutter));
+  padding-inline:var(--lesson-gutter); zoom:1;
+}
+.lesson-ui.lesson-ui .ln-head {padding-block:calc(10px + env(safe-area-inset-top)) 9px; min-height:64px}
+.lesson-ui.lesson-ui :is(.sp-top,.gl-head) {padding-block:0; border:0; box-shadow:none}
+.lesson-ui .sp-top::after {content:'';position:absolute;top:100%;inset-inline:0;height:14px;background:linear-gradient(var(--ds-paper),transparent);pointer-events:none}
+.lesson-ui .ln-body {mask-image:linear-gradient(transparent,#000 14px);padding-top:14px}
+.ln-textbook.wide {box-sizing:border-box;width:100%;min-width:0;overflow-wrap:anywhere}
+.ln-textbook [data-testid=tb-content],.ln-textbook .tbl,.ln-textbook .tb-body {min-width:0;max-width:100%;box-sizing:border-box}
+.ln-textbook :is(.tb-math,pre,.tb-body table){max-width:100%;overflow-x:auto}
+.ln-textbook .tb-body table {display:block}
+.ln-textbook .tb-body :is(img,svg:not(.lucide)){max-width:100%}
+.ln-textbook .tb-reader-bar button,.ln-textbook .tb-toc-row {border-radius:14px;min-height:40px}
+button.tb-to-top.tb-to-top {width:42px;height:42px;border-radius:50%;border:2px solid transparent;color:var(--ds-ink);
+  background:linear-gradient(var(--ds-card),var(--ds-card)) padding-box,conic-gradient(var(--ds-ink) var(--read,0%),var(--ds-rule2) 0) border-box;
+  box-shadow:0 6px 18px #10182425;backdrop-filter:blur(14px)}
+.ice-shop {padding:16px;margin-bottom:22px;border-radius:22px;background:linear-gradient(110deg,#062c30ef,#0c35445c),url(/winter-market.webp) center/cover}
+.ice-shop h3 {color:#fff7dd;font:600 28px Georgia,serif;margin:0 0 18px}
+.ice-nav {display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px}
+.ice-nav button,.cinema dialog button {border:1px solid #ffffff45;background:#122537ac;color:white;cursor:pointer;padding:10px 14px;border-radius:30px;font:inherit}
+.ice-nav [aria-pressed=true],.cinema dialog [aria-pressed=true]{background:#e0fffa;color:#15463d}
+#unit-oligopoly,.lesson-ui[data-unit=oligopoly] {
+  background:radial-gradient(ellipse at 98% 10%,#34bdd440,transparent 46%),radial-gradient(ellipse at 8% 45%,#9372f33b,transparent 48%),var(--ds-paper);
+  --lesson-radius:25px;
+}
+#unit-oligopoly {border-radius:30px;padding:clamp(6px,1vw,15px)}
+#unit-oligopoly :is(.ln-bill,.ln-bill-mini),.lesson-ui[data-unit=oligopoly] :is(.lesson-surface,.ln-inner .ds-card,.ln-foot:not(.fb)){
+  background:linear-gradient(135deg,#ffffff18,transparent 50%),color-mix(in srgb,var(--ds-card) 68%,transparent);
+  border:1px solid #ffffff50;box-shadow:inset 0 1px 1px #ffffff5c,0 14px 36px #14335313;backdrop-filter:blur(18px) saturate(145%);
+}
+#unit-oligopoly .ln-bill {border-radius:24px}
+#unit-oligopoly .ln-token {box-shadow:inset 0 2px 4px #fffa,0 8px 24px #286a8645;border:1px solid #ffffff77}
+.cinema-entry {width:100%;text-align:left;display:flex;align-items:center;justify-content:space-between;gap:12px;cursor:pointer;
+ background:radial-gradient(ellipse at 80% 120%,#598ce1,transparent 55%),radial-gradient(ellipse at 100% 0,#0f8e98,transparent 65%),#07122a;
+ color:#eafaff;padding:26px;border:1px solid #ffffff65;border-radius:24px;box-shadow:inset 0 1px 2px #fff6,0 10px 26px #05143821;margin:16px 0;font:15px var(--ds-sans)}
+.cinema-entry small{color:#97eafa;letter-spacing:.12em}
+.cinema-entry strong{display:block;font-size:clamp(22px,4vw,36px);letter-spacing:-.04em;margin:10px 0 4px}
+.cinema-entry b{border-radius:50%;background:#ffffff26;border:1px solid #fffa;box-shadow:inset 1px 2px 5px #fff6;display:grid;place-items:center;flex:none;width:56px;height:56px}
+.cinema dialog{box-sizing:border-box;width:min(940px,96vw);max-height:94dvh;padding:16px;border:1px solid #ffffff40;border-radius:24px;background:#0d1928ed;color:white;backdrop-filter:blur(22px)}
+.cinema dialog::backdrop{background:#020813b8}
+.cinema header{display:flex;align-items:center;justify-content:space-between;font-weight:700}
+.cinema video{display:block;width:100%;max-height:60dvh;aspect-ratio:16/9;margin:14px 0;border-radius:15px}
+.cinema dialog button{margin:3px}
+@keyframes unfold-card{from{opacity:0;translate:0 12px;scale:.98}to{opacity:1;translate:0 0;scale:1}}
+@keyframes ice-light{to{background-position:100% 100%}}
+@media(prefers-reduced-motion:no-preference){
+  :is(.winter-programme,.winter-days button,.sh-panel,.ice-shop .rw-items,.cinema dialog[open],.cinema section,.tb-to-top,.tb-reader-bar,.lb-book,.rw-stamp,.ak-acts){animation:unfold-card .38s cubic-bezier(.16,.85,.24,1) backwards}
+  .winter-days button:nth-child(7n+2){animation-delay:35ms}
+  .winter-days button:nth-child(7n+3){animation-delay:70ms}
+  .winter-days button:nth-child(7n+4){animation-delay:105ms}
+  .winter-days button:nth-child(7n+5){animation-delay:140ms}
+  .winter-days button:nth-child(7n+6){animation-delay:175ms}
+  .winter-days button:nth-child(7n){animation-delay:210ms}
+  :is(.winter-days,.ice-nav,.ln-textbook,.cinema,.ds-nav,.sh-tabs,.ak-acts,.lesson-ui) button:not(:disabled),.cinema-entry b{transition:scale .26s cubic-bezier(.2,.9,.3,1.45),background-color .24s,box-shadow .24s}
+  :is(.winter-days,.ice-nav,.ln-textbook,.cinema,.ds-nav,.sh-tabs,.ak-acts,.lesson-ui) button:active:not(:disabled){scale:.965}
+  .winter-days button[aria-current=date],.cinema-entry:hover b{scale:1.08;box-shadow:0 0 22px #57ddd45c}
+  .cinema-entry{background-size:125% 140%;animation:ice-light 7s ease-in-out infinite alternate}
+}
+.audit-folder{padding:12px;border-radius:5px;background:linear-gradient(130deg,#725843,#36271f);box-shadow:inset 0 0 14px #27130888}
+.audit-tools{display:flex;flex-wrap:wrap;align-items:center;gap:5px;color:#f5deb6;font:13px var(--ds-mono);margin-bottom:12px}
+.audit-tools strong{margin-right:auto}
+.audit-tools button{font:inherit;border:1px solid #dab885;border-radius:3px;background:#422e22;color:#fff0d0;cursor:pointer;padding:8px}
+.audit-tools button[aria-pressed=true]{background:#f8e4b6;color:#422e22}
+.audit-folder .ln-rep,.audit-slip{--ds-ink:#33271c;--ds-ink3:#64533e;--ds-ink2:#51402f;--ds-bad:#982f2c;--ds-ok:#205833;--ds-rule2:#c2ad88;background:#f7efd9;color:#33271c;border-radius:2px;box-shadow:2px 3px #d9c7a4,4px 6px #9f8966}
+.audit-folder .ln-rep-head span{rotate:-7deg;color:#982f2c;border:2px solid;padding:4px}
+.audit-note,.audit-slip{padding:10px;font:16px var(--ds-mono);margin:6px 0 12px}
+.audit-note{background:#fff7cd;color:#184884;width:95%;margin-inline:auto;border:0;border-bottom:1px dashed #a78c4c}
+.audit-slip{overflow-wrap:anywhere}
+.audit-folder .ln-rep-row{grid-template-columns:minmax(0,auto) 1fr auto;padding-inline:16px 9px}
+#unit-oligopoly .ln-bill-in{padding:20px 16px 12px}
+#unit-oligopoly .ln-bill-btns{padding:0 16px 18px}
+#unit-oligopoly .ln-bill-btns button,.lesson-ui[data-unit=oligopoly] .ds-btn{border-radius:22px;box-shadow:inset 0 1px 1px #fff7,0 5px 14px #0a436626;border:1px solid #96c6cd88}
+#unit-oligopoly .ln-bill .ds-h2{font:750 clamp(22px,3vw,32px)/1.15 var(--ds-sans);letter-spacing:-.03em;color:var(--ds-ink)!important}
+.glass-medallion{display:grid;place-items:center;width:54px;aspect-ratio:1;border-radius:50%;font:700 24px var(--ds-sans);color:white;
+ background:radial-gradient(ellipse at 33% 10%,#ccffff99,transparent 45%),linear-gradient(145deg,#12889a,#184b94 70%,#9898ff);box-shadow:inset 1px 2px 4px #fffa,inset -2px -3px 4px #89faff85,0 8px 16px #155ca14a}
+.cinema-entry{position:relative;overflow:hidden;isolation:isolate}
+.cinema-entry span{z-index:1;text-shadow:0 1px 5px #021b31}
+.cinema-entry b{backdrop-filter:blur(9px)}
+.liquid-waves{position:absolute;width:100%;height:100%;inset:0 0 0 auto;mask-image:linear-gradient(90deg,transparent 20%,#000 80%);pointer-events:none}
+@media(prefers-reduced-motion:no-preference){
+ .liquid-waves{animation:wave-drift 6s infinite alternate ease-in-out}
+ @keyframes wave-drift{from{transform:scale(1.2) translateY(10%)}to{transform:scale(1.35) translateY(-12%)}}
+ #unit-oligopoly .ln-token:hover{scale:1.08;transition:scale .3s cubic-bezier(.2,.9,.3,1.45)}
+}

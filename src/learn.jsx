@@ -1538,6 +1538,7 @@ function Collapse({ closing, children }) {
   return <div ref={ref} className="ln-unit-body">{children}</div>;
 }
 
+const VideoLesson = React.lazy(() => import('./video-lesson.jsx'));
 const WinterCalendar = React.lazy(() => import('./learn-winter.jsx'));
 
 function PathView({ learn, update, onLesson, onStart, onOpenBook, onChest, onTasks, onExtra = () => {}, visible, homeTick = 0, folded: foldReq = null, bell = null, races = null }) {
@@ -1722,9 +1723,10 @@ function PathView({ learn, update, onLesson, onStart, onOpenBook, onChest, onTas
             </Card>
           ) : (
           <Card className="ln-bill">
-            <Guilloche height={16} opacity={0.45} />
+            {u.id !== 'oligopoly' && <Guilloche height={16} opacity={0.45} />}
             <div className="ln-bill-in">
-              <Rosette size={58} opacity={0.5}><span className="ln-bill-no">{no}</span></Rosette>
+               {u.id === 'oligopoly' ? <span className="glass-medallion">{no}</span> :
+                <Rosette size={58} opacity={0.5}><span className="ln-bill-no">{no}</span></Rosette>}
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div className="ds-eyebrow">Юнит {no}{st.complete ? ' · пройден' : ''}</div>
                 <div className="ds-h2" style={{ color: 'var(--u-ink)' }}>{pl.place}</div>
@@ -1743,13 +1745,14 @@ function PathView({ learn, update, onLesson, onStart, onOpenBook, onChest, onTas
               )}
               {st.complete && <span className="ds-sub" style={{ fontSize: 13, alignSelf: 'center' }} data-testid="unit-diamonds" data-n={unitGems(st, learn).n} data-of={unitGems(st, learn).of}><Gem size={14} style={{ verticalAlign: -2, color: DIAMOND_COLOR }} aria-hidden="true" /> алмазов: {unitGems(st, learn).n} из {unitGems(st, learn).of}</span>}
             </div>
-            <Guilloche height={16} opacity={0.45} />
+            {u.id !== 'oligopoly' && <Guilloche height={16} opacity={0.45} />}
           </Card>
           )}
           {/* живая модель юнита: собирается урок за уроком — главный видимый прогресс юнита; на
               телефоне — свёрнутой строкой, у свёрнутого юнита её нет */}
           {!folded && (
             <Collapse closing={isFolding && folding.endsWith(':closing')}>
+              {u.id === 'oligopoly' && <React.Suspense fallback={null}><VideoLesson /></React.Suspense>}
               {hasModel(u.id) && !wide && <ModelFold unitId={u.id} learn={learn} />}
               <Route st={st} stops={unitStops(st, learn)} seen={seen} reduced={reduced} visible={visible} resumes={resumes} onLesson={onLesson} onExtra={onExtra} rec={rec ? rec.lessonId : null} spooky={halloweenOn(dayOf(Date.now()))}
                 chest={st.complete ? { unitId: u.id, opened: hasClaim(learn, chestKey(u.id)) } : null} onChest={onChest} />

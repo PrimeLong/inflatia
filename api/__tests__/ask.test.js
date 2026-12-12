@@ -2,7 +2,7 @@
    или заглушка ASK_MOCK. Настоящего ключа в тестах нет — помощник «включается» синтетическими значениями переменных. */
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import accountHandler from '../account.js';
-import askHandler, { ASK_PER_DAY, ASK_PER_MINUTE } from '../ask.js';
+import askHandler, { guardHint, ASK_PER_DAY, ASK_PER_MINUTE } from '../ask.js';
 import { setAskFetch, setAskSleep, askerOn } from '../_lib/asker.js';
 import { askSystem, cleanContext, cleanHistory, mockAnswer } from '../_lib/ask-prompt.js';
 
@@ -22,6 +22,15 @@ const session = async () => {
   const r = await call(accountHandler, { body: { action: 'register', consentPage: true, consentPd: true, birthYear: 1990, login, password: 'secret12', name: 'Тест', playerId: `dev-${login}` } });
   return r.data.token;
 };
+it('подсказки отделены от разбора и не подменяют конкурентный рынок монополией', () => {
+  const ctx = {correct:'44 т', explain:'решение от редакции', prompt:'Сколько выпустит конкурентный рынок, если ущерб соседям никто не учитывает?'};
+  expect(askSystem(ctx,'before')).not.toContain(ctx.explain);
+  expect(askSystem(ctx,'after')).toContain(ctx.explain);
+  for (const s of ['Q = 44 т','MR = MC, получим 29,33 т']) expect(guardHint(ctx,s)).not.toMatch(/\d/);
+  expect(guardHint({prompt:'Реакции:',correct:'40; 25'},'Точка (40, 25)')).not.toContain('40');
+  expect(guardHint({correct:'Да'},'Вариант Б.')).not.toContain('Вариант');
+});
+
 const CTX = { kind: 'choice', unit: 'Спрос и предложение', lesson: 'Практика', prompt: 'Клубники стало меньше. Что будет с ценой?', options: ['Вырастет', 'Упадёт'], correct: 'Вырастет', explain: 'Нехватка — цена растёт.' };
 
 const VARS = ['ASK_API_KEY', 'ASK_API_URL', 'ASK_MODEL', 'ASK_MOCK'];

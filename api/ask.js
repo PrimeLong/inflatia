@@ -158,8 +158,24 @@ async function handleRequest(req, res) {
   }
   const answer = out.refused || !out.text
     ? 'Об этом я лучше промолчу. Давайте вернёмся к заданию — спросите про условие или про идею урока.'
-    : out.text;
+    : mode === 'before' ? guardHint(ctx, out.text) : out.text;
   return res.status(200).json({ answer, left, credits, mode });
+}
+
+export function guardHint(ctx, text) {
+  const normalize = s => s.toLowerCase().replace(/(\d),(\d)/g, '$1.$2').replace(/[\\$*_{}]/g,'').trim();
+  const answer = normalize(ctx.correct || '');
+  const hint = normalize(text);
+  const numbers = hint.match(/\d+(?:\.\d+)?/g) || [];
+  const targets = answer.match(/\d+(?:\.\d+)?/g) || [];
+  if (ctx.prompt?.includes('Реакции:') && (numbers.some(n=>targets.includes(n)) || /(?:q|выпуск).{0,10}=\s*\d+(?:[.,]\d+)?\s*(?:[.;]|$)/iu.test(hint)))
+    return 'Запишите обе линии в одних координатах. Выразите выпуск второй фирмы из её уравнения и подставьте в первое. После этого останется одна неизвестная.';
+  if (/ущерб соседям никто не учитывает/i.test(ctx.prompt) && (numbers.length || /MR|монополи/i.test(text)))
+    return 'Здесь ищем конкурентное равновесие. Сопоставьте цену спроса с частными предельными издержками. Почему ущерб не входит в них?';
+  if ((/^\d/.test(answer) && numbers.includes(targets[0])) || (answer && hint.includes(answer)) ||
+      /(?:ответ|вариант)\s*(?:№|:|—|=)?\s*[а-гa-d0-9](?![\p{L}\d])/iu.test(hint))
+    return 'Начните с условия. Какую величину нужно найти и какая зависимость связывает её с известными данными?';
+  return text;
 }
 
 export default async function handler(req, res) {

@@ -24,7 +24,7 @@ test('«Спросить Инфлю»: до ответа — подсказка 
     if (body.action === 'status') return route.fulfill({ status: 200, contentType: 'application/json', body: '{"on":true,"perDay":40,"left":40,"credits":0}' });
     sent.push(body);
     await new Promise((r) => setTimeout(r, 400));
-    const answer = body.mode === 'before' ? 'Давайте без готового ответа: что здесь ограничено?' : 'Да, так и есть: выбор — это отказ от другого.';
+    const answer = body.mode === 'before' ? 'Давайте без готового ответа: что здесь ограничено? $q_1=\\frac{a}{b}$' : 'Да, так и есть: выбор — это отказ от другого.';
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ answer, left: 40 - sent.length, mode: body.mode }) });
   });
   await startLesson(page, 'sc-l1');
@@ -47,6 +47,7 @@ test('«Спросить Инфлю»: до ответа — подсказка 
   await expect(panel.getByTestId('ask-typing')).toBeVisible();
   await expect(panel.locator('[data-testid=ask-msg][data-role=assistant]')).toContainText('без готового ответа');
   await expect(panel.getByTestId('ask-left')).toHaveAttribute('aria-label', 'Осталось вопросов: 39');
+  await expect(panel.locator('.ak-a .katex .mfrac').first()).toBeAttached();
   expect(sent[0]).toMatchObject({ mode: 'before', question: 'Не понимаю условие' });
   expect(sent[0].context.prompt.length).toBeGreaterThan(10);
   expect(sent[0].context.answer).toBe('');

@@ -13,7 +13,7 @@
 import React, { useEffect, useRef } from 'react';
 import { useReducedMotion } from './ds-art.jsx';
 
-export const DECOR_IDS = ['desk-bunting', 'desk-cradle', 'desk-mobile'];
+export const DECOR_IDS = ['desk-bunting', 'desk-cradle', 'desk-mobile', 'desk-ice'];
 // где украшение висит в уроке: ПК и планшет; на телефоне (уже 700 px) его нет (docs/mechanics.md, «Украшения урока»)
 export const DESK_QUERY = '(min-width: 700px)';
 export const ANSWER_EVENT = 'ems-answer';
@@ -301,6 +301,24 @@ function drawMobile(ctx, m, col) {
        а не схлопывается в линию; лицо — с рельефным ободком и бликом, который скользит по монете при вращении */
     const cs = Math.cos(c.spin); const sx = Math.max(0.06, Math.abs(cs)); const R = 9; const T = 3.2;
     const edge = Math.sin(c.spin) * T; const cx = x; const cy = y + R;
+    if (m.ice) {
+      ctx.save();
+      ctx.translate(cx,cy);
+      ctx.rotate(c.spin);
+      ctx.strokeStyle = '#4f9fbf';
+      ctx.shadowColor = '#96faff';
+      ctx.shadowBlur = 2 + 8*c.glow;
+      for (let arm=0; arm<6; arm++) {
+        ctx.rotate(Math.PI/3);
+        ctx.beginPath();
+        ctx.moveTo(0,0); ctx.lineTo(0,-9);
+        ctx.moveTo(-3,-7); ctx.lineTo(0,-4); ctx.lineTo(3,-7);
+        ctx.lineWidth=2.4; ctx.strokeStyle='#357896'; ctx.stroke();
+        ctx.lineWidth=1.3; ctx.strokeStyle='#d9fcff'; ctx.stroke();
+      }
+      ctx.restore();
+      return;
+    }
     // ребро: полоса между лицом и оборотом; насечка — штрихи поперёк
     ctx.save(); ctx.translate(cx, cy);
     ctx.fillStyle = '#7A5A0E';
@@ -334,7 +352,7 @@ function drawMobile(ctx, m, col) {
   });
 }
 
-const MAKE = { 'desk-bunting': makeBunting, 'desk-cradle': makeCradle, 'desk-mobile': makeMobile };
+const MAKE = { 'desk-bunting': makeBunting, 'desk-cradle': makeCradle, 'desk-mobile': makeMobile, 'desk-ice': (w,h) => ({ ...makeMobile(w,h), ice:true }) };
 const STEP = { bunting: stepBunting, cradle: stepCradle, mobile: stepMobile };
 // для тестов: модель вещицы без холста — создать, сделать шаг, толкнуть
 export const decorModel = (id, W, H) => MAKE[id](W, H);

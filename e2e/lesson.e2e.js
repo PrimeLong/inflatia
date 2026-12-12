@@ -1958,6 +1958,12 @@ test('«Отчёт»: отметить строки с ошибками; ещё 
   await expect(rows.nth(5)).toHaveAttribute('aria-pressed', 'false');
   // верная строка и одна ошибка из двух — неверно: «здесь всё верно» и «пропустили»
   await rows.nth(4).click(); await rows.nth(5).click();
+  const folder=page.locator('.audit-folder');
+  await folder.getByRole('button',{name:'Черновик'}).click();
+  await folder.getByRole('textbox').nth(4).fill('50 × 20');
+  await folder.getByRole('button',{name:'Замечания'}).click();
+  await expect(folder.locator('.audit-slip')).toContainText('50 × 20');
+  await folder.getByRole('button',{name:'Печать'}).click();
   await page.screenshot({ path: '/tmp/claude-0/-home-user-inflatia/8e446442-495e-5397-85f4-799143209a79/scratchpad/report-' + info.project.name + '-0.png' });
   await page.getByRole('button', { name: 'Проверить', exact: true }).click();
   await expect(rows.nth(5)).toHaveAttribute('data-state', 'extra');

@@ -271,7 +271,11 @@ export default function DrawLesson({ id, learn, update, onClose, gem = false }) 
   const res = peeking ? { shown: true, peek: true } : resNow;
   const pts = peeking ? [] : ptsNow;
   const resolved = !!res && (res.ok || res.shown);
-  const sc = drawScene(d, {});
+  const liveValues = d.chart === 'cournot' && !resolved ? t.values : null;
+  const sc = drawScene(d, liveValues || {});
+  const graphInfo = d.chart === 'cournot'
+    ? 'Оси q₁, q₂. Реакции: 2q₁ + q₂ = ' + (d.attrs.a - (t.values?.c1 ?? d.attrs.c1)) + ', q₁ + 2q₂ = ' + (d.attrs.a - (t.values?.c2 ?? d.attrs.c2)) + '.'
+    : JSON.stringify({ chart:d.chart, parameters:{...d.attrs,...t.values}, x:sc.xDomain, y:sc.yDomain });
   const [x0, x1] = sc.xDomain; const [y0, y1] = sc.yDomain;
   /* отображение «данные → точки рисунка»: в уроке — окно viewBox графика, на весь экран — числовая плоскость (withPlane) */
   let sx = (x) => M.l + ((x - x0) / (x1 - x0)) * (W - M.l - M.r);
@@ -637,17 +641,18 @@ export default function DrawLesson({ id, learn, update, onClose, gem = false }) 
   ) : null;
 
   const body = (
-    <div className="gl lesson-ui" ref={root} role="dialog" aria-label={`Нарисуй сам: ${d.title}`} data-testid="draw-lesson" data-id={id} data-phase={phase} data-task={i}>
+    <div data-unit={d.unitId} className="gl lesson-ui" ref={root} role="dialog" aria-label={`Нарисуй сам: ${d.title}`} data-testid="draw-lesson" data-id={id} data-phase={phase} data-task={i}>
       <style>{GRAPH_CSS}</style>
       <style>{CSS}</style>
       <div className="gl-head">
         {/* шапка как у урока: «✕», полоса прогресса по шагам, молния «верно подряд» и Инфля (learn-special.jsx) */}
-        <SpecialHead closeLabel="Закрыть" closeTestid="draw-close" onClose={() => { Audio.play('paper'); onClose(); }} run={run}
+        <SpecialHead decor={<SpecialDesk learn={learn} />} closeLabel="Закрыть" closeTestid="draw-close" onClose={() => { Audio.play('paper'); onClose(); }} run={run}
           total={n} answers={run.log.slice(0, n)}
           onBack={phase !== 'done' && !full && (peeking ? viewI > 0 : i > 0) ? peekBack : null} onForward={peeking ? peekForward : null}
           /* разговор с Инфлей о шаге: что построить и как — подсказка, без готовых точек */
-          ask={phase === 'done' || !t ? null : () => ({ key: `draw:${id}:${i}${gem ? ':gem' : ''}`, mode: 'before', context: {
-            kind: 'Нарисуй сам', lesson: d.title, prompt: `${d.intro ? `${d.intro} ` : ''}Шаг ${i + 1} из ${n}: ${t.text}`.replace(/\*\*/g, '').slice(0, 1500),
+          ask={phase === 'done' || !t ? null : () => ({ key: `draw:${id}:${i}${gem ? ':gem' : ''}`, mode: resolved ? 'after' : 'before', context: {
+            correct: t.do === 'point' ? Object.values(solveTask(d,t).p || {}).slice(0,2).join('; ') : '',
+            kind: 'Нарисуй сам', lesson: d.title, prompt: graphInfo + ' Ваши точки: ' + JSON.stringify(pts.slice(0,3).map(({x,y})=>[x,y])) + ' ' + `${d.intro ? `${d.intro} ` : ''}Шаг ${i + 1} из ${n}: ${t.text}`.replace(/\*\*/g, '').slice(0, 1500),
             explain: `${t.hint || ''} ${t.done || ''}`.replace(/\*\*/g, '').trim().slice(0, 1500),
           } })} >
         </SpecialHead>
@@ -661,7 +666,7 @@ export default function DrawLesson({ id, learn, update, onClose, gem = false }) 
             answer: answer ? JSON.stringify(answer).slice(0, 300) : '',
           })} />
         </SpecialLabel>
-      <SpecialDesk learn={learn} />
+
       {phase === 'task' && (
         <div className="gl-page">
           <div className="dl-task lesson-surface lesson-enter" key={i} data-testid="draw-task" data-do={t.do}>
@@ -713,7 +718,7 @@ export default function DrawLesson({ id, learn, update, onClose, gem = false }) 
               )}
             </div>
             <div ref={wrap} className={`dl-wrap${zoomed ? ' zoomed' : ''}`} data-testid="draw-wrap">
-              <GraphStage g={tour} k={k} grid={d.grid} vb={vbString(vb)} live={t.do === 'shift' && !resolved ? { [t.control]: v } : null}
+              <GraphStage g={tour} k={k} grid={d.grid} vb={vbString(vb)} live={t.do === 'shift' && !resolved ? { [t.control]: v } : liveValues}
                 alsoShow={!resolved && t.show ? t.show : null} alsoHide={!resolved && t.hide ? t.hide : null} />
               <svg ref={ink} className={`dl-ink${t.do === 'shift' ? ' shift' : ''}${resolved ? ' off' : ''}${hand ? ' hand' : ''}${!resolved && t.do === 'area' && (tool === 'erase' || rightErase) ? ' erasing' : ''}${hover && !resolved && !hand && t.do !== 'area' && t.do !== 'shift' && pts.length < maxPts ? ' placing' : ''}`} viewBox={vbString(vb)} data-testid={full ? 'draw-ink-lesson' : 'draw-ink'}
                 data-answer={full ? undefined : testAnswerOf()} data-ready={String(ready)} aria-label="Поле для рисования"
@@ -748,7 +753,7 @@ export default function DrawLesson({ id, learn, update, onClose, gem = false }) 
       {planeDraw && (
         <React.Suspense fallback={null}>
           <PlaneViewer title={`Нарисуй сам · ${d.title}`} snap={d.snap} from={root.current} onClose={leaveFull} closeLabel="Свернуть график (Esc)" closeTestid="draw-full-exit"
-            scene={stageScene(tour, k, { live: t.do === 'shift' && !resolved ? { [t.control]: v } : null, alsoShow: !resolved && t.show ? t.show : null, alsoHide: !resolved && t.hide ? t.hide : null })}
+            scene={stageScene(tour, k, { live: t.do === 'shift' && !resolved ? { [t.control]: v } : liveValues, alsoShow: !resolved && t.show ? t.show : null, alsoHide: !resolved && t.hide ? t.hide : null })}
             report={() => ({ screen: 'draw', lesson: id, unit: d.unitId, kind: 'draw', step: `шаг ${i + 1} из ${n}${gem ? ' (алмаз)' : ''}`, prompt: t.text.replace(/\*\*/g, '').slice(0, 1500) })}
             draw={planeDraw} side={planeSide} />
         </React.Suspense>

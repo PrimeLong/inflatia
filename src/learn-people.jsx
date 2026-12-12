@@ -386,10 +386,10 @@ export default function PeopleView({ id, learn, update, onClose, gem = false }) 
   const met = galleryOf({ ...learn, met: { ...learn.met, [id]: 1 } }).filter((x) => x.met).length;
   return (
     <SpecialShell learn={learn}>
-    <div className="pp-root lesson-ui" ref={root} style={style} data-testid="people" data-id={id} role="dialog" aria-label={`Персоналии: ${g.title}`}>
+    <div data-unit={g.unitId} className="pp-root lesson-ui" ref={root} style={style} data-testid="people" data-id={id} role="dialog" aria-label={`Персоналии: ${g.title}`}>
       <style>{PEOPLE_CSS + REPORT_CSS}</style>
       {/* шапка как у урока: «✕», полоса прогресса по людям, молния «верно подряд» и Инфля (learn-special.jsx) */}
-      <SpecialHead closeLabel="Закрыть" closeTestid="people-close" onClose={() => { Audio.play('paper'); onClose(); }} run={run}
+      <SpecialHead decor={<SpecialDesk learn={learn} />} closeLabel="Закрыть" closeTestid="people-close" onClose={() => { Audio.play('paper'); onClose(); }} run={run}
         total={g.people.length + (gem ? 1 : 0)}
         answers={[...g.people.map((_, i) => firstOk.current[i]).filter((v) => v !== undefined), ...(whoDone ? [who.every((it) => whoPicks[it.k] === it.answer)] : [])]}
         onBack={!finished && (whoStage || k > 0) ? back : null}
@@ -413,7 +413,7 @@ export default function PeopleView({ id, learn, update, onClose, gem = false }) 
         })} />
       </SpecialLabel>
       </SpecialHead>
-      <SpecialDesk learn={learn} />
+
       {!finished && whoStage ? <WhoIdea items={who} picks={whoPicks} onPick={pickWho} color={g.color} /> : !finished ? (
         <div className="pp-page pp-two" key={p.id} data-testid="people-page" data-person={p.id}>
           <div className="pp-col-l">

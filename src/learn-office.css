@@ -251,3 +251,29 @@
   .office :is(.office-paper,.office-material,.office-imprint,.office-feedback,.office-scene,.office-press,.office-envelope,.office-pin,.office-dialogue > div,.office-pins li) { animation:none; }
   .office :is(.office-tools-bar button,.office-orders button) { transition:none; }
 }
+
+.office .office-desk{padding:clamp(8px,2vw,22px);background:repeating-linear-gradient(92deg,#301c1214 0 2px,transparent 2px 7px),radial-gradient(ellipse at 30% 0,#926746,#372924 80%);border:4px solid #34241d;box-shadow:inset 0 0 32px #1009047a;border-radius:12px}
+.office .office-tools-bar{gap:4px;align-items:end;border-bottom:4px solid #be9b63}
+.office .office-tools-bar button,.audit-rail button,.audit-copy button{padding:10px;border:1px solid #bb9963;background:#dec493;color:#332216;border-radius:8px 8px 0 0;cursor:pointer;font:600 14px var(--ds-sans)}
+.office .office-tools-bar [aria-pressed=true],.audit-rail [aria-pressed=true],.audit-copy [aria-pressed=true]{background:#823934;color:#fff9e9}
+.audit-rail{display:flex;align-items:center;gap:8px;flex-wrap:wrap;color:#fff2d2;margin:14px 0;font:14px monospace}
+.audit-rail button,.audit-copy button{border-radius:3px}
+.audit-manual,.audit-copy{background:#f8ecc7;color:#39251e;padding:14px;line-height:1.5;box-shadow:0 6px 18px #12090155;margin-bottom:14px}
+.audit-stack{min-width:0;container-type:inline-size}
+.audit-copy button{margin:3px}
+.office .office-order{box-shadow:0 8px 24px #14090062;border-radius:3px}
+.office .office-press{border-radius:4px;box-shadow:0 5px #321711,inset 0 2px #fff5}
+.office .office-press:active{translate:0 4px}
+@media(min-width:950px){
+ .office-grid:has(.audit-copy){grid-template-columns:minmax(0,1fr)}
+ .audit-stack:has(.audit-copy){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}
+}
+@media(max-width:949px){
+ .audit-copy{max-height:36dvh;overflow:auto;resize:vertical}
+}
+@media(prefers-reduced-motion:no-preference){
+ .office .office-scene,.audit-copy,.audit-manual{animation:paper-turn .36s ease-out;transform-origin:top left}
+ .office .office-receipt{animation:seal-impact .34s ease-out}
+ @keyframes paper-turn{from{opacity:0;transform:perspective(900px) rotateY(-18deg) translateY(10px)}}
+ @keyframes seal-impact{from{opacity:0;scale:1.18}70%{scale:.97}}
+}

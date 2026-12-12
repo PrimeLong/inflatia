@@ -4,6 +4,7 @@ import { officeRefund } from './office.js';
    платите вы монетами по курсу дня — он колеблется вокруг единицы и тянется к ней обратно.
    Модуль чистый: всё считается из состояния учёбы (learn-state.js); каждая награда выдаётся
    под ключом (claimed) — ни дважды, ни на двух устройствах. Экраны — src/learn.jsx. */
+import { winterSeason } from './season.js';
 import { RECORDS } from '../audio/records.js';
 import { dayOf, addDays, streak, longestStreak, dailyOf, DIAMOND_ACCURACY, goalMinutes, goalToday, PREMIUM, policyActive, weekOf, diamondCount } from '../textbook/learn-state.js';
 import { plural } from '../lib/plural.js';
@@ -188,6 +189,7 @@ export const OUTFITS = [
   { id: 'desk-cradle', slot: 'desk', title: 'Колыбель Ньютона', note: 'Оттяните шарики — столько же вылетит с другой стороны; верный ответ щёлкает сам', crowns: 1500, rare: true },
   { id: 'desk-mobile', slot: 'desk', title: 'Мобиле из монет', note: 'Потяните монетку в любую сторону — закрутится и запружинит; верный ответ — все вспыхнут', crowns: 1650, rare: true },
   // пластинки: запись-пьеса для обучения — микс «Пластинки» в проигрывателе (замечание владельца 18.11, вечер, п. 4)
+  { id:'desk-ice', slot:'desk', title:'Хрустальные снежинки', note:'Потяните за нить. После верного ответа снежинки вспыхнут и закружатся.', crowns:1450, rare:true },
   ...RECORDS.map((r) => ({ id: r.id, slot: 'record', title: `Пластинка «${r.name}»`, note: r.subtitle, crowns: r.crowns, track: r.track })),
   /* ТЕМЫ УРОКА (src/learn-skins.jsx): урок целиком — живой фон, свои кнопки вариантов и отклик на ответ.
      Место «theme», одна на все уроки; тоже не на Инфле и не в гардеробе. */
@@ -286,7 +288,7 @@ export function buy(s, id, now = Date.now()) {
   if (outfit && item.reward) return { s, ok: false, reason: 'Эту рамку не купить: она — награда за 13 тыкв на Хеллоуин' };
   if (outfit && item.season && !halloweenOn(day)) return { s, ok: false, reason: 'Хеллоуинские вещи продаются только на Хеллоуин — с 16 октября по 2 ноября' };
   // вещи урока (тема, украшение, пластинка) продаются всегда — на своих полках, не на витрине дня
-  if (outfit && !item.rare && !item.season && !LESSON_SLOTS.includes(item.slot) && !shopDay(s, day).showcase.includes(id)) return { s, ok: false, reason: 'Сегодня этого нет на витрине — загляните завтра' };
+  if (outfit && !(winterSeason(day) && ['ushanka','scarf'].includes(id)) && !item.rare && !item.season && !LESSON_SLOTS.includes(item.slot) && !shopDay(s, day).showcase.includes(id)) return { s, ok: false, reason: 'Сегодня этого нет на витрине — загляните завтра' };
   if (balance(s) < price) return { s, ok: false, reason: `Не хватает ${price - balance(s)} ${coinsWord(price - balance(s))}` };
   let t = { ...s, spent: { ...s.spent, [day]: ((s.spent || {})[day] || 0) + price } };
   if (id === BOOST.id) t = { ...t, boost: now + BOOST.minutes * 60000 };

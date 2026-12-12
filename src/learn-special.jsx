@@ -136,7 +136,7 @@ const specialTopic = (talk) => {
   const t = String(c.prompt || c.text || c.quote || c.lesson || '').replace(/\s+/g, ' ').trim();
   return t ? `${t.slice(0, 64)}${t.length > 64 ? '…' : ''}` : '';
 };
-export function SpecialHead({ closeLabel = 'Выйти из урока', closeTestid, onClose, answers = [], total, run = null, children = null, onBack = null, onForward = null, ask = null }) {
+export function SpecialHead({ decor = null, closeLabel = 'Выйти из урока', closeTestid, onClose, answers = [], total, run = null, children = null, onBack = null, onForward = null, ask = null }) {
   const [askOk, setAskOk] = useState(false);
   const [open, setOpen] = useState(false);
   const from = useRef(null);
@@ -172,6 +172,7 @@ export function SpecialHead({ closeLabel = 'Выйти из урока', closeTe
         ) : <span className="sp-run" data-testid="special-run" data-n={run.n} aria-label={`Верных ответов подряд: ${run.n}`}><InflaMeter streak={run.n} mood={run.mood} size={34} /></span>)}
         {run && <AudioControls wave learn icon={Music} label="Музыка" testid="lesson-music" className="ln-music" />}
       </div>
+      {decor}
       {talk && (
         <React.Suspense fallback={null}>
           <AskPanel key={talk.key} context={talk.context} mode={talk.mode} threadKey={talk.thread || String(talk.key).split(':').slice(0, 2).join(':')} topic={talk.topic || specialTopic(talk)} origin={from} onClose={() => setOpen(false)} />

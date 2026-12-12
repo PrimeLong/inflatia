@@ -98,7 +98,7 @@ const CSS = `
   .ak.thinking .ak-aura { opacity: 1; animation: ak-breathe 2.6s ease-in-out infinite; }
   @keyframes ak-breathe { 50% { opacity: .5; } }
 
-  .ak-card { position: absolute; left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom)); max-height: min(80vh, 680px); display: flex; flex-direction: column;
+  .ak-card { position: absolute; left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom)); max-height: min(90%, 680px); display: flex; flex-direction: column;
     pointer-events: auto; isolation: isolate; overflow: hidden; overflow: clip; border-radius: var(--ak-radius); color: var(--ak-ink); background: var(--ak-rim);
     box-shadow: 0 30px 80px -24px rgba(18, 10, 2, .6), 0 2px 8px rgba(18, 10, 2, .25); font-family: var(--ds-sans); }
   .ak-card.enter { animation: ak-up .4s cubic-bezier(.2, .9, .25, 1); }
@@ -209,6 +209,7 @@ const CSS = `
   .ak-face-ph img { width: 100%; height: 100%; object-fit: cover; filter: sepia(.25) contrast(1.05); }
   .ak-w { display: inline-block; white-space: pre; animation: ak-word .36s ease-out both; }
   @keyframes ak-word { from { opacity: 0; filter: blur(5px); transform: translateY(2px); } to { opacity: 1; filter: none; transform: none; } }
+  .ak-a .katex { font-size:1.05em; display:inline-block; max-width:100%; overflow:auto; vertical-align:middle; padding-block:3px; }
   .ak-caret { display: inline-block; width: 8px; height: 1.05em; margin-left: 2px; vertical-align: -2px; border-radius: 2px; background: var(--ak-gold); animation: ak-blink .9s steps(2) 3 both; }
   @keyframes ak-blink { 0% { opacity: 1; } 100% { opacity: 0; } }
   .ak-turn { display: flex; align-items: center; gap: 10px; margin: 14px 0 4px; color: var(--ak-gold); }
@@ -243,7 +244,7 @@ const CSS = `
   .ak-form:focus-within { background: rgba(var(--ak-tint), .08); box-shadow: inset 0 0 0 1px rgba(var(--ak-gold-rgb), .55), 0 0 0 4px rgba(var(--ak-gold-rgb), .12); }
   .ak-form textarea { flex: 1; min-width: 0; resize: none; min-height: 40px; box-sizing: border-box; padding: 9px 8px; border: 0; background: transparent; outline: none;
     -webkit-appearance: none; appearance: none; border-radius: 0; box-shadow: none; overflow-y: hidden; overscroll-behavior: contain;
-    scrollbar-width: thin; scrollbar-color: rgba(var(--ak-tint), .25) transparent; color: var(--ak-ink); font: 15.5px/22px var(--ds-sans); transition: height .12s ease-out; }
+    scrollbar-width: thin; scrollbar-color: rgba(var(--ak-tint), .25) transparent; color: var(--ak-ink); font: 16px/22px var(--ds-sans); transition: height .12s ease-out; }
   .ak-form textarea::-webkit-scrollbar { width: 4px; } .ak-form textarea::-webkit-scrollbar-track { background: transparent; }
   .ak-form textarea::-webkit-scrollbar-thumb { background: rgba(var(--ak-tint), .25); border-radius: 4px; }
   /* смена карточки в разговоре урока: строка-разделитель с её названием */
@@ -320,7 +321,19 @@ function Words({ text }) {
 const Turn = () => <div className="ak-turn" data-testid="ask-turn" role="separator" aria-label="Ответ дан — дальше разбор без штрафа"><Check size={14} aria-hidden="true" /></div>;
 /* ответ после «печати» — с разметкой: **жирное**, списки «- …» и «1. …». Пока слова приходят потоком — простым текстом,
    чтобы разметка не мигала */
+import katex from 'katex';
+import 'katex/dist/katex.min.css';
 function inlineMd(t) {
+  return t.split(/(\$\$[^$]+\$\$|\$[^$\n]+\$|\\\(.*?\\\)|\\\[.*?\\\])/g).map((part,i) => {
+    if (!(i % 2)) return bold(part);
+    const n = part.startsWith('$') && !part.startsWith('$$') ? 1 : 2;
+    try {
+      const html = katex.renderToString(part.slice(n,-n), { trust:false, maxExpand:300, maxSize:8 });
+      return <span key={i} dangerouslySetInnerHTML={{ __html:html }} />;
+    } catch { return part; }
+  });
+}
+function bold(t) {
   return String(t).split(/(\*\*[^*]+\*\*)/g).map((p, i) => (/^\*\*[^*]+\*\*$/.test(p) ? <b key={i}>{p.slice(2, -2)}</b> : p));
 }
 function Rich({ text }) {
@@ -444,6 +457,16 @@ export default function AskPanel({ context, mode, threadKey, topic = '', onAsked
   const reduced = useReducedMotion();
   const wide = useMedia('(min-width: 1024px)');
   const [geo, setGeo] = useState(() => (typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(min-width: 1024px)').matches ? loadGeo() : null));
+  const [viewport, setViewport] = useState(null);
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!vv || wide) return;
+    const fit = () => setViewport({top:vv.offsetTop, height:vv.height, bottom:'auto'});
+    fit();
+    vv.addEventListener('resize', fit);
+    vv.addEventListener('scroll', fit);
+    return () => { vv.removeEventListener('resize', fit); vv.removeEventListener('scroll', fit); };
+  }, [wide]);
   const [sheetH, setSheetH] = useState(SHEET_H);
   const [grip, setGrip] = useState('');
   const drag = useRef(null);
@@ -552,7 +575,7 @@ export default function AskPanel({ context, mode, threadKey, topic = '', onAsked
   const dragProps = (kind) => ({ onPointerDown: startDrag(kind), onPointerMove: moveDrag, onPointerUp: endDrag, onPointerCancel: endDrag });
   const redock = () => { if (!geo) return; setGeo(null); saveGeo(null); const el = card.current; if (el) el.removeAttribute('style'); };
   const cardStyle = placed ? { left: geo.x, top: geo.y, width: geo.w, height: geo.h, right: 'auto', bottom: 'auto', maxHeight: 'none' }
-    : !wide && sheetH ? { height: sheetH, maxHeight: 'none' } : undefined;
+    : !wide && sheetH ? { height: sheetH, maxHeight: 'calc(100% - 16px - env(safe-area-inset-bottom))' } : undefined;
   useEffect(() => { const el = log.current; if (el) el.scrollTo({ top: el.scrollHeight, behavior: reduced ? 'auto' : 'smooth' }); }, [msgs, busy, error, reduced]);
   useEffect(() => {
     const esc = (e) => { if (e.key === 'Escape') { e.stopPropagation(); closeRef.current(); } };
@@ -609,7 +632,7 @@ export default function AskPanel({ context, mode, threadKey, topic = '', onAsked
   const ctxLine = mode === 'persona' ? context && context.quote : mode === 'book' ? context && context.text : context && context.prompt;
   const quota = left == null ? null : left + (credits || 0);
   return (
-    <div className={`ak${busy ? ' thinking' : ''}`} data-testid="ask-panel" data-mode={mode}>
+    <div className={`ak${busy ? ' thinking' : ''}`} style={wide ? undefined : viewport} data-testid="ask-panel" data-mode={mode}>
       <style>{CSS}</style>
       <div className="ak-back" ref={back} onClick={close} aria-hidden="true" />
       <div className="ak-aura" aria-hidden="true" />

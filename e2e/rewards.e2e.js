@@ -776,6 +776,16 @@ test('работа в лавке: расследование, последств
     await office.getByRole('button', { name: 'Кто ставил печать?' }).click();
     await expect(office.getByRole('button', { name: 'Кто ставил печать?' })).toHaveAttribute('aria-pressed', 'true');
     await tab('Отчёт');
+    if (slot===0) {
+      await tab('Сверить с отчётом');
+      const copy=office.locator('.audit-copy');
+      await expect(copy).toContainText(file.serial);
+      await copy.getByRole('button').first().click();
+      await expect(office.locator('.audit-rail')).toContainText('Пометки · 1');
+      await expectNoSidewaysScroll(page);
+      await tab('Сверить с отчётом');
+      await tab('Отчёт');
+    }
     await expect(office.getByRole('article', { name: 'Кассовый отчёт' })).toContainText(file.serial);
 
     if (plan.voucher) {

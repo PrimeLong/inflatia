@@ -31,3 +31,16 @@ test('олигополия открывается на Пути, теория и
   await expect(graph.getByTestId('graph-text')).toContainText('выпуск первой фирмы');
   expect(errors).toEqual([]);
 });
+
+test('видеоурок Курно воспроизводится и открывает вопрос', async ({page}) => {
+  await page.addInitScript(() => localStorage.setItem('ems-textbook-v1', JSON.stringify({learn:{units:{oligopoly:{tested:Date.now()-86400000}}}})));
+  const {errors} = await openApp(page, '/', '{}', {tab:'path'});
+  const unit = await showUnit(page,'oligopoly');
+  await unit.locator('.cinema-entry').click();
+  const video = unit.locator('video');
+  await expect.poll(()=>video.evaluate(el=>el.currentTime)).toBeGreaterThan(0);
+  await video.evaluate(el=>{el.currentTime=el.duration-.3;});
+  await unit.getByRole('button',{name:'Вверх',exact:true}).click();
+  await expect(unit.getByRole('status')).toContainText('Верно');
+  expect(errors).toEqual([]);
+});

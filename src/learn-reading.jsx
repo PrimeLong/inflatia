@@ -585,10 +585,10 @@ export default function ReadingView({ id, learn, update, onClose, gem = false })
   const style = { '--rd': r.color, '--rd-ink': `color-mix(in srgb, ${r.color} 80%, var(--ds-ink))` };
   return (
     <SpecialShell learn={learn}>
-    <div className="rd-root lesson-ui" role="dialog" aria-modal="true" aria-label={`Чтение: ${r.title}`} data-testid="reading" data-id={r.id} data-gem={gem ? 'true' : undefined} style={style}>
+    <div data-unit={r.unitId} className="rd-root lesson-ui" role="dialog" aria-modal="true" aria-label={`Чтение: ${r.title}`} data-testid="reading" data-id={r.id} data-gem={gem ? 'true' : undefined} style={style}>
       <style>{CSS + REPORT_CSS}</style>
       {/* шапка как у урока: «✕», полоса прогресса по страницам, молния «верно подряд» и Инфля (learn-special.jsx) */}
-      <SpecialHead closeLabel="Закрыть чтение" closeTestid="reading-close" onClose={() => { Audio.play('paper'); onClose(); }} run={run}
+      <SpecialHead decor={<SpecialDesk learn={learn} />} closeLabel="Закрыть чтение" closeTestid="reading-close" onClose={() => { Audio.play('paper'); onClose(); }} run={run}
         total={r.pages.length + (gem ? 1 : 0)}
         answers={[...answers.filter(Boolean).map((a) => !!a.ok), ...(whoDone ? [who.every((it) => picks[it.k] === it.answer)] : [])]}
         onBack={canBack ? back : null} ask={() => readingAsk(r, page, ask, answered, { idx, gem, done, whoStage, who })} >
@@ -602,7 +602,7 @@ export default function ReadingView({ id, learn, update, onClose, gem = false })
         })} />
       </SpecialLabel>
       </SpecialHead>
-      <SpecialDesk learn={learn} />
+
       {!done ? (
         <div className="rd-page">
           {whoStage ? <WhoPage items={who} picks={picks} onPick={pick} /> : <Page key={`${idx}-${gem}`} p={page} i={idx} n={r.pages.length} answered={answered} onAnswer={answer} gem={gem}

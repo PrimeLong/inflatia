@@ -401,6 +401,18 @@ try { if (typeof localStorage !== 'undefined') { localStorage.removeItem('ems-mi
 const MONTH_GEN = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
 const MONTH_IN = ['январь', 'февраль', 'март', 'апрель', 'май', 'июнь', 'июль', 'август', 'сентябрь', 'октябрь', 'ноябрь', 'декабрь'];
 const pct = (x) => `${(Math.round(x * 1000) / 10).toFixed(1).replace('.', ',')}%`;
+import { winterSeason } from './learn/season.js';
+function WinterShop({items}) {
+  const groups = [['Инфля',['ushanka','scarf']],['Украшения урока',['desk-ice','desk-mobile','desk-bunting']],
+    ['Пластинки',recordsOnSale(['rec-aurora','rec-nights'])],['Темы',['theme-aurora','theme-blueprint']]];
+  const [index,select] = useState(0);
+  return <section className="ice-shop" aria-label="Зимняя ярмарка">
+    <h3>Зимняя ярмарка</h3>
+    <div className="ice-nav">{groups.map(([label],i)=><button type="button" key={label} aria-pressed={i===index} onClick={()=>{select(i);Audio.play('paper');}}>{label}</button>)}</div>
+    <div className="rw-items rw-desk-items" key={index}>{groups[index][1].map(id=><ShopItem key={id} o={OUTFIT_BY_ID[id]} {...items} />)}</div>
+  </section>;
+}
+
 export function ShopView({ learn, update, now = Date.now(), focus = null }) {
   // аналитика: раздел открыт — не чаще раза в день с устройства (docs/mechanics.md, «Аналитика»)
   useEffect(() => { trackDaily('shop_open'); }, []);
@@ -523,6 +535,7 @@ export function ShopView({ learn, update, now = Date.now(), focus = null }) {
 
         <div className="sh-panel" role="tabpanel" key={tab} data-testid="shop-panel" data-tab={tab}>
           {tab === 'showcase' && <>
+            {winterSeason(day) && <WinterShop items={itemProps} />}
             {hw && (
               <div className="rw-hw" data-testid="shop-halloween">
                 <Heading level={3} title="Хеллоуинская витрина" sub={calm ? 'Хеллоуинские вещи для Инфли. Купленное остаётся навсегда.' : `Только на Хеллоуин — ${seasonLeftText(hw)}, потом через год. Купленное остаётся навсегда.`} />

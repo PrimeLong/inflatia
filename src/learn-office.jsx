@@ -143,6 +143,9 @@ function Outcome({ file, order, result, last, onNext, onRetry }) {
 
 function Desk({ file, onSign, decision, onNext, last, draft, onDraft }) {
   const [tab, setTab] = useState('call');
+  const [compare, setCompare] = useState(false);
+  const [marks,setMarks] = useState([]);
+  const [reference,setReference] = useState(false);
   const [armed, setArmed] = useState(null);
   const [notice, setNotice] = useState('');
   const story = investigation(file);
@@ -202,7 +205,21 @@ function Desk({ file, onSign, decision, onNext, last, draft, onDraft }) {
       <nav className="office-tools-bar" aria-label="Материалы дела">
         {TOOLS.map(([id, label, Icon]) => <button type="button" key={id} aria-pressed={tab === id} onClick={() => open(id)}><Icon size={16} aria-hidden="true" />{label}</button>)}
       </nav>
+      <div className="audit-rail">
+        <button type="button" aria-pressed={compare} onClick={()=>{if(tab==='report') open('voucher'); setCompare(!compare);}}>Сверить с отчётом</button>
+        <button type="button" aria-expanded={reference} onClick={()=>setReference(!reference)}>Инструкция № 4</button>
+        <span>Пометки · {marks.length}</span>
+      </div>
+      {reference && <aside className="audit-manual">Сверьте назначение платежа с договором и каждую сумму с произведением количества на ставку. Проверьте печать по реестру. Остаток равен начальной сумме плюс поступления за вычетом расходов. Приложите подтверждающие документы и заверьте решение.</aside>}
       <div className="office-grid" ref={scene} tabIndex={-1}>
+        <div className="audit-stack">
+        {compare && tab !== 'report' && <aside className="audit-copy">
+          <CashReport file={file} />
+          <p>Отметьте строки для проверки</p>
+          {file.rows.map((row,i)=><button type="button" key={i} aria-pressed={marks.includes(i)} onClick={()=>{
+            Audio.play('tick');setMarks(old=>old.includes(i)?old.filter(x=>x!==i):[...old,i]);
+          }}>{row.reference} · {money(row.printed)} кр.</button>)}
+        </aside>}
         <div className="office-scene" key={tab}>
           {tab === 'call' ? <Witness story={story} heard={draft.heard} onAsk={(id) => {
             Audio.play('tick');
@@ -211,6 +228,7 @@ function Desk({ file, onSign, decision, onNext, last, draft, onDraft }) {
             setArmed(null);
             onDraft({ ...draft, closing: closing.replace(/[\s\u00a0\u202f]/g, '').replace(',', '.') });
           }} />}
+        </div>
         </div>
         <button type="button" className="office-order-jump" onClick={() => orderPanel.current?.focus()}>
           <Paperclip size={17} aria-hidden="true" /> К распоряжению · {draft.pins.length}
