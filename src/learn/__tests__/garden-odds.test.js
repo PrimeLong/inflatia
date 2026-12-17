@@ -3,7 +3,7 @@ import { describe, it, expect } from 'vitest';
 import { GRADES, SHOW_ODDS, oddsTable, oddsText, gradeOf } from '../garden.js';
 
 describe('шансы урожая', () => {
-  it('шансы показываем: решение владельца (docs/legal-todo.md, п. 11)', () => {
+  it('шансы показываем: решение владельца', () => {
     expect(SHOW_ODDS).toBe(true);
   });
   it('таблица: 55 / 25 / 12 / 6 / 1,9 / 0,1% — в сумме 100%, в том же порядке и с теми же ценами', () => {

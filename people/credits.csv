@@ -5,7 +5,7 @@
 id;автор;лицензия;ссылка;заметка
 robbins;LSE Library;No known copyright restrictions;https://www.flickr.com/photos/lselibrary/3983650428/;Flickr Commons (LSE Library). Страницы файла на Wikimedia Commons не нашли — ссылка на источник
 malthus;John Linnell (Wellcome Collection);CC BY 4.0;https://commons.wikimedia.org/wiki/File:Thomas_Robert_Malthus_Wellcome_L0069037_-crop.jpg;
-ricardo;Thomas Phillips;Public Domain Mark 1.0;https://commons.wikimedia.org/wiki/File:Portrait_of_David_Ricardo_by_Thomas_Phillips.jpg;EXIF: National Portrait Gallery London. NPG reuse-claim unresolved; not cleared — docs/legal-todo.md, п. 13
+ricardo;Thomas Phillips;Public Domain Mark 1.0;https://commons.wikimedia.org/wiki/File:Portrait_of_David_Ricardo_by_Thomas_Phillips.jpg;EXIF: National Portrait Gallery London. NPG reuse-claim unresolved; not cleared
 smith;Cadell and Davies / John Horsburgh / R. C. Bell;Public Domain Mark 1.0;https://commons.wikimedia.org/wiki/File:AdamSmith.jpg;
 jenkin;William Holl (Wellcome Collection);CC BY 4.0;https://commons.wikimedia.org/wiki/File:Henry_Charles_Fleeming_Jenkin._Etching_by_W._Holl,_1884._Wellcome_V0003068.jpg;
 marshall;Emery Walker;Public Domain Mark 1.0;https://commons.wikimedia.org/wiki/File:Alfred_Marshall.jpg;
@@ -16,7 +16,7 @@ pigou;John Palmer Clarke;Public Domain Mark 1.0;https://commons.wikimedia.org/wi
 coase;University of Chicago Law School;Attribution;https://commons.wikimedia.org/wiki/File:Coase_profile_2003.jpg;Attribution-only permission (Commons file page)
 ostrom;Holger Motzkau;CC BY-SA 3.0;https://commons.wikimedia.org/wiki/File:Elinor_Ostrom_close-up_%28cropped%29.jpg;
 law;William Greatbach (after Leonard Schenk);Public Domain Mark 1.0;https://commons.wikimedia.org/wiki/File:John_Law.png;
-bagehot;Norman Hirst, after unknown artist (mezzotint, 1891);Public Domain Mark 1.0;https://commons.wikimedia.org/wiki/File:Picture_of_Walter_Bagehot.jpg;Автор — по EXIF файла (National Portrait Gallery, London); на Commons автор не указан — docs/legal-todo.md, п. 13
+bagehot;Norman Hirst, after unknown artist (mezzotint, 1891);Public Domain Mark 1.0;https://commons.wikimedia.org/wiki/File:Picture_of_Walter_Bagehot.jpg;Автор — по EXIF файла (National Portrait Gallery, London); на Commons автор не указан
 witte;Name lost;Public domain (PD-RusEmpire);https://commons.wikimedia.org/wiki/File:Sergei_Witte.jpg;1880s
 fisher;Bain News Service;Public domain;https://commons.wikimedia.org/wiki/File:Irvingfisher.jpg;Library of Congress: no known copyright restrictions
 friedman;The Friedman Foundation for Educational Choice;CC0 1.0;https://commons.wikimedia.org/wiki/File:Portrait_of_Milton_Friedman.jpg;
@@ -26,12 +26,12 @@ dupuit;Unknown author;Public Domain Mark 1.0;https://commons.wikimedia.org/wiki/
 kahneman;Eirik Solheim, NRKbeta.no;CC BY-SA 3.0 Norway;https://commons.wikimedia.org/wiki/File:Daniel_Kahneman_%283x4_cropped%29.jpg;Автор и лицензия — по EXIF файла (CC BY-SA 3.0 Norway); раньше в подписи было «nrkbeta · CC BY-SA 2.0» (Flickr) — сверить со страницей Commons
 ford;Unknown author (The World's Work, published no later than 1913);Public domain;https://commons.wikimedia.org/wiki/File:Portrait_of_Henry_Ford.jpg;Commons: US status; UK term depends on anonymous-work status
 taylor;Author not stated;Public Domain Mark 1.0;https://commons.wikimedia.org/wiki/File:Frederick_Winslow_Taylor.JPG;
-viner;University of Chicago Photographic Archive, apf1-08488, Hanna Holborn Gray Special Collections Research Center, University of Chicago Library;Educational and scholarly use permitted with credit;https://photoarchive.lib.uchicago.edu/db.xqy?show=browse7.xml%7C2076;Не Commons и не свободная лицензия: условия University of Chicago, подпись обязательна — docs/legal-todo.md, п. 13
+viner;University of Chicago Photographic Archive, apf1-08488, Hanna Holborn Gray Special Collections Research Center, University of Chicago Library;Educational and scholarly use permitted with credit;https://photoarchive.lib.uchicago.edu/db.xqy?show=browse7.xml%7C2076;Не Commons и не свободная лицензия: условия University of Chicago, подпись обязательна
 cournot;Unknown author;Public domain;https://commons.wikimedia.org/wiki/File:Antoine_Augustin_Cournot.jpg;Commons: US only; source-country status not stated
 rockefeller;Pach Brothers Studio;CC0 1.0;https://commons.wikimedia.org/wiki/File:Portrait_of_John_D._Rockefeller.jpg;
 schumpeter;Unknown author (Harvard University Archives);Public domain;https://commons.wikimedia.org/wiki/File:Joseph_Schumpeter_c1910.png;Commons: US only, published before 1930
 chamberlin;Yeshwanth S A (edited crop);CC BY-SA 4.0;https://commons.wikimedia.org/wiki/File:Edward_chamberlin.jpg;Commons: source of original image not stated
-robinson;Ramsey & Muspratt (фотограф не установлен);Public domain;https://en.wikipedia.org/wiki/File:Joan_Robinson_Ramsey_Muspratt.jpg;Решение владельца 1.11.2026: на странице файла в Википедии — общественное достояние. Файл в английской Википедии, не на Commons; NPG x31084 — см. docs/legal-todo.md, п. 13
+robinson;Ramsey & Muspratt (фотограф не установлен);Public domain;https://en.wikipedia.org/wiki/File:Joan_Robinson_Ramsey_Muspratt.jpg;Решение владельца 1.11.2026: на странице файла в Википедии — общественное достояние. Файл в английской Википедии, не на Commons; NPG x31084
 hotelling;;;;Фото удалено 31.10.2026: подписи и лицензии не было — медальон
 clark;Unknown author;Public Domain;https://commons.wikimedia.org/wiki/File:John_Bates_Clark.jpg;
 becker;MAR (Mike80, English Wikipedia);Public domain;https://commons.wikimedia.org/wiki/File:GaryBecker-May24-2008.jpg;PD-self: автор сам передал в общественное достояние. Chicago, 24.05.2008, встреча ABAI. Проверено по копии страницы Commons, ревизия 1106901552

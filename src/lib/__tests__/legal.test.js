@@ -1,4 +1,4 @@
-// Оператор и возрастная маркировка — одни константы на обе страницы (docs/legal-todo.md, п. 6 и 7)
+// Оператор и возрастная маркировка — одни константы на обе страницы
 import { describe, it, expect } from 'vitest';
 import { OPERATOR, AGE_RATING, isPlaceholder, operatorFilled } from '../../legal.js';
 

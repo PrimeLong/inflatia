@@ -170,6 +170,14 @@ describe('книжная полка', async () => {
       });
     });
   });
+  it('Курно открывается после любого из двух уроков об олигополии', () => {
+    const book = BOOKS.find((b) => b.unitId === 'oligopoly');
+    expect(book.author).toContain('Курно');
+    expect(book.passages.every((p) => p.where.includes('Глава VII') && p.where.includes('адаптированный пересказ'))).toBe(true);
+    expect(bookOpen(emptyLearn(), book)).toBe(false);
+    expect(bookOpen(markRead(emptyLearn(), 'read-rivals'), book)).toBe(true);
+    expect(bookOpen(markMet(emptyLearn(), 'people-rivals'), book)).toBe(true);
+  });
   it('книга открывается «Чтением» или «Персоналиями» своего юнита', () => {
     const smith = BOOKS.find((b) => b.id === 'smith-wealth');
     expect(bookOpen(emptyLearn(), smith)).toBe(false);
@@ -267,8 +275,8 @@ describe('темы урока — в лавке «Для урока»', async ()
   const { OUTFIT_BY_ID, THEME_ITEMS, WARDROBE, RATE_MAX, courseIncome, shopDay, buy, setWear, themeOf, outfitOf } = await import('../rewards.js');
   const rich = { ...emptyLearn(), coins: { '2026-01-01': 9000 } };
   const now = T('2026-10-25T10:00:00Z');
-  it('четыре темы, все дорогие и всё же доступные за курс; ни в гардеробе, ни у ювелира', () => {
-    expect(THEME_ITEMS).toEqual(['theme-mint', 'theme-exchange', 'theme-blueprint', 'theme-aurora']);
+  it('шесть тем, все дорогие и всё же доступные за курс; ни в гардеробе, ни у ювелира', () => {
+    expect(THEME_ITEMS).toEqual(['theme-mint', 'theme-exchange', 'theme-blueprint', 'theme-aurora', 'theme-market', 'theme-frost']);
     THEME_ITEMS.forEach((id) => {
       const o = OUTFIT_BY_ID[id];
       expect(o.slot).toBe('theme');
@@ -277,7 +285,7 @@ describe('темы урока — в лавке «Для урока»', async ()
     });
     expect(WARDROBE.some((o) => o.slot === 'theme')).toBe(false);
     const day = shopDay(rich, '2026-10-25');
-    expect(day.theme).toEqual(THEME_ITEMS);
+    expect(day.theme).toEqual(THEME_ITEMS.filter((id) => !OUTFIT_BY_ID[id].season));
     expect(day.rare.some((id) => THEME_ITEMS.includes(id))).toBe(false);
   });
   it('купленная тема сразу включена; выключить и включить другую — одна тема на все уроки; Инфле она не надевается', () => {

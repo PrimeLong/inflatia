@@ -5,7 +5,7 @@
    появляется на графике по-настоящему и под ним — что это значит; ошибка — что не так и подсказка, можно
    ещё раз; вторая ошибка — график показывает, как надо, и урок идёт дальше. В конце — итоги, как после урока
    (ExtraResult из src/learn-extra-result.jsx): 15 опыта и монеты — один раз, под итогами — построенный график. */
-import { SpecialShell, SpecialDesk, SpecialHead, SpecialLabel, useAnswerRun, useSpecialResume, resumedState } from './learn-special.jsx';
+import { SpecialShell, SpecialHead, SpecialLabel, useAnswerRun, useSpecialResume, resumedState } from './learn-special.jsx';
 import { useActiveMs } from './learn-clock.js';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { X, ArrowLeft, ArrowRight, Check, RotateCcw, Lightbulb, Maximize2, Plus, Minus, Hand, Expand, Undo2, Paintbrush, Eraser, Calculator } from 'lucide-react';
@@ -13,7 +13,7 @@ import { CalcPad, CalcReveal } from './calc-pad.jsx';
 import { Audio } from './MacroSimulator.jsx';
 import { Button } from './ds.jsx';
 import { GraphStage, GRAPH_CSS, W, H, M } from './learn-graph.jsx';
-import { stageScene } from './graph-stage.jsx';
+import { stageScene, graphForAsk } from './graph-stage.jsx';
 
 const PlaneViewer = React.lazy(() => import('./plane-view.jsx').then((m) => ({ default: m.PlaneViewer })));
 import { CHARTS } from './textbook/charts.js';
@@ -468,6 +468,7 @@ export default function DrawLesson({ id, learn, update, onClose, gem = false }) 
 
   // что видно на графике: решено — шаг вперёд (новое появляется), иначе — как было плюс то, что нужно шагу
   const k = phase === 'done' ? n : viewI + (resolved ? 1 : 0);
+  const visibleScene = () => stageScene(tour, k, { live: t.do === 'shift' && !resolved ? { [t.control]: v } : null, alsoShow: !resolved && t.show ? t.show : null, alsoHide: !resolved && t.hide ? t.hide : null });
   const sol = res && res.shown ? solveTask(d, t) : null;
   const testAnswerOf = () => { const s = solveTask(d, t); return JSON.stringify(s.v != null ? { v: s.v } : s.paint ? { pts: s.paint.map((q) => [sx(q.x), sy(q.y)]) } : { pts: (s.ps || (s.a ? [s.a, s.b] : [s.p])).map((q) => [sx(snapTo(d, q).x), sy(snapTo(d, q).y)]) }); };
   const mine = res && res.shown ? 'var(--g-rust)' : 'var(--g-blue)';
@@ -642,13 +643,14 @@ export default function DrawLesson({ id, learn, update, onClose, gem = false }) 
       <style>{CSS}</style>
       <div className="gl-head">
         {/* шапка как у урока: «✕», полоса прогресса по шагам, молния «верно подряд» и Инфля (learn-special.jsx) */}
-        <SpecialHead closeLabel="Закрыть" closeTestid="draw-close" onClose={() => { Audio.play('paper'); onClose(); }} run={run}
+        <SpecialHead learn={learn} closeLabel="Закрыть" closeTestid="draw-close" onClose={() => { Audio.play('paper'); onClose(); }} run={run}
           total={n} answers={run.log.slice(0, n)}
           onBack={phase !== 'done' && !full && (peeking ? viewI > 0 : i > 0) ? peekBack : null} onForward={peeking ? peekForward : null}
           /* разговор с Инфлей о шаге: что построить и как — подсказка, без готовых точек */
-          ask={phase === 'done' || !t ? null : () => ({ key: `draw:${id}:${i}${gem ? ':gem' : ''}`, mode: 'before', context: {
-            kind: 'Нарисуй сам', lesson: d.title, prompt: `${d.intro ? `${d.intro} ` : ''}Шаг ${i + 1} из ${n}: ${t.text}`.replace(/\*\*/g, '').slice(0, 1500),
-            explain: `${t.hint || ''} ${t.done || ''}`.replace(/\*\*/g, '').trim().slice(0, 1500),
+          ask={phase === 'done' || !t ? null : () => ({ key: `draw:${id}:${viewI}${gem ? ':gem' : ''}`, mode: resolved ? 'after' : 'before', context: {
+            id, kind: 'Нарисуй сам', lesson: d.title, graph: graphForAsk(visibleScene()),
+            prompt: `${d.intro ? `${d.intro} ` : ''}Шаг ${viewI + 1} из ${n}: ${t.text}`.replace(/\*\*/g, '').slice(0, 1500),
+            explain: !resolved ? '' : `${t.hint || ''} ${t.done || ''}`.replace(/\*\*/g, '').trim().slice(0, 1500),
           } })} >
         </SpecialHead>
       </div>
@@ -661,7 +663,6 @@ export default function DrawLesson({ id, learn, update, onClose, gem = false }) 
             answer: answer ? JSON.stringify(answer).slice(0, 300) : '',
           })} />
         </SpecialLabel>
-      <SpecialDesk learn={learn} />
       {phase === 'task' && (
         <div className="gl-page">
           <div className="dl-task lesson-surface lesson-enter" key={i} data-testid="draw-task" data-do={t.do}>
@@ -748,7 +749,7 @@ export default function DrawLesson({ id, learn, update, onClose, gem = false }) 
       {planeDraw && (
         <React.Suspense fallback={null}>
           <PlaneViewer title={`Нарисуй сам · ${d.title}`} snap={d.snap} from={root.current} onClose={leaveFull} closeLabel="Свернуть график (Esc)" closeTestid="draw-full-exit"
-            scene={stageScene(tour, k, { live: t.do === 'shift' && !resolved ? { [t.control]: v } : null, alsoShow: !resolved && t.show ? t.show : null, alsoHide: !resolved && t.hide ? t.hide : null })}
+            scene={visibleScene()}
             report={() => ({ screen: 'draw', lesson: id, unit: d.unitId, kind: 'draw', step: `шаг ${i + 1} из ${n}${gem ? ' (алмаз)' : ''}`, prompt: t.text.replace(/\*\*/g, '').slice(0, 1500) })}
             draw={planeDraw} side={planeSide} />
         </React.Suspense>

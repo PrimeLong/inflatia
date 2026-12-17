@@ -27,7 +27,7 @@ import { userBySession } from './_lib/accounts.js';
 import { hit, unhit, balanceGet, balanceAdd, balanceTake } from './_lib/store.js';
 import { isRude } from '../src/lib/moderation.js';
 import { askerOn, askModel, ASK_GRADE_TOKENS } from './_lib/asker.js';
-import { ASK_MODES, askSystem, gradeSystem, parseGrade, cleanContext, cleanHistory, cleanQuestion, cleanWork } from './_lib/ask-prompt.js';
+import { ASK_MODES, askSystem, guardHint, gradeSystem, parseGrade, cleanContext, cleanHistory, cleanQuestion, cleanWork } from './_lib/ask-prompt.js';
 
 export const ASK_FREE_TOTAL = 15;
 // прежние имена — их читают экран и тесты
@@ -158,7 +158,7 @@ async function handleRequest(req, res) {
   }
   const answer = out.refused || !out.text
     ? 'Об этом я лучше промолчу. Давайте вернёмся к заданию — спросите про условие или про идею урока.'
-    : out.text;
+    : mode === 'before' ? guardHint(out.text, ctx) : out.text;
   return res.status(200).json({ answer, left, credits, mode });
 }
 

@@ -2,7 +2,6 @@
    Общие помощники — e2e/helpers.js. Запуск одного раздела: npx playwright test e2e/rewards.e2e.js */
 import { test, expect } from '@playwright/test';
 import fs from 'node:fs';
-import { officeFile } from '../src/learn/office-files.js';
 import { RECORDS } from '../src/audio/records.js';
 import {
   openApp, gotoApp, shopTab, openTab, openBook, expectNoSidewaysScroll, accountApi, playLesson, answerExercise, withTestFlag, pathNode, startLesson, installHooks, ACCOUNT,
@@ -729,7 +728,7 @@ test('лавка: младше 16 — без «−30%» и «ещё N дней, 
   expect(errors).toEqual([]);
 });
 
-test('работа в лавке: расследование, последствия и закрытие смены', async ({ page, isMobile }) => {
+test('лавка без проверки отчётов сохраняет возврат за старые покупки', async ({ page, isMobile }) => {
   test.setTimeout(90_000);
   if (isMobile) await page.setViewportSize({ width: 360, height: 768 });
   await page.clock.setFixedTime(new Date('2026-12-06T12:00:00'));
@@ -743,90 +742,8 @@ test('работа в лавке: расследование, последств
     } }));
   });
   const { errors } = await openApp(page, '/', '{}', { tab: 'shop' });
-  await shopTab(page, 'office');
-  const office = page.getByTestId('office');
-  await expect(office).toContainText('108 мон.');
-  await expect(page.getByTestId('shop-tabs')).not.toContainText('Протереть');
-  await expect(office.getByRole('heading', { name: 'Почта на смену' })).toBeVisible();
-
-  const tab = (name) => office.getByRole('button', { name, exact: true }).click();
-  const attach = (label) => office.getByRole('button', { name: `Приложить: ${label}`, exact: true }).click();
-  const order = office.getByRole('group', { name: 'Выбрать распоряжение' });
-  const submit = async (label) => {
-    await order.getByRole('button', { name: label }).click();
-    await office.getByRole('button', { name: 'Поставить штамп', exact: false }).click();
-  };
-  const calculate = async (expression) => {
-    await tab('Расчёт');
-    await office.getByTestId('calc-expr').fill(expression);
-    await office.getByRole('button', { name: 'Записать остаток', exact: true }).click();
-  };
-  const results = [
-    { label: /^Вернуть на правку/, voucher: 'Назначение по договору', tape: true },
-    { label: /^Задержать платёж/, voucher: 'РКО-14', registry: true },
-    { label: /^Провести/, registry: true, tape: true },
-    { label: /^Задержать платёж/, voucher: 'ПКО-12', registry: true, tape: true },
-  ];
-
-  for (let slot = 0; slot < 4; slot += 1) {
-    const file = officeFile('2026-12-06', slot);
-    const plan = results[file.route];
-
-    await office.getByRole('button', { name: 'Открыть дело' }).click();
-    await office.getByRole('button', { name: 'Кто ставил печать?' }).click();
-    await expect(office.getByRole('button', { name: 'Кто ставил печать?' })).toHaveAttribute('aria-pressed', 'true');
-    await tab('Отчёт');
-    await expect(office.getByRole('article', { name: 'Кассовый отчёт' })).toContainText(file.serial);
-
-    if (plan.voucher) {
-      await tab('Выписка');
-      await attach(plan.voucher);
-    }
-    if (plan.registry) {
-      await tab('Реестр');
-      await expect(office.getByRole('img', { name: /печать/ })).toHaveCount(2);
-      await attach('Сверка оттисков');
-    }
-    if (plan.tape) {
-      await calculate(`${file.opening}+${file.income}-${file.expenses}`);
-      await attach('Остаток на ленте');
-    }
-    if (slot === 0) {
-      await submit(/^Задержать платёж/);
-      await expect(office.getByRole('heading', { name: 'Распоряжение отозвано' })).toBeVisible();
-      await expect(office.getByLabel('Ход смены')).toContainText('0 / 4');
-      await shopTab(page, 'showcase');
-      await shopTab(page, 'office');
-      await expect(office.getByRole('heading', { name: 'Распоряжение отозвано' })).toBeVisible();
-      await office.getByRole('button', { name: 'Вернуться к делу' }).click();
-      await expect(office.getByRole('list', { name: 'Приложения' })).toContainText('Остаток на ленте');
-      await expect(office.getByRole('button', { name: 'Кто ставил печать?' })).toHaveAttribute('aria-pressed', 'true');
-
-      await calculate('641');
-      await submit(plan.label);
-      await expect(office.getByLabel('Последствие распоряжения')).toContainText('расходится с кассовым журналом');
-      await office.getByRole('button', { name: 'Вернуться к делу' }).click();
-      await calculate(`${file.opening}+${file.income}-${file.expenses}`);
-    }
-    if (slot === 1) {
-      await office.getByRole('button', { name: 'Снять: Сверка оттисков' }).click();
-      await submit(plan.label);
-      await expect(office.getByLabel('Последствие распоряжения')).toContainText('не подтверждают его целиком');
-      await office.getByRole('button', { name: 'Вернуться к делу' }).click();
-      await tab('Реестр');
-      await attach('Сверка оттисков');
-    }
-
-    await submit(plan.label);
-    await expect(office.getByRole('heading', { name: 'Распоряжение исполнено' })).toBeVisible();
-    await expect(office.getByLabel('Последствие распоряжения')).toContainText('+4 монеты');
-    await tab(slot === 3 ? 'Закрыть смену' : 'Следующее дело');
-  }
-  await expect(office.getByRole('heading', { name: 'Смена закрыта' })).toBeVisible();
-  await expect(office).toContainText('16 монет за смену');
-  await shopTab(page, 'showcase');
-  await shopTab(page, 'office');
-  await expect(office.getByRole('heading', { name: 'Смена закрыта' })).toBeVisible();
+  await expect(page.getByTestId('shop-tabs')).not.toContainText('Работа');
+  await expect(page.getByTestId('shop-balance')).toContainText('130');
   await expectNoSidewaysScroll(page);
   expect(errors).toEqual([]);
 });
@@ -1036,7 +953,7 @@ test('сад: шесть ромашек на соседних грядках —
   expect(errors).toEqual([]);
 });
 
-/* Списание монет дюпа (решение владельца от 07.11, docs/legal-todo.md, п. 16): лишнее сверх честного заработка
+/* Списание монет дюпа (решение владельца от 07.11): лишнее сверх честного заработка
    списывается, минус в кошельке закрывают покупки на эти монеты — с самых новых; ученику — уведомление */
 test('дюп: лишние монеты списаны, купленная на них вещь вернулась в лавку и снята; уведомление объясняет почему', async ({ page }) => {
   await withTestFlag(page);
@@ -1259,5 +1176,45 @@ test('лавка: «Примерить» тему — настоящий уро�
   await lesson.getByRole('button', { name: 'Выйти из урока' }).click();
   await expect(page.getByText('Выйти из урока?')).toHaveCount(0);
   await expect(lesson).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('зимняя ярмарка: даты, четыре прилавка, примерка и купленные украшения', async ({ page }) => {
+  if (page.viewportSize().width < 500) await page.setViewportSize({ width: 320, height: 800 });
+  await page.clock.setFixedTime(new Date('2026-12-17T09:00:00Z'));
+  await page.addInitScript(() => {
+    const at = Date.now() - 86400000;
+    localStorage.setItem('ems-textbook-v1', JSON.stringify({ learn: {
+      lessons: { 'sc-i1': { at, runs: 1, best: 90 }, 'sc-l1': { at, runs: 1, best: 90 } }, coins: { '2026-12-01': 5000 },
+    } }));
+  });
+  const { errors } = await openApp(page, '/', '{}', { tab: 'path' });
+  await page.getByTestId('winter-entry').click();
+  const toggle = page.getByRole('button', { name: /Календарь декабря/ });
+  if (await toggle.isVisible()) await toggle.click();
+  const day = page.getByRole('button', { name: /^4 декабря ·/ });
+  await expect(day).toHaveCSS('animation-name', 'winter-unfold');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(day).toHaveCSS('animation-name', 'none');
+  await day.click();
+  await expect(page.getByRole('article', { name: '4 декабря' })).toBeVisible();
+  await page.getByRole('button', { name: 'Закрыть календарь' }).click();
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await openTab(page, 'shop');
+  const fair = page.getByTestId('shop-winter');
+  await expect(fair.locator('[data-item="snowcap"]')).toBeVisible();
+  await fair.getByRole('button', { name: 'Украшения урока' }).click();
+  await expect(fair.getByTestId('decor-preview')).toBeVisible();
+  await expectNoSidewaysScroll(page);
+  await fair.getByRole('button', { name: 'Купить' }).click();
+  await expect(fair.getByTestId('desk-toggle')).toHaveText('Убрать из уроков');
+  await fair.getByRole('button', { name: 'Пластинки' }).click();
+  await expect(fair.getByTestId('record-preview')).toHaveCount(2);
+  await fair.getByRole('button', { name: 'Темы' }).click();
+  await expect(fair.getByTestId('skin-preview')).toHaveCount(2);
+  await expectNoSidewaysScroll(page);
+  await fair.locator('[data-item="theme-frost"]').getByTestId('theme-try').click();
+  await expect(page.getByTestId('lesson-skin')).toHaveAttribute('data-skin', 'frost');
+  await expectNoSidewaysScroll(page);
   expect(errors).toEqual([]);
 });

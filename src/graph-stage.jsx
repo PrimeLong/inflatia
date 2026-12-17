@@ -387,3 +387,17 @@ export function stageScene(g, k, { live = null, alsoShow = null, alsoHide = null
   const defaults = Object.fromEntries((def.controls ? def.controls(g.attrs) : []).filter((c) => !c.button).map((c) => [c.id, c.def]));
   return stepScene(sceneInCrowns(def.build(g.attrs, { ...defaults, ...view.values, ...live })), view);
 }
+
+// Только видимые элементы сцены. readout и скрытые точки могут содержать ответ.
+export function graphForAsk(scene) {
+  const pair = ({ x, y }) => `(${+x.toFixed(3)}; ${+y.toFixed(3)})`;
+  const curves = scene.curves.map(({ label, id, points }) => {
+    const ends = points?.length === 2 ? ` через ${pair(points[0])} и ${pair(points[1])}` : '';
+    return (label || id) + ends;
+  });
+  return [
+    `Оси: x — ${scene.xLabel || 'x'}, y — ${scene.yLabel || 'y'}.`,
+    ...scene.points.map((p) => `${p.label || 'Точка'} ${pair(p)}`),
+    ...curves,
+  ].join('\n').slice(0, 1200);
+}

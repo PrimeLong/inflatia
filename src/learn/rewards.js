@@ -9,6 +9,7 @@ import { dayOf, addDays, streak, longestStreak, dailyOf, DIAMOND_ACCURACY, goalM
 import { plural } from '../lib/plural.js';
 import { isUnlocked } from './unlocks.js';
 import { LESSONS, UNITS, pathState } from './course-core.js';
+import { winterSeason } from './season.js';
 import { halloweenOn, WEB_FRAME } from './halloween.js';
 export { plural };
 
@@ -195,6 +196,11 @@ export const OUTFITS = [
   { id: 'theme-exchange', slot: 'theme', title: 'Тема «Биржа»', note: 'Тёмный терминал, бегут котировки; верный ответ — зелёная свеча', crowns: 1450, rare: true },
   { id: 'theme-blueprint', slot: 'theme', title: 'Тема «Чертёж»', note: 'Синька, кривые чертятся сами; верный ответ — галочка карандашом', crowns: 1550, rare: true },
   { id: 'theme-aurora', slot: 'theme', title: 'Тема «Северное сияние»', note: 'Ночное небо и сияние; варианты из стекла; верный ответ — падающая звезда', crowns: 1700, rare: true },
+  { id: 'snowcap', slot: 'head', title: 'Шапка с помпоном', crowns: 55, season: 'winter' },
+  { id: 'snowglobe', slot: 'hand', title: 'Снежный шар', crowns: 85, season: 'winter' },
+  { id: 'desk-baubles', slot: 'desk', title: 'Ёлочные шары', note: 'Потяните за шарик. При верном ответе на стекле загораются звёзды.', crowns: 1350, rare: true, season: 'winter' },
+  { id: 'theme-market', slot: 'theme', title: 'Тема «Вечер на ярмарке»', note: 'Огни лавок, золотые кнопки и тихий снегопад', crowns: 1450, rare: true, season: 'winter' },
+  { id: 'theme-frost', slot: 'theme', title: 'Тема «Иней»', note: 'Голубой рассвет, снежные холмы и ледяные кристаллы', crowns: 1350, rare: true, season: 'winter' },
   /* ХЕЛЛОУИН (src/learn/halloween.js): продаются только в сезон, с 16 октября по 2 ноября, — своей
      витриной, не на витрине дня; купленное остаётся навсегда. «Паутину» не купить: она — награда
      за 13 тыкв. */
@@ -207,6 +213,7 @@ export const OUTFITS = [
 ];
 // хеллоуинская витрина: всё сезонное, кроме награды
 export const SEASON_ITEMS = OUTFITS.filter((o) => o.season === 'halloween' && !o.reward).map((o) => o.id);
+export const WINTER_ITEMS = OUTFITS.filter((o) => o.season === 'winter').map((o) => o.id);
 export const OUTFIT_BY_ID = Object.fromEntries(OUTFITS.map((o) => [o.id, o]));
 export const DESK_ITEMS = OUTFITS.filter((o) => o.slot === 'desk').map((o) => o.id);
 // пластинки лавки (src/audio/tracks.js, RECORDS): играют записями; в продаже — только те, чей файл уже лежит в public/music
@@ -230,7 +237,11 @@ export function shopDay(s, day) {
   Object.entries((s && s.owned) || {}).forEach(([id, at]) => { if (!(typeof at === 'number' && at > 0 && dayOf(at) === day)) owned[id] = at; });
   const order = OUTFITS.filter((o) => !o.rare && !o.season && !LESSON_SLOTS.includes(o.slot)).map((o) => ({ o, k: hash01(`shop:${day}:${o.id}`) })).sort((a, b) => a.k - b.k).map((x) => x.o.id);
   const showcase = order.filter((id) => !owned[id]).slice(0, SHOWCASE_SIZE);
-  return { showcase, deal: showcase[0] || null, rare: OUTFITS.filter((o) => o.rare && !o.season && !LESSON_SLOTS.includes(o.slot)).map((o) => o.id), desk: DESK_ITEMS, theme: THEME_ITEMS, records: RECORD_ITEMS, season: halloweenOn(day) ? SEASON_ITEMS : [] };
+  // После закрытия ярмарки купленные украшения и темы по-прежнему можно включить в разделе «Для урока».
+  const winter = winterSeason(day);
+  const onShelf = (id) => !OUTFIT_BY_ID[id].season || s?.owned?.[id];
+  return { showcase, deal: showcase[0] || null, rare: OUTFITS.filter((o) => o.rare && !o.season && !LESSON_SLOTS.includes(o.slot)).map((o) => o.id), desk: DESK_ITEMS.filter(onShelf), theme: THEME_ITEMS.filter(onShelf), records: RECORD_ITEMS,
+    winter: winter ? WINTER_ITEMS : [], season: halloweenOn(day) ? SEASON_ITEMS : [] };
 }
 export const crownsOf = (id) => itemOf(id).crowns;
 /* ИНФЛЯЦИЯ В ЛАВКЕ (docs/mechanics.md, «Лавка»): цены вещей в кронах растут каждый месяц. Инфляция месяца —
@@ -284,8 +295,9 @@ export function buy(s, id, now = Date.now()) {
   const outfit = id !== FREEZE.id && id !== BOOST.id && id !== ASK_PACK.id;
   if (outfit && (s.owned || {})[id]) return { s, ok: false, reason: 'Уже куплено' };
   if (outfit && item.reward) return { s, ok: false, reason: 'Эту рамку не купить: она — награда за 13 тыкв на Хеллоуин' };
-  if (outfit && item.season && !halloweenOn(day)) return { s, ok: false, reason: 'Хеллоуинские вещи продаются только на Хеллоуин — с 16 октября по 2 ноября' };
-  // вещи урока (тема, украшение, пластинка) продаются всегда — на своих полках, не на витрине дня
+  if (item.season === 'winter' && !winterSeason(day)) return { s, ok: false, reason: 'Эта вещь продаётся на зимней ярмарке в декабре 2026 года' };
+  if (item.season === 'halloween' && !halloweenOn(day)) return { s, ok: false, reason: 'Хеллоуинские вещи продаются только на Хеллоуин — с 16 октября по 2 ноября' };
+  // вещи урока (тема, украшение, пластинка) продаются на своих полках, не на витрине дня
   if (outfit && !item.rare && !item.season && !LESSON_SLOTS.includes(item.slot) && !shopDay(s, day).showcase.includes(id)) return { s, ok: false, reason: 'Сегодня этого нет на витрине — загляните завтра' };
   if (balance(s) < price) return { s, ok: false, reason: `Не хватает ${price - balance(s)} ${coinsWord(price - balance(s))}` };
   let t = { ...s, spent: { ...s.spent, [day]: ((s.spent || {})[day] || 0) + price } };

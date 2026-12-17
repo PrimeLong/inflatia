@@ -133,6 +133,22 @@ const OUTFIT = {
   scarf: <g stroke={INK} strokeWidth=".9" strokeLinecap="round" strokeLinejoin="round"><path d="M12.2 37.4 Q32 47.6 51.8 37.4 L52.8 41.6 Q32 52.8 11.2 41.6 Z" fill="#8A2F1F" /><path d="M24.6 50.2 Q27 56.4 26.4 63.4 L31 63 Q30.9 55.8 28.8 49.8 Z" fill="#8A2F1F" /><path d="M25.6 55.6 L30.2 55.2 M26.1 59.2 L30.6 58.9" stroke="#E9D6B4" strokeWidth="1.1" /><path d="M11 41 Q22 49.4 32 49.6 Q42 49.4 53 41 Q54 43.9 53.1 46.7 Q42 55.4 32 55.6 Q22 55.4 10.9 46.7 Q10 43.9 11 41 Z" fill="#B5452F" /><path d="M14.6 44.6 l1 2.9 M18.6 46.8 l.9 3 M36.6 49.6 l.5 3 M41.2 48.6 l.8 3 M45.6 46.9 l1 2.9 M49.4 44.6 l1 2.7" stroke="#E2876B" strokeWidth=".8" fill="none" /><path d="M31.4 49.7 Q31.6 52.6 31.4 55.5 M34 49.6 Q34.2 52.5 34 55.3" stroke="#E9D6B4" strokeWidth="1.1" fill="none" /><path d="M19.6 49.4 Q18.5 56 16.2 62.4 L21.4 64 Q23.5 57 24.8 50.4 Z" fill="#B5452F" /><path d="M18.4 55 L23.6 56.4 M17.4 58.3 L22.6 59.8" stroke="#E9D6B4" strokeWidth="1.1" /><path d="M16.6 63.2 l-.7 2.4 M18.3 63.7 l-.4 2.5 M20 64.2 l-.1 2.4 M27 63.4 l.1 2.3 M28.8 63.3 l.3 2.3 M30.4 63.1 l.4 2.2" stroke="#8A2F1F" strokeWidth=".9" fill="none" /><path d="M18.8 47.4 Q21.8 45 25.8 46.2 Q27.4 49.6 25 52.2 Q21 52.9 19 51 Q18.1 49.1 18.8 47.4 Z" fill="#C4513A" /><path d="M20.4 47.8 Q22.4 46.6 24.6 47.3" stroke="#EDA48C" strokeWidth=".9" fill="none" /></g>,
   tie: <g stroke={INK} strokeWidth="1" strokeLinejoin="round"><path d="M29.5 45.6 L34.5 45.6 L33.6 49 L30.4 49 Z" fill="#2C5A8E" /><path d="M30.4 49 L33.6 49 L35.6 61 L32 64.5 L28.4 61 Z" fill="#3E6FA8" /><path d="M29.6 53 L34.4 55.5 M29 58 L35 60.6" stroke="#9FB3C8" strokeWidth="1" /></g>,
   // новые вещи лавки: голова, лицо, шея
+  snowcap: <g stroke={INK} strokeWidth="1" strokeLinejoin="round">
+    <path d="M13 10 Q14 -6 31 -7 Q47 -7 51 10 Z" fill="#A53632" />
+    <path d="M17 3 Q32 -3 47 3" fill="none" stroke="#FFE9BF" strokeWidth="2.5" strokeDasharray="2 2" />
+    <path d="M12 10 Q32 1 52 10 L51 15 Q32 8 13 15 Z" fill="#FFF2D9" />
+    <path d="M15 12 Q32 5 49 12" fill="none" stroke="#D1B17C" strokeDasharray="1 2" strokeWidth="2.5" />
+    <circle cx="31" cy="-8" r="4.4" fill="#FFF2D9" />
+  </g>,
+  snowglobe: <g stroke={INK} strokeWidth="1" strokeLinejoin="round">
+    <circle cx="56" cy="33" r="9" fill="#BDE1ED" />
+    <path d="M49 37 Q56 34 63 37 Q56 46 49 37" fill="#FFFCF2" stroke="none" />
+    <path d="M56 27 L52 33 H54 L51 37 H61 L58 33 H60 Z" fill="#22604F" strokeWidth=".6" />
+    <path d="M51 40 H61 L63 44 H49 Z" fill="#A53632" />
+    <path d="M49 33 Q49 29 53 27" fill="none" stroke="#FFF" strokeWidth="1.5" strokeLinecap="round" />
+    <circle cx="51" cy="42" r="3" fill="#E8C766" />
+    {spark(60, 29, 1.5, 2)}
+  </g>,
   ushanka: <g stroke={INK} strokeWidth="1.1" strokeLinejoin="round"><path d="M14 10 Q32 -9 50 10 L50 13 Q32 6 14 13 Z" fill="#6B4E32" /><path d="M14 10 Q32 4 50 10 L50 14.5 Q32 9 14 14.5 Z" fill="#E9DDC7" /><path d="M13.5 13 L11 27 Q14.5 28.5 17 25 L17.5 13.5 Z M50.5 13 L53 27 Q49.5 28.5 47 25 L46.5 13.5 Z" fill="#E9DDC7" /><circle cx="32" cy="2.5" r="2.4" fill="#A0372A" /></g>,
   crown: <g stroke={INK} strokeWidth="1" strokeLinejoin="round"><path d="M17 10 L19 -6 L25.5 3 L32 -9 L38.5 3 L45 -6 L47 10 Z" fill="#E3B53C" /><path d="M17 10 L47 10 L47 6.8 L17 6.8 Z" fill="#B88A1A" /><circle cx="32" cy="-4.5" r="1.9" fill="#2E8FB8" /><circle cx="24" cy="5" r="1.5" fill="#A0372A" /><circle cx="40" cy="5" r="1.5" fill="#A0372A" /><circle cx="19" cy="-6" r="1.2" fill="#FBE7A1" /><circle cx="45" cy="-6" r="1.2" fill="#FBE7A1" />{spark(32, -4.5, 0, 3)}{spark(24, 5, .8)}{spark(40, 5, 1.6)}</g>,
   pince: <g fill="none" stroke={INK} strokeWidth="1.3"><ellipse cx="25.5" cy="23.5" rx="4.6" ry="4" fill="#DDEBF7" fillOpacity=".35" /><ellipse cx="38.5" cy="23.5" rx="4.6" ry="4" fill="#DDEBF7" fillOpacity=".35" /><path d="M30.1 22.8 Q32 20.5 33.9 22.8" /><path d="M43 25 Q49 33 46 43" strokeDasharray="1.2 1.6" stroke="#94700F" /></g>,

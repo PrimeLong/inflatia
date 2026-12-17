@@ -3,7 +3,7 @@
    медальон с инициалами), имя крупно, кто он, годы жизни на ленте веков с отметкой главного года,
    рассказ, главная идея, «Знаете ли вы» и вопрос. В конце — стена галереи: три портрета
    повисают в рамах, опыт — один раз. Отдельный ленивый чанк. */
-import { SpecialShell, SpecialDesk, SpecialHead, SpecialLabel, useAnswerRun, useSpecialResume, resumedState } from './learn-special.jsx';
+import { SpecialShell, SpecialHead, SpecialLabel, useAnswerRun, useSpecialResume, resumedState } from './learn-special.jsx';
 import { useActiveMs } from './learn-clock.js';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { X, ArrowRight, Sparkles, Lightbulb, Check } from 'lucide-react';
@@ -135,7 +135,7 @@ export const PEOPLE_CSS = `
      (жалоба: «экран может влезть во весь экран, но не влезает, и за плашкой „верно“ приходится мотать») */
   @media (min-width: 1024px) {
     .pp-page.pp-two { max-width: 1180px; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); column-gap: 40px; align-items: start; padding: 20px 28px 110px; }
-    .pp-two .pp-col-r { position: sticky; top: 72px; }
+    .pp-two .pp-col-r { position: sticky; top: calc(var(--pp-head-height, 72px) + 14px); }
     .pp-two .pp-col-r > :first-child { margin-top: 0; }
     .pp-two .pp-era { margin-top: 18px; }
     .pp-two .pp-story p { font-size: 16px; line-height: 1.55; margin-top: 10px; }
@@ -324,6 +324,15 @@ export default function PeopleView({ id, learn, update, onClose, gem = false }) 
   const activeMs = useActiveMs(was ? was.ms || 0 : 0);
   const firstOk = useRef(was ? { ...was.firstOk } : {});
   const root = useRef(null);
+  // В двух колонках вопрос прилипает под шапкой, включая надетую гирлянду и высоту Инфли.
+  useEffect(() => {
+    const el = root.current;
+    const head = el?.querySelector('.sp-top');
+    if (!head || typeof ResizeObserver === 'undefined') return undefined;
+    const observer = new ResizeObserver(() => el.style.setProperty('--pp-head-height', head.offsetHeight + 'px'));
+    observer.observe(head);
+    return () => observer.disconnect();
+  }, []);
   // знакомы ли были до этого захода: после финиша прогресс уже отмечен, а на экране — «+12 опыта»
   const [already] = useState(() => isMet(learn, id));
   // все три портрета — сразу при входе, а не по одному при переходе к человеку
@@ -389,7 +398,7 @@ export default function PeopleView({ id, learn, update, onClose, gem = false }) 
     <div className="pp-root lesson-ui" ref={root} style={style} data-testid="people" data-id={id} role="dialog" aria-label={`Персоналии: ${g.title}`}>
       <style>{PEOPLE_CSS + REPORT_CSS}</style>
       {/* шапка как у урока: «✕», полоса прогресса по людям, молния «верно подряд» и Инфля (learn-special.jsx) */}
-      <SpecialHead closeLabel="Закрыть" closeTestid="people-close" onClose={() => { Audio.play('paper'); onClose(); }} run={run}
+      <SpecialHead learn={learn} closeLabel="Закрыть" closeTestid="people-close" onClose={() => { Audio.play('paper'); onClose(); }} run={run}
         total={g.people.length + (gem ? 1 : 0)}
         answers={[...g.people.map((_, i) => firstOk.current[i]).filter((v) => v !== undefined), ...(whoDone ? [who.every((it) => whoPicks[it.k] === it.answer)] : [])]}
         onBack={!finished && (whoStage || k > 0) ? back : null}
@@ -413,7 +422,6 @@ export default function PeopleView({ id, learn, update, onClose, gem = false }) 
         })} />
       </SpecialLabel>
       </SpecialHead>
-      <SpecialDesk learn={learn} />
       {!finished && whoStage ? <WhoIdea items={who} picks={whoPicks} onPick={pickWho} color={g.color} /> : !finished ? (
         <div className="pp-page pp-two" key={p.id} data-testid="people-page" data-person={p.id}>
           <div className="pp-col-l">

@@ -320,7 +320,7 @@ export function bookAuthor(b) {
 // контекст для нейросети: книга и её мысли — заголовки отрывков, вопросы «подумайте» и начало каждого отрывка
 export function bookTalkContext(b, a) {
   const gist = b.passages.map((p) => `«${p.title}»: ${String(p.text[0] || '').slice(0, 220)}${p.think ? ` (вопрос читателю: ${p.think})` : ''}`).join('\n');
-  return { author: a.name, years: a.years, book: `«${b.title}»`, year: String(b.year), quote: gist.slice(0, 2400), context: `Читатель дочитал вашу книгу «${b.title}» (${b.year}) в приложении «Инфляция» — отрывки в русском переводе, с сокращениями.` };
+  return { author: a.name, years: a.years, book: `«${b.title}»`, year: String(b.year), quote: gist.slice(0, 2400), context: `Читатель дочитал вашу книгу «${b.title}» (${b.year}) в приложении «Инфляция» — ${b.adaptation || 'отрывки в русском переводе, с сокращениями.'}` };
 }
 // «со Смитом», «с Кейнсом», «с Бастиа», «с Сэем»: фамилия в творительном падеже и предлог
 export function talkWith(name) {
@@ -473,7 +473,7 @@ export function Reader({ id, onClose, readAt = 0, onRead = null, passage = null,
             </>
           ) : null}
         </div>
-        <div className="lb-note">Перевод — редакции «Инфляции», с сокращениями: пропуски отмечены «[…]». Текст {b.year} года — в общественном достоянии.</div>
+        <div className="lb-note">{b.adaptation || `Перевод — редакции «Инфляции», с сокращениями: пропуски отмечены «[…]». Текст ${b.year} года — в общественном достоянии.`}</div>
       </div>
       {player.started && !cardSeen && <MiniPlayer b={b} p={player} onGo={go} />}
       {far && (

@@ -13,7 +13,7 @@
 import React, { useEffect, useRef } from 'react';
 import { useReducedMotion } from './ds-art.jsx';
 
-export const DECOR_IDS = ['desk-bunting', 'desk-cradle', 'desk-mobile'];
+export const DECOR_IDS = ['desk-bunting', 'desk-cradle', 'desk-mobile', 'desk-baubles'];
 // где украшение висит в уроке: ПК и планшет; на телефоне (уже 700 px) его нет (docs/mechanics.md, «Украшения урока»)
 export const DESK_QUERY = '(min-width: 700px)';
 export const ANSWER_EVENT = 'ems-answer';
@@ -287,16 +287,36 @@ function stepMobile(m, dt) {
   });
   return m.coins.reduce((e, c) => e + Math.abs(c.w) + Math.abs(c.a) + Math.abs(c.sv) + Math.abs(Math.sin(c.spin)) + c.glow + Math.abs(c.ext || 0) * 0.1 + Math.abs(c.ev || 0) * 0.05, 0);
 }
+// Стеклянные шары подвешены так же, как монеты. При вращении скользит блик, а не сжимается шар.
+function drawBauble(ctx, c, i, x, y) {
+  const [light, dark] = [['#FF816B', '#8C2134'], ['#84DAC4', '#185550'], ['#FFE294', '#A26220']][i % 3];
+  ctx.save();
+  ctx.translate(x, y + 10);
+  ctx.fillStyle = '#BE9147';
+  ctx.fillRect(-3, -10, 6, 4);
+  const shine = Math.sin(c.spin) * 4;
+  const glass = ctx.createRadialGradient(shine, -4, .5, 0, 0, 8);
+  glass.addColorStop(0, '#FFF8DC'); glass.addColorStop(.34, light); glass.addColorStop(1, dark);
+  ctx.fillStyle = glass; ctx.beginPath(); ctx.arc(0, 0, 8, 0, Math.PI * 2); ctx.fill();
+  ctx.translate(0, 1); ctx.rotate(c.spin); ctx.strokeStyle = '#FFF9E2';
+  ctx.globalAlpha = .65 + .35 * Math.min(1, c.glow); ctx.lineWidth = 1 + c.glow;
+  for (let n = 0; n < 6; n++) {
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, 5); ctx.moveTo(-1.5, 3); ctx.lineTo(0, 4); ctx.lineTo(1.5, 3); ctx.stroke();
+    ctx.rotate(Math.PI / 3);
+  }
+  ctx.restore();
+}
 function drawMobile(ctx, m, col) {
   const x0 = m.coins[0].ax - 10; const x1 = m.coins[m.coins.length - 1].ax + 10;
   ctx.strokeStyle = col.ink; ctx.lineWidth = 2; ctx.lineCap = 'round';
   ctx.beginPath(); ctx.moveTo(x0, m.top); ctx.lineTo(x1, m.top); ctx.stroke();
-  m.coins.forEach((c) => {
+  m.coins.forEach((c, i) => {
     const len = c.L + (c.ext || 0); const x = c.ax + Math.sin(c.a) * len; const y = m.top + Math.cos(c.a) * len;
     // провисшая нить — дугой, натянутая — прямой
     ctx.globalAlpha = 0.55; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(c.ax, m.top);
     if ((c.ext || 0) < -0.5) ctx.quadraticCurveTo((c.ax + x) / 2 + 2, (m.top + y) / 2 - c.ext * 0.6, x, y); else ctx.lineTo(x, y);
     ctx.stroke(); ctx.globalAlpha = 1;
+    if (m.baubles) return drawBauble(ctx, c, i, x, y);
     /* монета с объёмом (пункт владельца 24.11, п. 8): у неё есть толщина — повернувшись, она показывает ребро с насечкой,
        а не схлопывается в линию; лицо — с рельефным ободком и бликом, который скользит по монете при вращении */
     const cs = Math.cos(c.spin); const sx = Math.max(0.06, Math.abs(cs)); const R = 9; const T = 3.2;
@@ -334,7 +354,7 @@ function drawMobile(ctx, m, col) {
   });
 }
 
-const MAKE = { 'desk-bunting': makeBunting, 'desk-cradle': makeCradle, 'desk-mobile': makeMobile };
+const MAKE = { 'desk-bunting': makeBunting, 'desk-cradle': makeCradle, 'desk-mobile': makeMobile, 'desk-baubles': (w, h) => ({ ...makeMobile(w, h), baubles: true }) };
 const STEP = { bunting: stepBunting, cradle: stepCradle, mobile: stepMobile };
 // для тестов: модель вещицы без холста — создать, сделать шаг, толкнуть
 export const decorModel = (id, W, H) => MAKE[id](W, H);

@@ -12,6 +12,19 @@ import {
 
 installHooks();
 
+test('учебник при масштабе 150% на узком экране сохраняет ширину страницы', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'Проверка узкого экрана');
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.addInitScript(() => localStorage.setItem('ems-textbook-scale', '1.5'));
+  await openApp(page, '/', '{}', { tab: 'path' });
+  await openBook(page);
+  await expectNoSidewaysScroll(page);
+  await page.getByTestId('textbook').getByRole('button', { name: /Спрос и предложение/ }).click();
+  await expect(page.getByTestId('tb-font')).toContainText('150%');
+  await expect(page.getByTestId('tb-guess').first()).toBeVisible();
+  await expectNoSidewaysScroll(page);
+});
+
 // пункт владельца 09.11: «давай тестово заменим 5 треков на нейро» — пьеса с файлом в public/music играет запись
 test('музыка: у пьесы есть запись в public/music — играет файл, в панели «Саундтрек» пометка «запись»', async ({ page }) => {
   await withTestFlag(page);
@@ -1240,7 +1253,7 @@ test('учебник: калькулятор по полям а → б → в, �
   // «назад» закреплён сверху: из глубины главы он на виду; стрелка «наверх» — к началу главы
   await page.mouse.wheel(0, 2500);
   await expect(page.getByTestId('tb-topbar')).toBeInViewport();
-  await expect(page.getByTestId('tb-to-top')).toBeVisible();
+  await expect(page.getByTestId('tb-topbar').getByTestId('tb-to-top')).toBeVisible();
   const readY = await page.evaluate(() => window.scrollY);
   await page.getByTestId('tb-to-top').click();
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeLessThan(5);

@@ -1,6 +1,6 @@
 /* ПРОВЕРКА ПЕРЕД ВЫПУСКОМ: npm run release:check — падает, пока в выпуске остались заглушки.
    - src/legal.js: оператор (имя, адрес для обращений, e-mail) и знак информационной продукции — в квадратных скобках,
-     пока владелец с юристом их не заполнили (docs/owner-decisions.md, п. 1 и 2; docs/legal-todo.md, п. 6 и 7);
+     пока владелец с юристом их не заполнили (docs/owner-decisions.md, п. 1 и 2);
    - адрес сайта для og:url, canonical, robots.txt и sitemap.xml — не локальный (scripts/site-meta-plugin.js).
    Юридических выводов скрипт не делает: он только не даёт выпустить сайт с текстом «[ФИО/название]». */
 import { OPERATOR, AGE_RATING, isPlaceholder } from '../src/legal.js';

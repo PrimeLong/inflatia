@@ -87,4 +87,8 @@ export const SFX_GAIN_DB = {
   'bp-down': 0,
   'au-up': 1.5,
   'au-down': -1.5,
+  'market-up': 0.5,
+  'market-down': 1.5,
+  'frost-up': 1.5,
+  'frost-down': 1,
 };

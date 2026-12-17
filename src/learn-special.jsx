@@ -28,15 +28,12 @@ const CSS = `
   /* с темой урока фон особого урока — фон темы: свои подложки страниц прозрачные */
   .sp-shell.sk-on > .pp-root, .sp-shell.sk-on > .rd-root, .sp-shell.sk-on > .gl { background: transparent; }
   .sp-shell.sk-on .pp-top, .sp-shell.sk-on .rd-top { background: color-mix(in srgb, var(--ds-paper) 72%, transparent); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
-  .sp-desk { max-width: 640px; width: 100%; margin: 0 auto; padding: 0 14px; }
-  /* шапка — как у урока (.ln-head из src/learn.jsx): колонка 592 px по центру; при прокрутке остаётся сверху */
-  /* шапка — одна, без своей подложки-плашки и черты: поверх содержимого — мягкое затухание цвета фона урока */
-  /* шапка — на фоне страницы, без полупрозрачной «вуали»-градиента (жалоба 21.11, draw-budget: «сверху отвратительная вуаль
-     не по стилю»): содержимое под ней уходит за тонкую линию, как в уроке */
-  /* без черты снизу: у обычного урока её нет (пункт владельца 22.11, п. 5: «что за странная линия сверху у особых уроков») */
-  .sp-top { position: sticky; top: 0; z-index: 3; padding-bottom: 8px; background: var(--ds-paper); }
-  .sk-on .sp-top { background: linear-gradient(to bottom, color-mix(in srgb, var(--ds-paper) 78%, transparent) 60%, transparent); }
-  .sp-top .ln-head { padding-bottom: 6px; }
+  /* Декор держится под прогрессом. Край шапки совпадает с переходом над обычным заданием. */
+  .sp-top { position: sticky; top: 0; z-index: 3; background: var(--ds-paper); }
+  .sp-top::after { content: ''; position: absolute; inset: 100% 0 auto; height: 14px; pointer-events: none;
+    background: linear-gradient(var(--ds-paper), transparent); }
+  .sk-on .sp-top { background: color-mix(in srgb, var(--ds-paper) 92%, transparent); }
+  .sk-on .sp-top::after { background: linear-gradient(color-mix(in srgb, var(--ds-paper) 92%, transparent), transparent); }
   /* Инфля в шапке особого урока — касанием открывает разговор, как в обычном уроке */
   .sp-ask { position: relative; display: inline-grid; place-items: center; padding: 0; margin: 0; border: 0; background: none; color: inherit; cursor: pointer; border-radius: 50%; transition: transform .15s; }
   @media (hover: hover) { .sp-ask:hover { transform: translateY(-2px) scale(1.06); } }
@@ -47,16 +44,12 @@ const CSS = `
      всю ширину, и точки полей черновика обрывались о её край — горизонтальная полоса посреди экрана (жалоба mwx01b79,
      draw-prices: «половина экрана полоса, такого нет в обычном уроке») */
   .gl[data-sketch] .sp-top { background: transparent; }
-  .gl[data-sketch] .sp-top > .ln-head, .gl[data-sketch] .sp-label { background: var(--ds-paper); }
+  .gl[data-sketch] .sp-top > :is(.ln-head, .ln-desk), .gl[data-sketch] .sp-label { background: var(--ds-paper); }
+  .gl[data-sketch] .sp-top::after { max-width: var(--lesson-column); margin-inline: auto; }
   /* Инфля серии — прямо в шапке, как в уроке (обёртка с высотой 40 px поджимала её к верхнему краю — пункт владельца 21.11, п. 2) */
   .sp-run { display: contents; }
-  /* на ПК шапка и строка вида урока — того же размера, что у урока: урок увеличивается целиком (src/learn.jsx), а шапка
-     особых уроков оставалась мелкой (пункт владельца 21.11, п. 2: «в особенных уроках шапка меньше») */
-  @media (min-width: 1000px) and (min-height: 836px) { .sp-top .ln-head, .sp-label { zoom: 1.1; } }
-  @media (min-width: 1200px) and (min-height: 912px) { .sp-top .ln-head, .sp-label { zoom: 1.2; } }
-  @media (min-width: 1400px) and (min-height: 1003px) { .sp-top .ln-head, .sp-label { zoom: 1.32; } }
   /* вид урока над заданием — как «Выбор ответа» в уроке */
-  .sp-label { max-width: 592px; margin: 6px auto 0; padding: 0 14px; display: flex; align-items: center; gap: 8px; }
+  .sp-label { max-width: 592px; margin: 14px auto 0; padding: 0 14px; display: flex; align-items: center; gap: 8px; }
   .sp-label > span.ln-kind { margin: 0; }
   .sp-label > span { flex: 1; min-width: 0; font: 800 11.5px/1.3 var(--ds-sans); letter-spacing: .14em; text-transform: uppercase; color: var(--ds-accent, var(--ds-ok)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   /* нижняя полоса особого урока — та же, что у урока (.ln-foot): страница особого урока прокручивается, полоса — поверх, у низа */
@@ -97,7 +90,7 @@ export function SpecialDesk({ learn }) {
   const wide = useMedia(DESK_QUERY);
   if (!desk || !wide) return null;
   if (desk === 'desk-cradle') return <><style>{CRADLE_CSS}</style><CradleStand id={desk} /></>;
-  return <div className="sp-desk" data-testid="special-desk"><style>{CSS}</style><DeskDecor id={desk} height={48} /></div>;
+  return <div className="ln-desk" data-testid="special-desk"><DeskDecor id={desk} height={48} /></div>;
 }
 
 /* серия верных ответов подряд: засчитывается первая попытка вопроса; ошибка обнуляет. Начинается с бессрочной серии
@@ -136,7 +129,7 @@ const specialTopic = (talk) => {
   const t = String(c.prompt || c.text || c.quote || c.lesson || '').replace(/\s+/g, ' ').trim();
   return t ? `${t.slice(0, 64)}${t.length > 64 ? '…' : ''}` : '';
 };
-export function SpecialHead({ closeLabel = 'Выйти из урока', closeTestid, onClose, answers = [], total, run = null, children = null, onBack = null, onForward = null, ask = null }) {
+export function SpecialHead({ learn, closeLabel = 'Выйти из урока', closeTestid, onClose, answers = [], total, run = null, children = null, onBack = null, onForward = null, ask = null }) {
   const [askOk, setAskOk] = useState(false);
   const [open, setOpen] = useState(false);
   const from = useRef(null);
@@ -172,6 +165,7 @@ export function SpecialHead({ closeLabel = 'Выйти из урока', closeTe
         ) : <span className="sp-run" data-testid="special-run" data-n={run.n} aria-label={`Верных ответов подряд: ${run.n}`}><InflaMeter streak={run.n} mood={run.mood} size={34} /></span>)}
         {run && <AudioControls wave learn icon={Music} label="Музыка" testid="lesson-music" className="ln-music" />}
       </div>
+      {learn && <SpecialDesk learn={learn} />}
       {talk && (
         <React.Suspense fallback={null}>
           <AskPanel key={talk.key} context={talk.context} mode={talk.mode} threadKey={talk.thread || String(talk.key).split(':').slice(0, 2).join(':')} topic={talk.topic || specialTopic(talk)} origin={from} onClose={() => setOpen(false)} />

@@ -5,7 +5,7 @@ import { SFX_NAMES } from '../../audio/engine.js';
 import { SFX_GAIN_DB } from '../../audio/loudness.js';
 
 describe('темы урока: свои звуки ответа', () => {
-  const KEYS = ['exchange', 'mint', 'blueprint', 'aurora'];
+  const KEYS = ['exchange', 'mint', 'blueprint', 'aurora', 'market', 'frost'];
   it('у каждой темы два разных звука, свои — не общие и не чужие', () => {
     expect(Object.keys(SKIN_SOUNDS).sort()).toEqual([...KEYS].sort());
     const all = Object.values(SKIN_SOUNDS).flat();

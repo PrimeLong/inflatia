@@ -28,7 +28,7 @@ test('особые уроки как обычный: тема и украшен�
   await open();
   // тема урока из лавки — и в «Чтении»; украшение — на ПК и планшете
   await expect(page.getByTestId('special-skin')).toHaveAttribute('data-skin', 'aurora');
-  await expect(page.getByTestId('special-desk')).toHaveCount(isMobile ? 0 : 1);
+  await expect(page.getByTestId('special-head').getByTestId('special-desk')).toHaveCount(isMobile ? 0 : 1);
   // шапка — как у урока (пункт владельца 16.11): «✕», полоса прогресса из отрезков со счётом «0/3», Инфля; молния — с трёх верных подряд;
   // вид урока и название — над заданием, а не в шапке
   const head = page.getByTestId('reading').getByTestId('special-head');

@@ -2,7 +2,7 @@
    Страница книги: печать-монограмма автора, годы, книга и год, цитата антиквой — слова проступают, как
    чернила; ниже — контекст и вопрос. «Найдите в цитате»: слова цитаты нажимаются, верное место
    подчёркивается маркером. В конце — полка: прочитанная подборка встаёт книгой к остальным. */
-import { SpecialShell, SpecialDesk, SpecialHead, SpecialLabel, useAnswerRun, useSpecialResume, resumedState } from './learn-special.jsx';
+import { SpecialShell, SpecialHead, SpecialLabel, useAnswerRun, useSpecialResume, resumedState } from './learn-special.jsx';
 import { useActiveMs } from './learn-clock.js';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, ArrowLeft, ArrowRight, X, Maximize2, MessageCircle, Undo2 } from 'lucide-react';
@@ -588,7 +588,7 @@ export default function ReadingView({ id, learn, update, onClose, gem = false })
     <div className="rd-root lesson-ui" role="dialog" aria-modal="true" aria-label={`Чтение: ${r.title}`} data-testid="reading" data-id={r.id} data-gem={gem ? 'true' : undefined} style={style}>
       <style>{CSS + REPORT_CSS}</style>
       {/* шапка как у урока: «✕», полоса прогресса по страницам, молния «верно подряд» и Инфля (learn-special.jsx) */}
-      <SpecialHead closeLabel="Закрыть чтение" closeTestid="reading-close" onClose={() => { Audio.play('paper'); onClose(); }} run={run}
+      <SpecialHead learn={learn} closeLabel="Закрыть чтение" closeTestid="reading-close" onClose={() => { Audio.play('paper'); onClose(); }} run={run}
         total={r.pages.length + (gem ? 1 : 0)}
         answers={[...answers.filter(Boolean).map((a) => !!a.ok), ...(whoDone ? [who.every((it) => picks[it.k] === it.answer)] : [])]}
         onBack={canBack ? back : null} ask={() => readingAsk(r, page, ask, answered, { idx, gem, done, whoStage, who })} >
@@ -602,7 +602,6 @@ export default function ReadingView({ id, learn, update, onClose, gem = false })
         })} />
       </SpecialLabel>
       </SpecialHead>
-      <SpecialDesk learn={learn} />
       {!done ? (
         <div className="rd-page">
           {whoStage ? <WhoPage items={who} picks={picks} onPick={pick} /> : <Page key={`${idx}-${gem}`} p={page} i={idx} n={r.pages.length} answered={answered} onAnswer={answer} gem={gem}

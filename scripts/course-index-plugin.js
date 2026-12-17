@@ -55,7 +55,9 @@ export default function courseIndex() {
     resolveId(id) { return id === ID ? `\0${ID}` : null; },
     async load(id) {
       if (id !== `\0${ID}`) return null;
-      WATCH.forEach((dir) => fs.readdirSync(path.join(ROOT, dir)).forEach((f) => this.addWatchFile(path.join(ROOT, dir, f))));
+      WATCH.forEach((dir) => fs.readdirSync(path.join(ROOT, dir), { withFileTypes: true }).forEach((f) => {
+        if (f.isFile()) this.addWatchFile(path.join(ROOT, dir, f.name));
+      }));
       return `export default ${await computeCourseIndex()};`;
     },
   };
