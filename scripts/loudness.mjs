@@ -15,6 +15,7 @@ import { writeFileSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite';
 import { chromium } from '@playwright/test';
+import { SKIN_SOUNDS } from '../src/learn/skin-sounds.js';
 
 const args = process.argv.slice(2);
 const write = args.includes('--write');
@@ -34,7 +35,7 @@ const WORKERS = 4;
    их средняя сырая громкость: общий уровень не меняется, выравнивается разброс. Остальные
    звуки (интерфейс и события партии) только замеряются — их баланс подобран на слух в игре. */
 // звуки ответов, в том числе свои у каждой темы урока (src/learn-skins.jsx, SKIN_SOUNDS)
-const ANSWER_SFX = ['coin', 'down', 'up', 'register', 'ex-up', 'ex-down', 'mint-up', 'mint-down', 'bp-up', 'bp-down', 'au-up', 'au-down'];
+const ANSWER_SFX = ['coin', 'down', 'up', 'register', ...Object.values(SKIN_SOUNDS).flat()];
 // ключ таблицы: имя с дефисом («ex-up») — в кавычках, иначе файл не разберётся
 const key = (id) => (/^[A-Za-z_$][\w$]*$/.test(id) ? id : `'${id}'`);
 async function measureSfx(page) {

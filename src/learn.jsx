@@ -390,7 +390,7 @@ export const CSS = `
   /* под полосой украшения урока (гирлянда, мобиле) задание уезжает при прокрутке не по резкой линии, а растворяется: у верха
      прокрутки — мягкий переход на высоту верхнего отступа, на месте всё видно целиком (жалоба 19.11, hh-g: «мотнул чуть
      вниз — украшение резко обрывает плашку „Как играть“») */
-  .ln-overlay:has(> .ln-desk) .ln-body { -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 14px); mask-image: linear-gradient(to bottom, transparent 0, #000 14px); }
+  .ln-overlay .ln-body { -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 14px); mask-image: linear-gradient(to bottom, transparent 0, #000 14px); }
   .ln-body .ds-rise { animation-name: ln-appear; }
   @keyframes ln-appear { from { opacity: 0; } to { opacity: 1; } }
   .ln-inner { max-width: 560px; margin: 0 auto; }
@@ -475,9 +475,9 @@ export const CSS = `
     .ln-body .ds-opt { font-size: 18px; line-height: 1.4; padding: 15px 18px; }
     .ln-body .ds-h1 { font-size: 30px !important; }
   }
-  @media (min-width: 1000px) and (min-height: 836px) { .ln-overlay .ln-head, .ln-overlay .ln-body, .ln-overlay .ln-foot { zoom: 1.1; } .ln-overlay .ln-desk { max-width: calc(592px * 1.1); padding: 0 calc(14px * 1.1); } }
-  @media (min-width: 1200px) and (min-height: 912px) { .ln-overlay .ln-head, .ln-overlay .ln-body, .ln-overlay .ln-foot { zoom: 1.2; } .ln-overlay .ln-desk { max-width: calc(592px * 1.2); padding: 0 calc(14px * 1.2); } }
-  @media (min-width: 1400px) and (min-height: 1003px) { .ln-overlay .ln-head, .ln-overlay .ln-body, .ln-overlay .ln-foot { zoom: 1.32; } .ln-overlay .ln-desk { max-width: calc(592px * 1.32); padding: 0 calc(14px * 1.32); } }
+  @media (min-width: 1000px) and (min-height: 836px) { .lesson-ui { --lesson-scale: 1.1; } }
+  @media (min-width: 1200px) and (min-height: 912px) { .lesson-ui { --lesson-scale: 1.2; } }
+  @media (min-width: 1400px) and (min-height: 1003px) { .lesson-ui { --lesson-scale: 1.32; } }
   /* урок на телефоне — крупнее: экран почти пустой, а читать и попадать пальцем должно быть легко */
   @media (max-width: 600px) {
     .ln-body .ds-text { font-size: 19px; line-height: 1.5; }
@@ -540,8 +540,8 @@ export const CSS = `
   .ln-book { min-height: 100vh; margin: -12px -16px 0; }
   .ln-track { display: flex; align-items: center; gap: 7px; margin: 0 0 10px; padding: 7px 12px; border-radius: 10px; font: 600 13px/1.3 var(--ds-sans); color: #7A1F31; background: color-mix(in srgb, #8C2337 10%, var(--ds-card)); border: 1px dashed color-mix(in srgb, #8C2337 45%, transparent); }
   .ds-dark .ln-track { color: #F0B9C4; }
-  /* кнопки учебника-справочника — те же, что у дизайн-системы: объёмные, со скруглением */
-  .ln-textbook .ems-btn { font: 700 13.5px/1.25 var(--ds-sans); border: 2px solid var(--ds-rule2); border-bottom-width: 4px; border-radius: 12px; background: var(--ds-card);
+  /* Кнопки справочника на палитре активной темы. */
+  .ln-textbook .ems-btn { font: 700 13.5px/1.25 var(--ds-sans); border: 1px solid var(--ds-rule2); border-radius: 12px; background: var(--ds-card);
     color: var(--u-ink); box-shadow: none; letter-spacing: 0; }
   .ln-textbook .ems-btn:hover { background: var(--ds-card2); border-color: var(--ds-rule2); box-shadow: none; }
   .ln-textbook .ems-btn.primary { background: var(--u); color: #fff; border-color: color-mix(in srgb, var(--u) 70%, #000); font: 700 13.5px/1.25 var(--ds-head); letter-spacing: .06em; text-transform: uppercase; }

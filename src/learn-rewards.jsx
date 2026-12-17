@@ -235,6 +235,23 @@ export const REWARD_CSS = `
   .rw-rate-box, .rw-piggy-chart { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
   .rw-item { position: relative; }
   .rw-deal { position: absolute; top: -8px; right: -6px; transform: rotate(6deg); background: var(--ds-bad-btn); color: #fff; font: 700 12px var(--ds-sans); letter-spacing: .04em; padding: 3px 7px; border-radius: 2px; box-shadow: 0 1px 2px var(--ds-shade); }
+  .rw-winter { margin: 4px 0 22px; }
+  .rw-winter header { padding: 16px; border-radius: 12px; background: linear-gradient(90deg,#113b34 4%,#113b34ce 58%,#113b3440), #113b34 url('/winter-market.webp') center 62% / cover; color: #fff8e3; }
+  .rw-winter h3 { margin: 0 0 4px; font: 700 26px/1.12 var(--ds-news); }
+  .rw-winter header > span { display: block; max-width: 26ch; font: 14px/1.3 var(--ds-sans); }
+  .rw-winter .rw-slots { margin: 10px 0 18px; }
+  .rw-winter .rw-slots button { flex: 1 auto; justify-content: center; }
+  .rw-winter .rw-slots button[aria-pressed=true], .rw-rare.rw-snow { background: #245747; color: #fff8e3; border-color: #245747; }
+  .rw-winter .rw-item { border-radius: 12px; padding-top: 19px; }
+  .rw-winter [data-shelf="desk"] { grid-template-columns: minmax(0,1fr); }
+  .rw-winter .rw-item > .ds-btn:last-child { margin-top: auto; }
+  .rw-winter .ds-sub { margin-bottom: 20px; }
+  @media(max-width: 500px) { .rw-winter .rw-slots { display: grid; grid-template-columns: 1fr 1fr; } }
+  @media(prefers-reduced-motion:no-preference) {
+    .rw-winter .rw-slots button { transition: background-color .18s, color .18s; }
+    .rw-winter .rw-items { animation: ds-rise .24s ease-out; }
+    .rw-item[data-on="true"] > .ds-btn { animation: ds-pop .28s ease-out; }
+  }
   .rw-rare.rw-season { background: linear-gradient(135deg, #3B2D52, #7B3FA0); }
   .rw-hw { margin: 4px -6px 6px; padding: 10px 6px 2px; border-radius: 18px; background: linear-gradient(180deg, color-mix(in srgb, #7B3FA0 10%, transparent), transparent 70%); }
   .rw-rare { position: absolute; top: -9px; left: -6px; transform: rotate(-6deg); display: inline-flex; align-items: center; gap: 3px; background: linear-gradient(135deg, #B3123F, #9B2C8F); color: #fff; font: 700 12px var(--ds-sans); letter-spacing: .06em; text-transform: uppercase; padding: 3px 8px; border-radius: 8px; box-shadow: 0 1px 3px var(--ds-shade); }

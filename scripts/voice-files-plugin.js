@@ -80,7 +80,7 @@ export default function voiceFiles() {
     load(id) {
       const list = id.startsWith('\0') ? LISTS[id.slice(1)] : null;
       if (!list) return null;
-      list.watch.forEach((p) => { if (fs.existsSync(p)) this.addWatchFile(p); });
+      if (!this.meta.watchMode) list.watch.forEach((p) => { if (fs.existsSync(p)) this.addWatchFile(p); });
       return `export default ${JSON.stringify(list.value())};`;
     },
   };

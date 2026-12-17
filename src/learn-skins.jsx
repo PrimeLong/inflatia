@@ -21,6 +21,8 @@ export const SKINS = {
   'theme-exchange': { id: 'theme-exchange', key: 'exchange', title: 'Биржа', dark: true },
   'theme-mint': { id: 'theme-mint', key: 'mint', title: 'Монетный двор', dark: false },
   'theme-blueprint': { id: 'theme-blueprint', key: 'blueprint', title: 'Чертёж', dark: true },
+  'theme-market': { id: 'theme-market', key: 'market', title: 'Вечер на ярмарке', dark: true },
+  'theme-frost': { id: 'theme-frost', key: 'frost', title: 'Иней', dark: false },
   'theme-aurora': { id: 'theme-aurora', key: 'aurora', title: 'Северное сияние', dark: true },
 };
 
@@ -179,6 +181,43 @@ export const SKIN_CSS = `
   .sk-tick path { stroke-dasharray: 1; stroke-dashoffset: 1; animation: sk-pen .5s ease-out forwards; }
   @keyframes sk-pen { to { stroke-dashoffset: 0 } }
   @keyframes sk-fade { 0%, 70% { opacity: 1 } 100% { opacity: 0 } }
+
+  /* Ярмарка и Иней: две палитры, одна геометрия. */
+  .sk-on[data-skin="market"] {
+    background:#0e302b; --sk-surface:#113831f5; --sk-edge:#759986; --sk-accent:#ffda89; --sk-on-accent:#183028;
+    --sk-panel:#0e302b; --sk-ink:#fff8e5; --sk-ok:#8be1b9; --sk-bad:#ffa598; --sk-font:var(--ds-news); --sk-radius:12px;
+  }
+  .sk-on[data-skin="frost"] {
+    background:#d3e8f2; --sk-surface:#f6fcffef; --sk-edge:#84adbf; --sk-accent:#195979; --sk-on-accent:#fff;
+    --sk-panel:#edf8ff; --sk-ink:#103248; --sk-ok:#116346; --sk-bad:#9b3036; --sk-font:var(--ds-sans); --sk-radius:18px;
+  }
+  .sk-on:is([data-skin="market"],[data-skin="frost"]) {
+    --sk-key-bg:var(--sk-surface); --sk-key-ink:var(--sk-ink); --sk-key-rule:var(--sk-edge); --sk-key-font:var(--ds-sans);
+    --sk-key-r:12px; --sk-rule:var(--sk-edge); --chart-halo:var(--sk-panel); --sk-seg-r:5px;
+  }
+  .sk-on:is([data-skin="market"],[data-skin="frost"]) .ds-opt {
+    color:var(--sk-ink); background:var(--sk-surface); border:1.5px solid var(--sk-edge); border-radius:var(--sk-radius); --edge:var(--sk-edge);
+  }
+  .sk-on:is([data-skin="market"],[data-skin="frost"]) .ds-opt:hover:not(:disabled) { border-color:var(--sk-accent); }
+  .sk-on:is([data-skin="market"],[data-skin="frost"]) .ds-opt:is([aria-pressed=true],[aria-checked=true],.is-sel):not(:disabled) {
+    background:color-mix(in srgb,var(--sk-accent) 17%,var(--sk-panel)); border-color:var(--sk-accent); box-shadow:0 2px 0 var(--sk-accent);
+  }
+  .sk-on:is([data-skin="market"],[data-skin="frost"]) .ds-btn:not(.ds-btn--ghost):not(.ds-btn--secondary):not(:disabled) {
+    --b:var(--sk-accent); color:var(--sk-on-accent); border-radius:var(--sk-radius);
+  }
+  .sk-on:is([data-skin="market"],[data-skin="frost"]) .ln-foot { background:var(--sk-panel); border-color:var(--sk-edge); }
+  .sk-market { background:linear-gradient(#0b2723dc,#0e302be8 45%,#0e302b99), url('/winter-market.webp') center / cover; }
+  .sk-frost { background:radial-gradient(circle at 82% 23%, #fff4db 0 5%, transparent 5.3%), linear-gradient(#bcdbea,#e5f5fa 45%,#f6ede6 80%); }
+  .sk-frost svg { position:absolute; left:0; bottom:0; width:100%; height:44%; }
+  .sk-snow { position:absolute; inset:-214px -32px 0; opacity:.8;
+    background:radial-gradient(circle at 10% 15%,white 1px,transparent 2px),radial-gradient(circle at 37% 33%,white 1.5px,transparent 2.5px),
+      radial-gradient(circle at 18% 82%,white .8px,transparent 1.8px),radial-gradient(circle at 84% 65%,white 1px,transparent 2px),
+      radial-gradient(circle at 55% 91%,white 1.6px,transparent 2.6px),radial-gradient(circle at 72% 11%,white .8px,transparent 1.6px);
+    background-size:219px 214px; animation:sk-snow 9s linear infinite; }
+  .sk-snow.far { opacity:.42; background-size:168px 214px; animation-duration:14s; animation-delay:-4s; }
+  @keyframes sk-snow { 50% { transform:translate(18px,107px); } to { transform:translateY(214px); } }
+  .sk-crystal { position:absolute; top:18%; font-size:34px; color:var(--sk-accent); text-shadow:0 0 12px var(--sk-panel); animation:sk-crystal 1.2s ease-out forwards; }
+  @keyframes sk-crystal { from { opacity:0; transform:scale(.4); } 25% { opacity:1; } to { opacity:0; transform:translateY(-62px) rotate(90deg); } }
 
   /* ---------- Северное сияние ---------- */
   .sk-on[data-skin="aurora"] { background: #070B1F; }
@@ -371,6 +410,16 @@ function Backdrop({ k, preview = false }) {
   // высота нижней панели: над ней — лента «Биржи», штамп «Чертежа», горы «Сияния», микротекст «Монетного двора»
   useFootHeight(exRef, !preview);
   const dust = useMemo(() => Array.from({ length: preview ? 8 : 18 }, (_, i) => ({ left: `${(i * 37) % 100}%`, t: `${11 + (i % 5) * 2}s`, d: `${-(i * 1.7)}s`, x: `${((i % 3) - 1) * 40}px` })), []);
+  if (k === 'market' || k === 'frost') return (
+    <div ref={exRef} className={`ln-skin sk-${k}`} data-testid={preview ? undefined : 'lesson-skin'} data-skin={k} aria-hidden="true">
+      {k === 'frost' && <svg viewBox="0 0 600 200" preserveAspectRatio="none">
+        <path fill="#b4d4df" d="M0 44 Q90 0 215 73 T470 63 Q550 42 600 59 V200 H0Z" />
+        <path fill="#d2e7f1" d="M0 88 C123 158 366 10 600 110 V200 H0Z" />
+        <path fill="#f7fcff" d="M0 109 Q132 84 265 133 T600 112 V200 H0Z" />
+      </svg>}
+      <div className="sk-snow far" /><div className="sk-snow" />
+    </div>
+  );
   if (k === 'exchange') {
     return (
       <div ref={exRef} className="ln-skin sk-ex" data-testid={preview ? undefined : 'lesson-skin'} data-skin="exchange">
@@ -450,6 +499,7 @@ function Fx({ k, preview }) {
   return (
     <div className="ln-skin-fx" aria-hidden="true" data-testid="lesson-skin-fx" data-count={list.length} data-fired={fired}>
       {list.map((f) => {
+        if (k === 'market' || k === 'frost') return f.ok ? <span key={f.id} className="sk-crystal" style={{ left: `${f.x}%` }}>{k === 'market' ? '✦' : '❄︎'}</span> : null;
         if (k === 'exchange') return <span key={f.id} className={`sk-candle ${f.ok ? 'up' : 'down'} ${f.x < 50 ? 'l' : 'r'}`} style={{ bottom: `${22 + (f.x % 30)}%` }}><b>{f.ok ? '▲ +2' : '▼'}</b></span>;
         if (k === 'mint') return <span key={f.id} className={`sk-coin${f.ok ? '' : ' miss'}`} style={{ left: `calc(${f.x}% - 32px)` }}>₭</span>;
         if (k === 'blueprint') return f.ok ? <svg key={f.id} className="sk-tick" viewBox="0 0 120 90" style={{ left: `calc(${f.x}% - 60px)`, top: '18%' }}><path pathLength="1" d="M12 50 L44 78 L110 10" fill="none" stroke="#FF6B4A" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" /></svg> : null;

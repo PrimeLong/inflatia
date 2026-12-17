@@ -6,7 +6,7 @@ import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { trackDaily } from './lib/client.js';
 import { loadAccount } from './account.jsx';
 import { noScarcity } from './lib/age.js';
-import { ShieldCheck, Check, Coins, TrendingUp, TrendingDown, Minus, Gem, Zap, Ghost, Crown, Lock, Plus, Store, Palette, Shirt, PiggyBank, ChevronDown, Stamp, Play, Pause, Eye } from 'lucide-react';
+import { ShieldCheck, Check, Coins, TrendingUp, TrendingDown, Minus, Gem, Zap, Ghost, Snowflake, Crown, Lock, Plus, Store, Palette, Shirt, PiggyBank, ChevronDown, Play, Pause, Eye } from 'lucide-react';
 import { Audio } from './MacroSimulator.jsx';
 import { Mascot } from './mascot.jsx';
 import { Button, Card, Heading } from './ds.jsx';
@@ -55,9 +55,8 @@ export function GardenLoading() {
     </div>
   );
 }
-const Office = React.lazy(() => import('./learn-office.jsx'));
 import {
-  balance, rateOn, rateHistory, priceOf, crownsOn, inflationInfo, buy, setWear, outfitOf, deskOf, themeOf, FREEZE, BOOST, ASK_PACK, WARDROBE, OUTFIT_BY_ID, SLOT_LABEL, shopDay, boostActive, DEAL_OFF,
+  balance, rateOn, rateHistory, priceOf, crownsOn, inflationInfo, buy, setWear, outfitOf, deskOf, themeOf, FREEZE, BOOST, ASK_PACK, WARDROBE, LESSON_SLOTS, OUTFIT_BY_ID, SLOT_LABEL, shopDay, boostActive, DEAL_OFF,
   policyInfo, takePolicy, cancelPolicy, PREMIUM, coinsWord, plural, PIGGY, piggyState, piggyPut, piggyTake, piggyAdd, topupRate, piggyValue, forgone, REAL_RATE, realCurve, weekRate,
   yearGrowth, rewardInfo,
 } from './learn/rewards.js';
@@ -270,7 +269,8 @@ function ShopItem({ o, learn, day, wear, b, onBuy, onToggle, deal = false, goal 
   return (
     <div className="rw-item" data-testid="shop-item" data-item={o.id} data-owned={String(owned)} data-on={String(on)} data-deal={deal ? 'true' : undefined} data-rare={o.rare && !o.season ? 'true' : undefined} data-season={o.season || undefined}>
       {deal && !owned && !calm && <span className="rw-deal" data-testid="shop-deal">−{Math.round(DEAL_OFF * 100)}%</span>}
-      {o.season ? <span className="rw-rare rw-season"><Ghost size={11} aria-hidden="true" />хеллоуин</span> : theme ? <span className="rw-rare rw-theme-tag"><Palette size={11} aria-hidden="true" />тема урока</span> : desk ? <span className="rw-rare rw-desk-tag"><Gem size={11} aria-hidden="true" />в урок</span> : o.rare && <span className="rw-rare"><Gem size={11} aria-hidden="true" />редкое</span>}
+      {o.season === 'winter' ? <span className="rw-rare rw-snow"><Snowflake size={12} aria-hidden="true" />зима</span>
+        : o.season === 'halloween' ? <span className="rw-rare rw-season"><Ghost size={11} aria-hidden="true" />хеллоуин</span> : theme ? <span className="rw-rare rw-theme-tag"><Palette size={11} aria-hidden="true" />тема урока</span> : desk ? <span className="rw-rare rw-desk-tag"><Gem size={11} aria-hidden="true" />в урок</span> : o.rare && <span className="rw-rare"><Gem size={11} aria-hidden="true" />редкое</span>}
       {/* украшение урока — живое прямо на витрине: его можно потрогать до покупки */}
       {rec ? <RecordDisc o={o} /> : theme ? <button type="button" className="rw-try-pv" style={{ display: 'block', width: '100%', padding: 0, border: 0, background: 'none', cursor: 'pointer', font: 'inherit', color: 'inherit' }} aria-label={`Примерить: ${o.title}`} onClick={() => { Audio.play('click'); setTrying(true); }}><SkinPreview id={o.id} /></button> : desk ? <div className="rw-desk-stage"><DeskDecor id={o.id} height={64} preview label={`${o.title}: потрогайте`} /></div>
         : <Mascot mood="hello" size={o.rare ? 62 : 50} outfit={{ [o.slot]: o.id }} label={`Инфля: ${o.title}`} />}
@@ -295,6 +295,35 @@ function ShopItem({ o, learn, day, wear, b, onBuy, onToggle, deal = false, goal 
     </div>
   );
 }
+// В подборке те же записи, что в «Для урока». Одна покупка открывает пластинку на обеих полках.
+const winterRecords = recordsOnSale(['rec-aurora', 'rec-nights']);
+function WinterFair({ items, itemProps }) {
+  const [shelf, setShelf] = useState('wear');
+  const shelves = [
+    { id: 'wear', name: 'Для Инфли', ids: items.filter((id) => !LESSON_SLOTS.includes(OUTFIT_BY_ID[id].slot)) },
+    { id: 'desk', name: 'Украшения урока', ids: items.filter((id) => OUTFIT_BY_ID[id].slot === 'desk') },
+    { id: 'record', name: 'Пластинки', ids: winterRecords },
+    { id: 'theme', name: 'Темы', ids: items.filter((id) => OUTFIT_BY_ID[id].slot === 'theme') },
+  ];
+  const current = shelves.find((section) => section.id === shelf);
+  return (
+    <section className="rw-winter" data-testid="shop-winter" aria-label="Зимняя ярмарка">
+      <header><h3>Зимняя ярмарка</h3><span>Покупки останутся у вас после ярмарки.</span></header>
+      <div className="rw-slots" role="group" aria-label="Прилавки ярмарки">
+        {shelves.filter((section) => section.ids.length).map(({ id, name }) => (
+          <button key={id} type="button" aria-pressed={shelf === id} onClick={() => { if (shelf !== id) { Audio.play('paper'); setShelf(id); } }}>{name}</button>
+        ))}
+      </div>
+      {shelf === 'theme' && <style>{SKIN_CSS}</style>}
+      {shelf === 'record' && <style>{RECORD_CSS}</style>}
+      {shelf === 'desk' && <p className="ds-sub">Украшения видны в уроках на ПК и планшете. Здесь можно потянуть шарики за нити.</p>}
+      <div key={shelf} className={shelf === 'wear' ? 'rw-items' : 'rw-items rw-desk-items'} data-shelf={shelf}>
+        {current.ids.map((id) => <ShopItem key={id} o={OUTFIT_BY_ID[id]} goal={shelf !== 'wear'} {...itemProps} />)}
+      </div>
+    </section>
+  );
+}
+
 /* «Страховка серии» — полис: взнос каждую неделю, второй пропуск в оплаченной неделе прощается.
    Видно, сколько уже заплачено и сколько дней полис спас: окупается ли страховка. */
 const fmtDay = (d) => `${d.slice(8)}.${d.slice(5, 7)}`;
@@ -391,7 +420,6 @@ const SHOP_TABS = [
   { id: 'rare', label: 'Ювелир', icon: Gem },
   { id: 'wardrobe', label: 'Гардероб', icon: Shirt },
   { id: 'useful', label: 'Полезное', icon: PiggyBank },
-  { id: 'office', label: 'Работа', icon: Stamp },
 ];
 let lastShopTab = 'showcase';
 // шахту владелец убрал 22.11.2026: её копии на этом устройстве больше не нужны
@@ -458,7 +486,7 @@ export function ShopView({ learn, update, now = Date.now(), focus = null }) {
         {view === 'garden' ? (featureOpen(learn, 'garden')
           ? <React.Suspense fallback={<GardenLoading />}><GardenView learn={learn} update={update} /></React.Suspense>
           : <FeatureLocked id="garden" learn={learn} />) : <>
-        {tab !== 'office' && <Card className="sh-head-card" data-testid="rate">
+        <Card className="sh-head-card" data-testid="rate">
           <div className="sh-head">
             <Mascot mood="joy" size={52} outfit={wear} />
             <div style={{ minWidth: 0 }}>
@@ -503,7 +531,7 @@ export function ShopView({ learn, update, now = Date.now(), focus = null }) {
               <div className="rw-money-rate" data-testid="shop-inflation-more"><b>Инфляция.</b> Цены Лавки в кронах растут каждый месяц на 1–2%: те же вещи стоят всё больше крон. Монеты в кошельке от этого дешевеют, а в копилке растут быстрее цен — её ставка 1–3% в день. Отложенная покупка дорожает; сбережения под процент — нет. Награды за учёбу догоняют цены с опозданием на месяц: в декабре они больше на инфляцию ноября — как индексация зарплат и пенсий.</div>
             </div>
           )}
-        </Card>}
+        </Card>
 
         <div className="sh-tabs" role="tablist" aria-label="Отделы лавки" data-testid="shop-tabs">
           {SHOP_TABS.map((t) => {
@@ -523,6 +551,7 @@ export function ShopView({ learn, update, now = Date.now(), focus = null }) {
 
         <div className="sh-panel" role="tabpanel" key={tab} data-testid="shop-panel" data-tab={tab}>
           {tab === 'showcase' && <>
+            {today.winter.length > 0 && <WinterFair items={today.winter} itemProps={itemProps} />}
             {hw && (
               <div className="rw-hw" data-testid="shop-halloween">
                 <Heading level={3} title="Хеллоуинская витрина" sub={calm ? 'Хеллоуинские вещи для Инфли. Купленное остаётся навсегда.' : `Только на Хеллоуин — ${seasonLeftText(hw)}, потом через год. Купленное остаётся навсегда.`} />
@@ -538,7 +567,6 @@ export function ShopView({ learn, update, now = Date.now(), focus = null }) {
             </div>
           </>}
 
-          {tab === 'office' && <React.Suspense fallback={<p>Открываем кабинет ревизора…</p>}><Office learn={learn} update={update} now={now} /></React.Suspense>}
 
           {tab === 'lesson' && <>
             <style>{SKIN_CSS}</style>

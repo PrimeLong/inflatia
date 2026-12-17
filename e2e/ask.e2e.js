@@ -225,9 +225,9 @@ test('«Спросить Инфлю»: отключили, пока урок о�
 });
 
 // подключённый помощник с мгновенным ответом — для тестов карточки
-const askOn = (page) => page.route('**/api/ask', (route) => (route.request().method() === 'GET' || (route.request().postDataJSON() || {}).action === 'status'
+const askOn = (page, answer = 'Подумайте, что ограничено.') => page.route('**/api/ask', (route) => (route.request().method() === 'GET' || (route.request().postDataJSON() || {}).action === 'status'
   ? route.fulfill({ status: 200, contentType: 'application/json', body: '{"on":true,"free":15,"perDay":15,"left":15,"credits":0}' })
-  : route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ answer: 'Подумайте, что ограничено.', left: 39, mode: 'before' }) })));
+  : route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ answer, left: 39, mode: 'before' }) })));
 
 test('«Спросить Инфлю»: открывается без мигания — карточка проявляется один раз, содержимое не гаснет', async ({ page }) => {
   await withTestFlag(page);
@@ -263,7 +263,7 @@ test('«Спросить Инфлю»: карточку двигают и рас
   await withTestFlag(page);
   await seed(page);
   const { errors } = await openApp(page, '/', '{}', { tab: 'path' });
-  await askOn(page);
+  await askOn(page, 'Сравните $q_1$ и $\\frac{q_2}{2}$.');
   await startLesson(page, 'sc-l1');
   const lesson = page.getByTestId('lesson');
   await page.getByTestId('ask-open').click();
@@ -322,6 +322,16 @@ test('«Спросить Инфлю»: карточку двигают и рас
     const taller = await cardBox();
     expect(taller.height).toBeGreaterThan(before.height + 120);
     expect(Math.round(taller.y + taller.height)).toBe(Math.round(before.y + before.height));
+    const screen = page.viewportSize();
+    const input = panel.getByTestId('ask-input');
+    await input.fill('Как сравнить величины?');
+    await page.setViewportSize({ ...screen, height: screen.height - 280 });
+    await expect(input).toBeInViewport();
+    await input.press('Enter');
+    await expect(panel.locator('.katex .mfrac')).toHaveCount(1);
+    await expect(panel.locator('.katex .msupsub')).toHaveCount(2);
+    await page.setViewportSize(screen);
+    await expect.poll(async () => (await cardBox())?.height).toBeCloseTo(taller.height, 0);
     // вниз почти до конца — закрыть
     const hb2 = await page.getByTestId('ask-head').boundingBox();
     await page.mouse.move(at.x, hb2.y + hb2.height / 2); await page.mouse.down();

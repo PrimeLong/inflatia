@@ -50,6 +50,12 @@ export const STATS_CSS = `
   .st-col.sel i { outline: 2px solid var(--ds-ink, #222); outline-offset: 1px; }
   .st-weeks { display: flex; margin-top: 12px; }
   .st-weeks span { flex: 1 1 0; font: 12px/1.2 var(--ds-sans, sans-serif); color: var(--ds-ink3, var(--c-faint, #777)); border-left: 1px solid var(--ds-rule, var(--c-hairline, #ddd)); padding-left: 4px; white-space: nowrap; overflow: hidden; }
+  @media (prefers-reduced-motion:no-preference) {
+    .st-tip { animation: st-tip-in .18s ease-out; transition: left .16s ease-out; }
+    .st-col.sel i { scale: 1.12 1; }
+    .st-col i { transition: height .5s ease, scale .16s ease; }
+  }
+  @keyframes st-tip-in { from { opacity:0; translate: 0 4px; } }
   .st-tip { position: absolute; top: -6px; transform: translate(-50%, -100%); z-index: 3; padding: 6px 9px; border-radius: 6px; pointer-events: none; white-space: nowrap;
     background: var(--ds-ink, #222); color: var(--ds-card, #fff); font: 12.5px/1.35 var(--ds-sans, sans-serif); box-shadow: 0 4px 12px rgba(0,0,0,.2); }
   .st-legend { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 8px; font: 12px/1.3 var(--ds-sans, sans-serif); color: var(--ds-ink3, var(--c-faint, #777)); }

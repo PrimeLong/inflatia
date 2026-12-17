@@ -348,3 +348,31 @@ describe('проверка письменного: ответ модели ра�
     expect(seen).toEqual(['qwen/a', 'deepseek/b']);
   });
 });
+
+describe('Подсказка не становится решением', () => {
+  it('скрывает эталон от модели и заменяет готовый ответ, включая «Проще»', async () => {
+    const seen = fake([okReply('Получим $Q=44$ т.'), okReply('Вы правы, MR = 100 − 2Q. Выпуск 29,33 т.'), okReply('Верный вариант — 1.')]);
+    const token = await session();
+    const context = { id: 'mf-e2-market', prompt: 'Спрос P = 100 − Q, MC = 12 + Q', correct: '44 т', explain: 'Секретный разбор' };
+    for (const question of ['С чего начать?', 'Проще']) {
+      const r = await call(askHandler, { body: { token, question, context, mode: 'before' } });
+      expect(r.data.answer).toContain('частным предельным издержкам');
+      expect(r.data.answer).not.toMatch(/44|29|MR/);
+    }
+    expect(seen[0].body.messages[0].content).not.toMatch(/44 т|Секретный разбор/);
+    expect(seen[0].body.messages[0].content).toContain('конкурентный рынок');
+    const choice = await call(askHandler, { body: { token, question: 'Какой вариант?', context: CTX } });
+    expect(choice.data.answer).not.toContain('вариант');
+    expect(askSystem(context, 'after')).toContain('44 т');
+  });
+
+  it('отличает исходный график от искомой точки и не показывает координаты в подсказке', async () => {
+    const seen = fake(okReply('Старые линии пересекаются в (40; 25).'));
+    const token = await session();
+    const context = { graph: 'N (30; 30)', explain: 'Ответ (40; 25)', prompt: 'Отметьте новое пересечение' };
+    const r = await call(askHandler, { body: { token, question: 'Проще', context } });
+    expect(seen[0].body.messages[0].content).toContain('N (30; 30)');
+    expect(seen[0].body.messages[0].content).not.toContain('(40; 25)');
+    expect(r.data.answer).not.toContain('40');
+  });
+});

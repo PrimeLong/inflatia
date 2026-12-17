@@ -199,6 +199,20 @@ export const DS_CSS = `
   .ds-icon-btn:hover svg { transform: scale(1.1) rotate(-6deg); }
   .ds-nav button:active > svg { transform: scale(.88); }
 
+  /* Отклик общих элементов на Пути, в уроках, профиле и лавке. Двигается значок, область нажатия остаётся на месте. */
+  @media (prefers-reduced-motion: no-preference) {
+    .ds-btn:not(:disabled):active > svg, .ds-card--button:not(:disabled):active > svg { scale: .85; }
+    .ds-btn > svg, .ds-card--button > svg { transition: scale .16s; }
+    .ds [role="tab"][aria-selected="true"] > svg { animation: ds-tab-hop .32s ease-out; }
+    .ds-opt.right::after, .ds-opt.wrong::after { animation: ds-mark .28s ease-out; }
+    .ds-level-track .cur { animation: ds-current .36s ease-out; }
+  }
+  @media (hover:hover) and (prefers-reduced-motion:no-preference) {
+    .ds-btn:not(:disabled):hover:not(:active) > svg, .ds-card--button:not(:disabled):hover:not(:active) > svg { scale: 1.1; }
+  }
+  @keyframes ds-mark { from { opacity: 0; scale: .45; } 65% { scale: 1.16; } }
+  @keyframes ds-current { from { opacity: .55; } 45% { scale: 1 1.28; } }
+
   /* короткие анимации по делу */
   @keyframes ds-shake { 0%, 100% { transform: translateX(0) } 25% { transform: translateX(-6px) } 50% { transform: translateX(5px) } 75% { transform: translateX(-3px) } }
   @keyframes ds-rise { 0% { transform: translateY(14px); opacity: 0 } 100% { transform: translateY(0); opacity: 1 } }

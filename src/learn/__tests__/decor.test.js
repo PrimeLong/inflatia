@@ -9,7 +9,7 @@ import { decorModel, decorStep, kick, DECOR_IDS, holdCradle, releaseCradle } fro
 const T = Date.parse('2026-10-25T12:00:00Z');
 
 describe('украшения урока в лавке', () => {
-  it('три вещицы, у каждой подпись; дороже всего прочего, но не дороже 70% заработка курса по худшему курсу', () => {
+  it('четыре вещицы, у каждой подпись; дороже всего прочего, но не дороже 70% заработка курса по худшему курсу', () => {
     expect(DESK_ITEMS).toEqual(DECOR_IDS);
     const desk = DESK_ITEMS.map((id) => OUTFIT_BY_ID[id]);
     desk.forEach((o) => { expect(o.slot).toBe('desk'); expect(o.rare).toBe(true); expect(o.note, o.id).toBeTruthy(); });
@@ -18,10 +18,10 @@ describe('украшения урока в лавке', () => {
     desk.forEach((o) => expect(o.crowns, o.id).toBeGreaterThan(others));
     desk.forEach((o) => expect(Math.ceil(o.crowns * RATE_MAX), o.id).toBeLessThanOrEqual(0.7 * courseIncome().total));
   });
-  it('своя витрина: всегда в продаже, не на витрине ювелира и не в гардеробе', () => {
+  it('своя витрина: вне зимнего сезона, не на витрине ювелира и не в гардеробе', () => {
     const day = dayOf(T);
     const t = shopDay(emptyLearn(), day);
-    expect(t.desk).toEqual(DESK_ITEMS);
+    expect(t.desk).toEqual(DESK_ITEMS.filter((id) => id !== 'desk-baubles'));
     DESK_ITEMS.forEach((id) => { expect(t.rare).not.toContain(id); expect(t.showcase).not.toContain(id); });
     expect(WARDROBE.some((o) => o.slot === 'desk')).toBe(false);
     expect(WARDROBE.length + DESK_ITEMS.length + OUTFITS.filter((o) => o.slot === 'theme' || o.slot === 'record').length).toBe(OUTFITS.length);

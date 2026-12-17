@@ -6,7 +6,13 @@
 export const TEXTBOOK_CSS = `
   .tb-to-top { position: fixed; right: 12px; bottom: calc(24px + env(safe-area-inset-bottom)); z-index: 30; width: 46px; height: 46px; display: inline-flex; align-items: center; justify-content: center;
     padding: 0; border-radius: 50%; border: 1px solid var(--ds-rule2, var(--c-border)); background: var(--ds-card, var(--c-panel)); color: var(--u-ink, var(--c-gold-soft)); box-shadow: 0 4px 14px var(--ds-shade, rgba(0,0,0,.18)); cursor: pointer; }
-  .tb-to-top.with-nav { bottom: calc(84px + env(safe-area-inset-bottom)); }
+  .tb-sticky-top .ds-topbar-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tb-sticky-top .tb-jump { width: 44px; height: 44px; color: var(--u-ink); background: var(--ds-sel); }
+  .tb-sticky-top .tb-jump:hover { background: var(--ds-card2); }
+  @media (max-width: 1023px) { .ln-textbook .tb-reader-bar { padding-top: 8px; } }
+  .ln-textbook .tb-reader-bar button:not(:disabled):hover { background: var(--ds-card2) !important; }
+  .ln-textbook .ems-btn.tb-toc-fold { display: inline-flex; min-height: 44px; padding: 8px 12px; gap: 6px; border-radius: 12px; background: var(--ds-card2); border: none; }
+  .ln-textbook .ems-btn.tb-toc-fold:hover { background: var(--ds-sel); }
   .tb-float-back { position: fixed; left: 12px; top: calc(10px + env(safe-area-inset-top)); z-index: 30; display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px;
     border-radius: 999px; border: 1px solid var(--ds-rule2, var(--c-border)); background: var(--ds-card, var(--c-panel)); color: var(--u-ink, var(--c-gold-soft));
     font: 700 13px var(--ds-sans, inherit); box-shadow: 0 4px 14px var(--ds-shade, rgba(0,0,0,.18)); cursor: pointer; animation: tb-float-in .25s ease-out; }
@@ -168,12 +174,12 @@ export const TEXTBOOK_CSS = `
   .tb-icon { width: 34px; height: 34px; display: inline-flex; align-items: center; justify-content: center; border: none; border-radius: 10px; background: none; color: var(--c-muted); cursor: pointer; }
   .tb-icon:hover { background: var(--c-panel-alt); color: var(--c-text); }
   .tb-fields { display: flex; gap: 10px 16px; flex-wrap: wrap; align-items: center; margin: 10px 0 2px; }
-  .tb-field { display: flex; gap: 6px; align-items: center; font-size: 14px; color: var(--c-muted); }
+  .tb-field { display: flex; flex-wrap: wrap; max-width: 100%; gap: 6px; align-items: center; font-size: 14px; color: var(--c-muted); }
   .tb-field b { font: 700 15px var(--ds-sans, sans-serif); color: var(--c-text); min-width: 1.4em; }
-  .tb-input { padding: 10px 12px; font: 16px var(--ds-sans, sans-serif); background: var(--c-panel); border: 2px solid var(--c-border-strong, var(--c-border)); border-radius: 12px; color: var(--c-text); }
+  .tb-input { max-width: 100%; padding: 10px 12px; font: 16px var(--ds-sans, sans-serif); background: var(--c-panel); border: 2px solid var(--c-border-strong, var(--c-border)); border-radius: 12px; color: var(--c-text); }
   .tb-input:focus { outline: none; border-color: var(--u, var(--c-gold)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--u, var(--c-gold)) 18%, transparent); }
   .tb-check-row { display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap; margin-top: 12px; }
-  .tb-sure { display: inline-flex; align-items: center; gap: 2px; padding: 3px; border: 2px solid var(--c-hairline); border-radius: 999px; }
+  .tb-sure { display: inline-flex; flex-wrap: wrap; max-width: 100%; align-items: center; gap: 2px; padding: 3px; border: 1px solid var(--c-hairline); border-radius: 14px; }
   .tb-sure > span { font: 13px var(--ds-sans, sans-serif); color: var(--c-muted); padding: 0 6px 0 8px; }
   .tb-pick { font: 700 13px var(--ds-sans, sans-serif); padding: 6px 12px; border: none; border-radius: 999px; background: none; color: var(--c-muted); cursor: pointer; }
   .tb-pick[aria-pressed="true"] { background: color-mix(in srgb, var(--u, var(--c-gold)) 15%, var(--c-panel)); color: var(--c-text); }
@@ -181,7 +187,7 @@ export const TEXTBOOK_CSS = `
   .tb-tools { display: flex; gap: 4px 16px; flex-wrap: wrap; align-items: center; margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--c-hairline); }
   .tb-tool { display: inline-flex; align-items: center; gap: 6px; padding: 6px 2px; border: none; background: none; font: 700 13.5px var(--ds-sans, sans-serif); color: var(--c-muted); cursor: pointer; }
   .tb-tool:hover, .tb-tool[aria-expanded="true"] { color: var(--c-text); }
-  .tb-guess { margin: 4px 0 10px; }
+  .tb-guess { container-type: inline-size; margin: 4px 0 10px; }
   /* прогноз — таблицей: названия в одной колонке, «растёт / падает / не меняется» — ровными столбцами,
      даже когда одно название длиннее других (жалоба mvfaw0tz) */
   .tb-guess-grid { display: grid; grid-template-columns: max-content repeat(3, max-content); align-items: center; gap: 4px 6px; }
@@ -189,7 +195,12 @@ export const TEXTBOOK_CSS = `
   .tb-guess-name { font-size: 13px; padding-right: 12px; color: var(--c-text); }
   .tb-guess-row .tb-pick { text-align: left; }
   .tb-guess-row .tb-pick { white-space: nowrap; }
-  @media (max-width: 560px) { .tb-guess-grid { grid-template-columns: repeat(3, max-content); row-gap: 0; } .tb-guess-name { grid-column: 1 / -1; padding-top: 6px; } .tb-guess-row .tb-pick { padding: 6px 10px; } }
+  @container (max-width: 500px) { .tb-guess-grid { grid-template-columns: repeat(3, minmax(0, max-content)); row-gap: 0; } .tb-guess-name { grid-column: 1 / -1; padding-top: 6px; } .tb-guess-row .tb-pick { padding: 6px 10px; } }
+  @container (max-width: 278px) {
+    .tb-guess-grid { grid-template-columns: minmax(0, 1fr); }
+    .tb-guess-row .tb-pick { white-space: normal; }
+    .tb-guess-name { font-weight: 700; }
+  }
   /* итоги графика — плитками: число колонок зависит только от ширины, а не от длины чисел, поэтому
      строка под ползунками не перескакивает с одной строки на две и кнопка под ней стоит на месте */
   /* ключ под графиком: образец линии и что она значит */
@@ -233,7 +244,7 @@ export const TEXTBOOK_CSS = `
   .tbl-continue b { display: block; font: 700 18px/1.25 var(--ds-head); margin-top: 2px; }
   .tbl-stats { display: flex; gap: 6px 14px; flex-wrap: wrap; align-items: center; font-size: 13.5px; color: var(--ds-ink2); margin: 0 0 14px; }
   .tbl-stats b { color: var(--ds-ink); }
-  .tbl-parts { display: grid; gap: 14px; }
+  .tbl-parts { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
   .tbl-part { background: var(--ds-card); border: 1px solid var(--ds-rule2); border-radius: 6px; padding: 10px 0 4px; }
   .tbl-part-title { font: 700 13px/1.2 var(--ds-sans); letter-spacing: .1em; text-transform: uppercase; color: var(--u-ink); margin: 0; padding: 0 14px 8px; }
   .tbl-ch { display: grid; grid-template-columns: 28px minmax(0, 1fr) 54px; align-items: center; gap: 10px; width: 100%; padding: 10px 14px; background: none; border: none;
@@ -308,7 +319,7 @@ export const TEXTBOOK_CSS = `
   .tb-chtoc-row:hover { background: var(--c-panel); }
   .tb-chtoc-row[aria-current="page"] { font-weight: 700; color: var(--u-ink, var(--c-gold-soft)); cursor: default; }
   .tb-chtoc-row[data-status="draft"] { color: var(--c-muted); }
-  .ln-textbook.wide { max-width: 760px; margin: 0 auto; padding: 6px 16px 40px; }
+  .ln-textbook.wide { overflow-wrap: anywhere; max-width: 760px; margin: 0 auto; padding: 6px 16px 40px; }
   /* На ПК глава занимает свободную ширину рядом с закреплённым оглавлением. */
   @media (min-width: 1024px) {
     .ln-textbook.wide { max-width: 100%; padding-inline: clamp(16px, 2.3vw, 42px); box-sizing: border-box; }
@@ -459,6 +470,10 @@ export const TEXTBOOK_CSS = `
   }
   @media (max-width: 600px) {
     .tbl .tbl-head { grid-template-columns: minmax(0, 1fr); padding: 13px; }
+    .tbl .tbl-head .tb-lab-entry { justify-self: stretch; min-width: 0; padding: 10px; font: 700 15px/1.25 var(--ds-sans);
+      text-transform: none; letter-spacing: 0; box-shadow: none; border: 1px solid var(--ds-rule2); background: var(--ds-card2); margin-bottom: 0; }
+    .tbl .tbl-ch-line { flex-wrap: wrap; }
+    .tbl .tbl-ch-title { flex: 1 1 124px; }
     .tbl .tbl-chs .tbl-ch { padding-inline: 9px; }
     .tb-reader-chapter .tb-cover-summary { font-size: .88rem; }
     .tb-reader-chapter .tb-cover-in { grid-template-columns: minmax(0, 1fr) 52px; gap: 8px; }

@@ -223,7 +223,7 @@ describe('портреты «Персоналий» руками: файл в pu
     // подпись без файла — не подпись: удалённое фото не оставляет чужой строки
     Object.keys(credits).forEach((id) => expect(all[id], `${id}: подпись есть, файла нет`).toBeTruthy());
     // Робинсон — по решению владельца (1.11.2026): портрет Ramsey & Muspratt, общественное достояние по странице
-    // файла в Википедии; подпись ведёт туда (docs/legal-todo.md, п. 13)
+    // файла в Википедии; подпись ведёт туда
     expect(credits.robinson).toMatchObject({ license: 'Public domain', source: 'https://en.wikipedia.org/wiki/File:Joan_Robinson_Ramsey_Muspratt.jpg' });
   });
   it('у каждого человека в people/credits.csv есть строка, имена файлов в инструкции — его id', async () => {

@@ -5,8 +5,7 @@
 import { followStep } from './lib/follow.js';
 import { newGlide, glideAt, glideDecay, glideKeep } from './lib/glide.js';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import katex from 'katex';
-import 'katex/dist/katex.min.css';
+import { Tex } from './tex.jsx';
 import { ArrowLeft, BookOpenText, BookOpen, Calculator, Gamepad2, Play, Check, RotateCcw, ChevronLeft, ChevronRight, Info, Target, ListChecks, TriangleAlert, Brain, ChevronDown, ChevronUp, ArrowDown, ArrowUp, Lightbulb, X, Lock, ChartLine } from 'lucide-react';
 import { COLOR, Audio, AudioControls, getPlayerId, syncProfile, learnMixNow } from './MacroSimulator.jsx';
 import { TrainerPage } from './trainer.jsx';
@@ -84,14 +83,6 @@ function SymbolLegend({ tex, chapter }) {
       {list.map((x, k) => <span key={x.key}>{k > 0 && '; '}<Tex tex={x.key} /> — {x.text}</span>)}
     </div>
   );
-}
-function Tex({ tex, display = false }) {
-  const html = useMemo(() => {
-    try { return katex.renderToString(tex, { displayMode: display, throwOnError: false, strict: 'ignore', output: 'htmlAndMathml' }); }
-    catch { return tex; }
-  }, [tex, display]);
-  if (display) return <div className="tb-math" dangerouslySetInnerHTML={{ __html: html }} />;
-  return <span dangerouslySetInnerHTML={{ __html: html }} />;
 }
 
 /* ------------------------------ ССЫЛКИ ------------------------------ */
@@ -714,7 +705,7 @@ function ChartBox({ type, attrs, caption, ctx, values: outer = null, onValues = 
   const set = (id, v) => setValues((s) => ({ ...s, [id]: v }));
   return (
     <div className={framed ? 'ems-panel' : undefined} style={{ padding: framed ? 14 : 0, margin: framed ? '16px 0' : '8px 0' }} data-testid="tb-chart" data-chart={type}>
-      <div className="row-between" style={{ alignItems: 'baseline', marginBottom: 6 }}>
+      <div className="row-between" style={{ alignItems: 'baseline', flexWrap: 'wrap', gap: 6, marginBottom: 6 }}>
         <span className="ems-serif" style={{ fontSize: 14, color: COLOR.goldSoft }}>{def.title}</span>
         <button type="button" className="ems-btn" style={{ padding: '3px 9px', fontSize: 12 }} onClick={() => { Audio.play('click'); setValues(chartDefaults(type, attrs)); }}>
           <RotateCcw size={11} style={{ verticalAlign: -1, marginRight: 4 }} />Сбросить
@@ -2224,7 +2215,7 @@ function ReaderBar({ scale, setScale, learn = false, page = null }) {
    на Пути). Появляется, когда начало страницы ушло далеко за верх экрана. */
 /* «Наверх» — и обратно (пункт владельца 09.11): после «Наверх» на её месте — стрелка вниз, к месту, где читали.
    Пока страница сама едет наверх, место не теряется; ученик сам пролистал вниз — стрелка вниз пропадает. */
-function ToTop({ withNav = false }) {
+function ToTop({ inHeader = false }) {
   const [show, setShow] = useState(false);
   const [back, setBack] = useState(null);
   const jumping = useRef(false); const lastY = useRef(0);
@@ -2241,21 +2232,20 @@ function ToTop({ withNav = false }) {
     window.addEventListener('scroll', on, { passive: true });
     return () => window.removeEventListener('scroll', on);
   }, []);
-  const cls = `tb-to-top${withNav ? ' with-nav' : ''}`;
-  if (back != null && !show) {
-    return (
-      <button type="button" className={cls} data-testid="tb-back-down" data-y={Math.round(back)} aria-label="Вернуться, где читали" title="Вернуться, где читали"
-        onClick={() => { Audio.play('paper'); const y = back; setBack(null); window.scrollTo({ top: y, behavior: 'smooth' }); }}>
-        <ArrowDown size={22} aria-hidden="true" />
-      </button>
-    );
-  }
-  if (!show) return null;
+  const returning = back != null && !show;
+  if (!show && !returning) return null;
+  const jump = () => {
+    Audio.play('paper');
+    const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth';
+    jumping.current = !returning;
+    lastY.current = window.scrollY;
+    setBack(returning ? null : window.scrollY);
+    window.scrollTo({ top: returning ? back : 0, behavior });
+  };
   return (
-    <button type="button" className={cls} data-testid="tb-to-top" aria-label="Наверх, к началу страницы" title="Наверх"
-      onClick={() => { Audio.play('paper'); jumping.current = true; lastY.current = window.scrollY; setBack(window.scrollY); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>
-      <ArrowUp size={22} aria-hidden="true" />
-    </button>
+    <IconButton className={inHeader ? 'tb-jump' : 'tb-to-top'} icon={returning ? ArrowDown : ArrowUp} size={20}
+      data-testid={returning ? 'tb-back-down' : 'tb-to-top'} data-y={returning ? Math.round(back) : undefined}
+      label={returning ? 'Вернуться, где читали' : 'Наверх, к началу страницы'} title={returning ? 'Вернуться, где читали' : 'Наверх'} onClick={jump} />
   );
 }
 
@@ -2489,10 +2479,9 @@ export function TextbookScreen({ onBack, onExit = null, resume = false, startPag
         <div className="tb-sticky-top" data-testid="tb-topbar">
           <TopBar back={canBack ? <IconButton label="Назад" icon={ArrowLeft} data-nav="back" onClick={onBackTap} /> : null}
             title={<><span className="ds-eyebrow" style={{ display: 'block' }}>Учебник</span>{cur.kind === 'toc' ? 'Оглавление' : pageTitle(cur)}</>}
-            right={reportSlot ? reportSlot(cur) : null} />
+            right={<><ToTop key={cur.kind + (cur.id || '')} inHeader />{reportSlot ? reportSlot(cur) : null}</>} />
         </div>
         {pages}
-        <ToTop withNav />
       </div>
     );
   }

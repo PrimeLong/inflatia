@@ -56,7 +56,7 @@ describe('13 тыкв — рамка «Паутина»', () => {
 describe('хеллоуинская витрина', () => {
   const rich = (now) => earn(emptyLearn(), 20000, null, now);
   it('сезонные вещи — не на витрине дня и не у ювелира; своя витрина — только в сезон', () => {
-    const season = OUTFITS.filter((o) => o.season);
+    const season = OUTFITS.filter((o) => o.season === 'halloween');
     expect(season.map((o) => o.slot).sort()).toEqual(['face', 'frame', 'hand', 'head', 'head', 'neck']);
     for (const day of ['2026-10-20', '2026-12-01']) {
       const d = shopDay(emptyLearn(), day);

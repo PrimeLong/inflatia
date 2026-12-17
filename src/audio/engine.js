@@ -1283,6 +1283,10 @@ export function createAudioEngine(options = {}) {
     // «Северное сияние»: мягкий переливающийся колокольчик — и тихий низкий гул с биением и вздохом
     'au-up': () => { const t = now(); [[1046.5, 0], [1568, 0.07], [2093, 0.14], [2100, 0.14]].forEach(([f, d]) => tone(f, t + d, 0.7, 0.018, 'sine')); },
     'au-down': () => { const t = now(); tone(220, t, 0.55, 0.035, 'sine'); tone(226, t, 0.55, 0.03, 'sine'); noiseHit(t + 0.05, 0.4, 0.02, 'lowpass', 600, 0.5, sfxOut || sfxBus); },
+    'market-up': () => { const t = now(); [523, 659, 784].forEach((f, i) => tone(f, t + i * .065, .42, .029, 'triangle')); },
+    'market-down': () => { const t = now(); tone(392, t, .24, .033, 'triangle'); tone(330, t + .12, .38, .036, 'triangle'); },
+    'frost-up': () => { const t = now(); [1175, 1760, 2349].forEach((f, i) => tone(f, t + i * .09, .58, .021, 'sine')); },
+    'frost-down': () => { const t = now(); tone(587, t, .32, .028, 'sine'); tone(440, t + .12, .42, .03, 'sine'); },
     // касса в конце урока: щелчок ящика, звонок и ссыпающиеся монеты
     register: () => {
       const t = now();
@@ -1528,7 +1532,7 @@ export async function renderStingerOffline(id, { sampleRate = 22050 } = {}) {
 }
 
 /* Отрендерить звук интерфейса — для замера громкости звуков ответов. */
-export const SFX_NAMES = ['coin', 'down', 'up', 'register', 'ex-up', 'ex-down', 'mint-up', 'mint-down', 'bp-up', 'bp-down', 'au-up', 'au-down', 'tick', 'click', 'tab', 'paper', 'erase', 'wipe', 'shine', 'stamp', 'news', 'alarm', 'pop', 'flip'];
+export const SFX_NAMES = ['coin', 'down', 'up', 'register', 'ex-up', 'ex-down', 'mint-up', 'mint-down', 'bp-up', 'bp-down', 'au-up', 'au-down', 'market-up', 'market-down', 'frost-up', 'frost-down', 'tick', 'click', 'tab', 'paper', 'erase', 'wipe', 'shine', 'stamp', 'news', 'alarm', 'pop', 'flip'];
 export async function renderSfxOffline(name, { sampleRate = 22050, sfxGain = false } = {}) {
   const OAC = typeof window !== 'undefined' && (window.OfflineAudioContext || window.webkitOfflineAudioContext);
   if (!OAC) return null;

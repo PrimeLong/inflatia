@@ -17,6 +17,7 @@
    Сервер: api/ask.js. Отдельный ленивый файл: до первого касания Инфли не грузится. */
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { X, ArrowUp, ArrowUpRight, Lightbulb, RotateCcw, Check, CornerDownRight, Volume2, Square, Sparkles, Copy } from 'lucide-react';
+import { Tex } from './tex.jsx';
 import { Mascot } from './mascot.jsx';
 import { loadAccount } from './account.jsx';
 import { Audio } from './MacroSimulator.jsx';
@@ -165,6 +166,8 @@ const CSS = `
   @media (hover: hover) { .ak-x:hover { background: rgba(var(--ak-tint), .13); color: var(--ak-ink); } }
   .ak :focus-visible { outline: 2px solid var(--ak-gold); outline-offset: 2px; }
 
+  .ak-formula { display: inline-block; max-width: 100%; overflow-x: auto; vertical-align: middle; padding: .12em 0; }
+  .ak-formula .katex { font-size: 1.1em; }
   .ak-log { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px 16px 10px; display: flex; flex-direction: column; scrollbar-width: thin; scrollbar-color: var(--ak-line) transparent; }
   .ak-ctx { display: flex; align-items: center; gap: 6px; min-width: 0; margin: 2px 0 12px; font: 12px/1.4 var(--ds-mono); color: var(--ak-ink3); }
   .ak-ctx span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
@@ -321,7 +324,14 @@ const Turn = () => <div className="ak-turn" data-testid="ask-turn" role="separat
 /* ответ после «печати» — с разметкой: **жирное**, списки «- …» и «1. …». Пока слова приходят потоком — простым текстом,
    чтобы разметка не мигала */
 function inlineMd(t) {
-  return String(t).split(/(\*\*[^*]+\*\*)/g).map((p, i) => (/^\*\*[^*]+\*\*$/.test(p) ? <b key={i}>{p.slice(2, -2)}</b> : p));
+  return t.split(/(\*\*[^*]+\*\*|\$\$[^$]+\$\$|\$[^$]+\$)/g).map((part, i) => {
+    if (part.startsWith('**') && part.endsWith('**')) return <b key={i}>{inlineMd(part.slice(2, -2))}</b>;
+    if (part.length > 2 && part.startsWith('$') && part.endsWith('$')) {
+      const n = part.startsWith('$$') ? 2 : 1;
+      return <span key={i} className="ak-formula"><Tex tex={part.slice(n, -n)} /></span>;
+    }
+    return part;
+  });
 }
 function Rich({ text }) {
   const blocks = String(text).trim().split(/\n{2,}/);
@@ -369,7 +379,7 @@ function Actions({ m, last, onFollow, busy }) {
   );
 }
 function Reply({ m, fresh, onDone, last = false, onFollow = null, busy = false }) {
-  const [typing, setTyping] = useState(fresh);
+  const [typing, setTyping] = useState(fresh && !m.text.includes('$'));
   useEffect(() => {
     if (!fresh) return undefined;
     const t = setTimeout(() => { setTyping(false); if (onDone) onDone(); }, 1900);
@@ -445,6 +455,24 @@ export default function AskPanel({ context, mode, threadKey, topic = '', onAsked
   const wide = useMedia('(min-width: 1024px)');
   const [geo, setGeo] = useState(() => (typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(min-width: 1024px)').matches ? loadGeo() : null));
   const [sheetH, setSheetH] = useState(SHEET_H);
+  // Клавиатура меняет видимую область, но не выбранную пользователем высоту.
+  const [viewport, setViewport] = useState(null);
+  useLayoutEffect(() => {
+    if (wide) return undefined;
+    const vv = window.visualViewport;
+    const sync = () => setViewport({ top: vv?.offsetTop ?? 0, height: vv?.height ?? window.innerHeight });
+    sync();
+    window.addEventListener('resize', sync);
+    vv?.addEventListener('resize', sync);
+    vv?.addEventListener('scroll', sync);
+    return () => {
+      window.removeEventListener('resize', sync);
+      vv?.removeEventListener('resize', sync);
+      vv?.removeEventListener('scroll', sync);
+    };
+  }, [wide]);
+  const mobileView = !wide && viewport;
+  const availableH = mobileView ? mobileView.height : window.innerHeight;
   const [grip, setGrip] = useState('');
   const drag = useRef(null);
   const [msgs, setMsgs] = useState(() => THREADS.get(threadKey) || []);
@@ -480,11 +508,11 @@ export default function AskPanel({ context, mode, threadKey, topic = '', onAsked
   useLayoutEffect(() => {
     const el = input.current; if (!el || typeof window === 'undefined') return;
     el.style.height = 'auto';
-    const max = Math.max(76, Math.min(260, Math.round(window.innerHeight * 0.38)));
+    const max = Math.max(76, Math.min(260, Math.round(availableH * 0.38)));
     const h = Math.min(max, el.scrollHeight);
     el.style.height = `${h}px`;
     el.style.overflowY = el.scrollHeight > max + 1 ? 'auto' : 'hidden';
-  }, [text]);
+  }, [text, availableH]);
   useLayoutEffect(() => {
     const done = reduced ? null : morph(1, parts());
     if (!done) setPhase('enter');
@@ -531,8 +559,8 @@ export default function AskPanel({ context, mode, threadKey, topic = '', onAsked
     if (!d.moved) { d.moved = true; setGrip(d.kind === 'move' || d.kind === 'sheet' ? 'dragging' : 'sizing'); }
     const vw = window.innerWidth; const vh = window.innerHeight;
     if (d.kind === 'sheet') {
-      const h = Math.round(clamp(d.r.height - dy, 120, vh - 24));
-      d.last = h; Object.assign(el.style, { height: `${h}px`, maxHeight: 'none' });
+      const h = Math.round(clamp(d.r.height - dy, 120, availableH - 24));
+      d.last = h; Object.assign(el.style, { height: `${h}px`, maxHeight: 'calc(100% - 24px)' });
       return;
     }
     const g = d.kind === 'move' ? fitGeo({ x: d.r.left + dx, y: d.r.top + dy, w: d.r.width, h: d.r.height }, vw, vh) : sizeGeo(d.r, d.kind, dx, dy, vw, vh);
@@ -552,7 +580,7 @@ export default function AskPanel({ context, mode, threadKey, topic = '', onAsked
   const dragProps = (kind) => ({ onPointerDown: startDrag(kind), onPointerMove: moveDrag, onPointerUp: endDrag, onPointerCancel: endDrag });
   const redock = () => { if (!geo) return; setGeo(null); saveGeo(null); const el = card.current; if (el) el.removeAttribute('style'); };
   const cardStyle = placed ? { left: geo.x, top: geo.y, width: geo.w, height: geo.h, right: 'auto', bottom: 'auto', maxHeight: 'none' }
-    : !wide && sheetH ? { height: sheetH, maxHeight: 'none' } : undefined;
+    : mobileView ? { height: sheetH || undefined, maxHeight: sheetH ? 'calc(100% - 24px)' : 'min(80vh, 680px, 100% - 24px)' } : undefined;
   useEffect(() => { const el = log.current; if (el) el.scrollTo({ top: el.scrollHeight, behavior: reduced ? 'auto' : 'smooth' }); }, [msgs, busy, error, reduced]);
   useEffect(() => {
     const esc = (e) => { if (e.key === 'Escape') { e.stopPropagation(); closeRef.current(); } };
@@ -609,7 +637,8 @@ export default function AskPanel({ context, mode, threadKey, topic = '', onAsked
   const ctxLine = mode === 'persona' ? context && context.quote : mode === 'book' ? context && context.text : context && context.prompt;
   const quota = left == null ? null : left + (credits || 0);
   return (
-    <div className={`ak${busy ? ' thinking' : ''}`} data-testid="ask-panel" data-mode={mode}>
+    <div className={`ak${busy ? ' thinking' : ''}`} data-testid="ask-panel" data-mode={mode}
+      style={mobileView ? { top: mobileView.top, height: mobileView.height, bottom: 'auto' } : undefined}>
       <style>{CSS}</style>
       <div className="ak-back" ref={back} onClick={close} aria-hidden="true" />
       <div className="ak-aura" aria-hidden="true" />

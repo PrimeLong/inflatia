@@ -126,7 +126,7 @@ export default function Winter({ learn, update }) {
                 const claimed = hasClaim(learn, claimKey(date));
                 const future = date > current;
                 const inProgress = !claimed && !!attempts[date];
-                return <button type="button" key={date} aria-label={`${date} декабря · ${future ? 'ещё закрыто' : title}${claimed ? ' · награда получена' : inProgress ? ' · начато' : ''}`}
+                return <button type="button" key={date} style={{ '--week': Math.floor((i + offset) / 7) }} aria-label={`${date} декабря · ${future ? 'ещё закрыто' : title}${claimed ? ' · награда получена' : inProgress ? ' · начато' : ''}`}
                   aria-current={date === current ? 'date' : undefined} aria-pressed={date === day} disabled={future}
                   data-done={claimed || undefined} data-in-progress={inProgress || undefined} onClick={() => {
                     select(date);

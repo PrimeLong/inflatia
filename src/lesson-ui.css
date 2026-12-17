@@ -7,10 +7,17 @@
   --lesson-card: var(--ds-card);
   --lesson-accent: var(--u-ink);
 }
-.lesson-ui .ln-head, .lesson-ui .sp-label, .lesson-ui .sp-desk { max-width: calc(var(--lesson-column) + 2 * var(--lesson-gutter)); padding-inline: var(--lesson-gutter); }
+.lesson-ui .ln-head, .lesson-ui .sp-label { max-width: calc(var(--lesson-column) + 2 * var(--lesson-gutter)); padding-inline: var(--lesson-gutter); }
 .lesson-ui .ln-inner { max-width: var(--lesson-column); }
-.lesson-ui .ln-head { padding-bottom: 9px; }
-.lesson-ui .sp-top { padding-bottom: 0; }
+.lesson-ui .ln-head { flex: none; padding-bottom: 9px; }
+.lesson-ui .ln-head, .lesson-ui .sp-label, .lesson-ui.ln-overlay .ln-body, .lesson-ui.ln-overlay .ln-foot {
+  zoom: var(--lesson-scale, 1);
+}
+/* Canvas остаётся в физических координатах указателя. Меняем только ширину обёртки. */
+.lesson-ui .ln-desk {
+  max-width: calc(592px * var(--lesson-scale, 1));
+  padding-inline: calc(14px * var(--lesson-scale, 1));
+}
 .lesson-ui .ln-body { padding-inline: var(--lesson-gutter); }
 .lesson-ui .rd-page, .lesson-ui .gl-page, .lesson-ui .pp-page:not(.pp-two) {
   max-width: calc(var(--lesson-column) + 2 * var(--lesson-gutter));
