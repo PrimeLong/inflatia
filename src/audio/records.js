@@ -4,6 +4,8 @@
    отдельный микс «Пластинки» в проигрывателе обучения, и они же звучат в «Волне» (с 21.11); в музыку «Мира» по режиму экономики не входят.
    Синтез у пластинки — запасной (сбой загрузки файла): взят у спокойной пьесы того же склада, чтобы не было тишины. */
 export const RECORDS = [
+  { id: 'rec-sleighbells', track: 'sleighbells', bpm: 116, name: 'Бубенцы на снегу', subtitle: 'Jingle Bells · фортепиано, колокольчики и струнные', base: 'boulevard', crowns: 170 },
+  { id: 'rec-oldyear', track: 'oldyear', bpm: 78, name: 'Встреча старого года', subtitle: 'Auld Lang Syne · музыкальная шкатулка и мягкие струнные', base: 'northlight', crowns: 170 },
   { id: 'rec-nights', track: 'velnights', bpm: 84, name: 'Ночи Велеграда', subtitle: 'нео-соул, электропиано Rhodes, тёплый бас', base: 'cabinet', crowns: 180 },
   { id: 'rec-gold', track: 'goldstandard', bpm: 132, name: 'Золотой стандарт', subtitle: 'биг-бэнд, медные, свинг', base: 'fullhouse', crowns: 220 },
   { id: 'rec-aurora', track: 'aurorasynth', bpm: 100, name: 'Северное сияние', subtitle: 'синтвейв, арпеджио, широкие пады', base: 'northlight', crowns: 200 },

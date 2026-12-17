@@ -211,9 +211,9 @@ export default function GraphLesson({ id, learn, update, onClose, peek = false, 
         onBack={phase !== 'done' && !(phase === 'tour' && k === 0) ? back : null}
         /* разговор с Инфлей о шаге разбора или о вопросе к графику: шаг — как фрагмент учебника, вопрос — подсказка/разбор */
         ask={peek || phase === 'done' ? null : () => (phase === 'tour'
-          ? { key: `graph:${id}:${k}${gem ? ':gem' : ''}`, mode: 'book', context: { graph: askGraph(), chapter: `Разбор графика: ${g.title}`, text: `Шаг ${k + 1} из ${n}. ${g.steps[k].text}`.replace(/\*\*/g, '').slice(0, 2400) } }
+          ? { key: `graph:${id}:${k}${gem ? ':gem' : ''}`, mode: 'book', context: { id, graph: askGraph(), chapter: `Разбор графика: ${g.title}`, text: `Шаг ${k + 1} из ${n}. ${g.steps[k].text}`.replace(/\*\*/g, '').slice(0, 2400) } }
           : { key: `graph:${id}:quiz${gem ? ':gem' : ''}`, mode: picked != null ? 'after' : 'before', context: {
-            kind: 'Разбор графика', graph: askGraph(), lesson: g.title, prompt: g.quiz.q.replace(/\*\*/g, ''), options: g.quiz.options.map((o) => o.text),
+            id, kind: 'Разбор графика', graph: askGraph(), lesson: g.title, prompt: g.quiz.q.replace(/\*\*/g, ''), options: g.quiz.options.map((o) => o.text),
             correct: (g.quiz.options.find((o) => o.ok) || {}).text || '', explain: g.steps.map((st) => st.text).join(' ').replace(/\*\*/g, '').slice(0, 1500),
             answer: picked != null ? order[picked].text : '', ok: picked != null ? !!order[picked].ok : null,
           } })} >

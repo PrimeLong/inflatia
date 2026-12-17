@@ -336,6 +336,7 @@ export function CollectionPage({ kind, items, onBack }) {
 export function StudyWeeks({ learn }) {
   const w = studyWeeks(learn);
   const goal = goalToday(learn).goal;
+  const bestDay = w.days.reduce((best, day) => day.minutes > (best?.minutes || 0) ? day : best, null);
   return (
     <Card style={{ margin: '12px 0' }} data-testid="prof-stats">
       <div className="ds-h3" style={{ marginBottom: 2 }}>Последние четыре недели</div>
@@ -346,6 +347,9 @@ export function StudyWeeks({ learn }) {
         <StatTile icon={BookOpen} label="Уроков" value={w.lessons} testid="prof-lessons" sub="пройдено" />
         <StatTile icon={CalendarDays} label="Дней" value={w.active} sub="с занятиями из 28" />
       </div>
+      {bestDay && <div className="ds-sub" style={{ marginTop: 10 }} data-testid="prof-best-study-day">
+        Самый активный день — {new Date(`${bestDay.day}T12:00:00Z`).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', timeZone: 'UTC' })}, {bestDay.minutes} мин.
+      </div>}
       <Meter label="Верно с первого раза" share={w.accuracy} testid="prof-accuracy-meter"
         text={<b data-testid="prof-accuracy">{w.accuracy == null ? '—' : `${Math.round(w.accuracy * 100)}%`}</b>}
         note={w.accuracy == null ? 'Посчитаем после пяти ответов.' : `${w.right} из ${w.tried} ${plural(w.tried, 'первого ответа', 'первых ответов', 'первых ответов')} за четыре недели — повтор задачи не считается.`} />

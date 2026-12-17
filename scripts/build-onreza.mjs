@@ -103,6 +103,7 @@ async function main() {
   fs.cpSync(DIST, path.join(OUT, 'site'), { recursive: true });
   fs.mkdirSync(path.join(OUT, 'api', 'site'), { recursive: true });
   await bundleServer(path.join(OUT, 'api', 'index.mjs'));
+  fs.cpSync(path.join(ROOT, 'src/textbook/chapters'), path.join(OUT, 'api/chapters'), { recursive: true });
   fs.copyFileSync(path.join(DIST, 'index.html'), path.join(OUT, 'api', 'site', 'index.html'));
   fs.writeFileSync(path.join(OUT, '.onreza', 'manifest.json'), `${JSON.stringify(MANIFEST, null, 2)}\n`);
   const kb = Math.round(fs.statSync(path.join(OUT, 'api', 'index.mjs')).size / 1024);

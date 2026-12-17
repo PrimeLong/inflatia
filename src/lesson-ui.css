@@ -80,3 +80,13 @@
 
 .lesson-ui .gl-text.lesson-surface { margin: 0 0 12px; }
 .lesson-ui .gl-quiz > .lesson-surface { margin: 0 0 12px; }
+
+
+/* График прокручивается внутри диалога, а полоса действий остаётся у края окна. */
+.lesson-ui.dl-lesson > .dl-foot {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 6;
+}
+.lesson-ui.dl-lesson > .dl-foot::before { display: none; }
+.lesson-ui.dl-lesson > .sk-dock.sk-fixed { bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 7; }

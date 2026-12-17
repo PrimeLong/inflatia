@@ -1236,7 +1236,7 @@ function Runner({ run, learn, update, onClose, onOpenBook, hidden, guest = false
   // карточка шага: о чём она — для разговора в режиме book (как фрагмент учебника)
   const cardAskContext = (c) => ({
     kind: lesson ? LESSON_KIND[lesson.kind] || '' : '', unit: unitId ? placeOf(unitId).place : '', lesson: lesson ? lesson.title : title,
-    chapter: lesson ? lesson.title : title, text: `${c && c.title ? `${c.title}. ` : ''}${flatText(c && c.text)}`.slice(0, 2400),
+    chapterId: unitId, lessonId: lesson?.id, id: c?.id, chapter: lesson ? lesson.title : title, text: `${c && c.title ? `${c.title}. ` : ''}${flatText(c && c.text)}`.slice(0, 2400),
   });
   const askContext = (it) => {
     if (!it) return {};
@@ -1245,7 +1245,7 @@ function Runner({ run, learn, update, onClose, onOpenBook, hidden, guest = false
     return {
       kind: KIND_LABEL[it.kind] || it.kind, unit: unitId ? placeOf(unitId).place : '', lesson: lesson ? lesson.title : title,
       prompt: flatText(it.prompt), options: (it.options || []).map((o) => flatText(o.text)).filter(Boolean),
-      id: it.id, correct: answerText(it), explain: answered ? flatText(it.explain) : '',
+      chapterId: it.unitId || unitId, lessonId: lesson?.id, id: it.id, correct: answerText(it), explain: answered ? flatText(it.explain) : '',
       // ответ ученика словами (src/learn/course.js, describeAnswer); засчитано с ошибками (домино падало) — не «верно»
       answer: !answered ? '' : `${picked ? flatText(picked.text) : describeAnswer(it, r)}${fb.why ? ` (разбор: ${flatText(fb.why)})` : ''}`.slice(0, 600),
       ok: answered ? !!fb.ok && !fb.partial : null,

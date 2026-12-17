@@ -22,6 +22,7 @@
    Закрытый сайт: без пропуска или аккаунта — 403 (api/_lib/gate.js). Только из аккаунта (сессия): так у каждого свой лимит и
    ключ API не расходуют анонимно. Не подключён — 503 { off: true }. Текст вопросов и ответов сервер не хранит и в журнал не
    пишет: в журнале — только вид ошибки. */
+import { askSources, sourcePrompt, checkReferences } from './_lib/ask-sources.js';
 import { gateGuard } from './_lib/gate.js';
 import { userBySession } from './_lib/accounts.js';
 import { hit, unhit, balanceGet, balanceAdd, balanceTake } from './_lib/store.js';
@@ -135,9 +136,12 @@ async function handleRequest(req, res) {
       return res.status(429).json({ error: `Бесплатные вопросы закончились: их ${ASK_FREE_TOTAL} на аккаунт. Ещё — 10 вопросов за монеты в лавке, во вкладке «Полезное»`, left: 0, credits: 0, out: true });
     }
   }
+  const grounded = !grading && mode !== 'persona';
+  let sources = [];
   let out;
   try {
-    out = await askModel({ system: grading ? gradeSystem(ctx) : askSystem(ctx, mode), messages, ctx, mode, question: grading ? '' : messages[messages.length - 1].content,
+    if (grounded) sources = askSources(ctx, mode);
+    out = await askModel({ system: grading ? gradeSystem(ctx) : askSystem(ctx, mode) + (grounded ? '\n\n' + sourcePrompt(sources) : ''), messages, ctx, mode, question: grading ? '' : messages[messages.length - 1].content,
       ...(grading ? { maxTokens: ASK_GRADE_TOKENS, accept: (t) => !!parseGrade(t, ctx) } : {}) });
   } catch (err) {
     // в журнал — вид, код, модель и начало ответа сервиса; ни вопроса, ни ключа
@@ -159,7 +163,8 @@ async function handleRequest(req, res) {
   const answer = out.refused || !out.text
     ? 'Об этом я лучше промолчу. Давайте вернёмся к заданию — спросите про условие или про идею урока.'
     : mode === 'before' ? guardHint(out.text, ctx) : out.text;
-  return res.status(200).json({ answer, left, credits, mode });
+  const checked = grounded && !out.refused ? checkReferences(answer, sources, messages.at(-1).content) : answer;
+  return res.status(200).json({ answer: checked, left, credits, mode, ...(sources.length && !out.refused ? { sources } : {}) });
 }
 
 export default async function handler(req, res) {

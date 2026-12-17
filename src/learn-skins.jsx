@@ -184,8 +184,11 @@ export const SKIN_CSS = `
 
   /* Ярмарка и Иней: две палитры, одна геометрия. */
   .sk-on[data-skin="market"] {
-    background:#0e302b; --sk-surface:#113831f5; --sk-edge:#759986; --sk-accent:#ffda89; --sk-on-accent:#183028;
-    --sk-panel:#0e302b; --sk-ink:#fff8e5; --sk-ok:#8be1b9; --sk-bad:#ffa598; --sk-font:var(--ds-news); --sk-radius:12px;
+    --sk-surface: #2e2631; --sk-panel: #211a24; --sk-edge: #685364;
+    --sk-accent: #ffc87c; --sk-on-accent: #321c23; --sk-ink: #fff2e1;
+    --sk-ok: #9ad5a9; --sk-bad: #ffafab; --sk-font: var(--ds-sans); --sk-radius: 18px;
+    --ds-paper: #211a24; --ds-card: #2e2631; --ds-ink: #fff2e1; --ds-ink2: #e4cbb8; --ds-ink3: #bb9da7;
+    --ds-rule: #685364; --ds-rule2: #685364; --ds-ok: #9ad5a9;
   }
   .sk-on[data-skin="frost"] {
     background:#d3e8f2; --sk-surface:#f6fcffef; --sk-edge:#84adbf; --sk-accent:#195979; --sk-on-accent:#fff;
@@ -206,7 +209,7 @@ export const SKIN_CSS = `
     --b:var(--sk-accent); color:var(--sk-on-accent); border-radius:var(--sk-radius);
   }
   .sk-on:is([data-skin="market"],[data-skin="frost"]) .ln-foot { background:var(--sk-panel); border-color:var(--sk-edge); }
-  .sk-market { background:linear-gradient(#0b2723dc,#0e302be8 45%,#0e302b99), url('/winter-market.webp') center / cover; }
+  .sk-market { background: radial-gradient(ellipse at 12% 9%, #ffbe7445, transparent 28%), radial-gradient(ellipse at 91% 16%, #a4475648, transparent 30%), linear-gradient(#211a24bc, #211a24ed 54%, #211a24), url('/winter-market.webp') center top / cover; }
   .sk-frost { background:radial-gradient(circle at 82% 23%, #fff4db 0 5%, transparent 5.3%), linear-gradient(#bcdbea,#e5f5fa 45%,#f6ede6 80%); }
   .sk-frost svg { position:absolute; left:0; bottom:0; width:100%; height:44%; }
   .sk-snow { position:absolute; inset:-214px -32px 0; opacity:.8;

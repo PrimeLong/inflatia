@@ -166,7 +166,7 @@ export const RECORD_CSS = `
   @keyframes rw-vinyl { to { transform: rotate(360deg); } }
   @media (prefers-reduced-motion: reduce) { .rw-disc.spin, .rw-eq i, .rw-dots i { animation: none; } .rw-arm { transition: none; } }
 `;
-const RECORD_TINT = { 'rec-nights': '#7A5BD8', 'rec-gold': '#C9A43A', 'rec-aurora': '#2BE3A0', 'rec-gong': '#D2503C', 'rec-rain': '#5B8EC8', 'rec-funk': '#E07A2E' };
+const RECORD_TINT = { 'rec-sleighbells': '#C0533D', 'rec-oldyear': '#527F74', 'rec-nights': '#7A5BD8', 'rec-gold': '#C9A43A', 'rec-aurora': '#2BE3A0', 'rec-gong': '#D2503C', 'rec-rain': '#5B8EC8', 'rec-funk': '#E07A2E' };
 export const PREVIEW_SECONDS = PREVIEW.seconds;
 /* фрагмент 20 секунд; пока он звучит, в проигрывателе ничего не играет («пока она играет, в проигрывателе ничего не должно
    играть»): музыка встаёт на паузу на той же секунде и после фрагмента продолжается с неё. Один фрагмент на лавку
@@ -296,7 +296,7 @@ function ShopItem({ o, learn, day, wear, b, onBuy, onToggle, deal = false, goal 
   );
 }
 // В подборке те же записи, что в «Для урока». Одна покупка открывает пластинку на обеих полках.
-const winterRecords = recordsOnSale(['rec-aurora', 'rec-nights']);
+const winterRecords = recordsOnSale(['rec-sleighbells', 'rec-oldyear', 'rec-aurora', 'rec-nights']);
 function WinterFair({ items, itemProps }) {
   const [shelf, setShelf] = useState('wear');
   const shelves = [

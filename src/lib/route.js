@@ -79,6 +79,9 @@ export function createRouter(win) {
   const current = () => {
     const st = own() || {};
     const parsed = parsePath(loc.pathname);
+    if (parsed?.chapter && /^#[a-z0-9-]+$/i.test(loc.hash || '')) {
+      return { ...parsed, known: true, page: { kind: 'chapter', id: parsed.chapter, anchor: loc.hash.slice(1) } };
+    }
     return { ...(parsed || { tab: 'path', chapter: null }), known: !!parsed, page: st.page || null };
   };
   const flush = () => {

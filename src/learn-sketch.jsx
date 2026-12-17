@@ -40,6 +40,7 @@ const MODES = {
   /* разбор графика — свой слой (.gl), который сам прокручивается: холсты и док закреплены на экране (fixed),
      запись стоит на месте, как в уроке; поле — сам слой по бокам от страницы разбора */
   graph: { fixed: true, host: (el) => el.closest('.gl'), field: 'gl', col: ':scope > .gl-page', hint: 'Новое: пишите на полях разбора' },
+  draw: { fixed: true, host: (el) => el.closest('.dl-lesson'), field: 'gl', col: ':scope > .gl-page, :scope > .ln-foot .ln-inner', hint: 'Пишите на полях урока' },
 };
 
 // курсор из SVG; у ручки кончик — текущего цвета, у маркера и ластика — круг их толщины
