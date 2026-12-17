@@ -374,6 +374,8 @@ test('«Персоналии» — урок на дороге юнита: три
 });
 
 test('книгу на полке можно слушать: голос браузера без «[…]»; запись — перемотка, скорость, «слушать отсюда», мини-проигрыватель', async ({ page }) => {
+  // Браузерный голос делает паузы между отрывками, затем сценарий перезагружает страницу и проверяет запись.
+  test.setTimeout(120_000);
   await page.addInitScript(() => {
     if (!localStorage.getItem('ems-textbook-v1')) {
       localStorage.setItem('ems-textbook-v1', JSON.stringify({ learn: { lessons: { 'sc-i1': { at: Date.now() - 86400000, runs: 1, best: 90 }, 'sc-i1b': { at: Date.now() - 86400000, runs: 1, best: 90 } }, met: { 'people-scarcity': Date.now() - 86400000 } } }));
