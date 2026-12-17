@@ -3,7 +3,8 @@
   "buildCommand": "node scripts/fetch-portraits.mjs --soft && npm run build",
   "functions": {
     "api/ask.js": {
-      "maxDuration": 60
+      "maxDuration": 60,
+      "includeFiles": "src/textbook/chapters/*.md"
     }
   },
   "rewrites": [

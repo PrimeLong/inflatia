@@ -1209,7 +1209,9 @@ test('зимняя ярмарка: даты, четыре прилавка, пр
   await fair.getByRole('button', { name: 'Купить' }).click();
   await expect(fair.getByTestId('desk-toggle')).toHaveText('Убрать из уроков');
   await fair.getByRole('button', { name: 'Пластинки' }).click();
-  await expect(fair.getByTestId('record-preview')).toHaveCount(2);
+  await expect(fair.getByTestId('record-preview')).toHaveCount(4);
+  await expect(fair.locator('[data-item="rec-sleighbells"]')).toBeVisible();
+  await expect(fair.locator('[data-item="rec-oldyear"]')).toBeVisible();
   await fair.getByRole('button', { name: 'Темы' }).click();
   await expect(fair.getByTestId('skin-preview')).toHaveCount(2);
   await expectNoSidewaysScroll(page);

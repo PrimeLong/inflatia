@@ -166,8 +166,14 @@ const CSS = `
   @media (hover: hover) { .ak-x:hover { background: rgba(var(--ak-tint), .13); color: var(--ak-ink); } }
   .ak :focus-visible { outline: 2px solid var(--ak-gold); outline-offset: 2px; }
 
-  .ak-formula { display: inline-block; max-width: 100%; overflow-x: auto; vertical-align: middle; padding: .12em 0; }
+  .ak-formula { display: inline-block; max-inline-size: 100%; vertical-align: baseline; line-height: 1.65; }
+  .ak-formula[data-wide] { overflow-x: auto; padding-block: .24em; vertical-align: middle; scrollbar-width: thin; }
   .ak-formula .katex { font-size: 1.1em; }
+  .ak-sources { display: grid; gap: 6px; margin-block: 8px 4px; }
+  .ak-sources details { border: 1px solid var(--ak-line); padding: 8px 10px; border-radius: 10px; }
+  .ak-sources summary { cursor: pointer; color: var(--ak-gold-hi); font-size: 13px; }
+  .ak-sources p { font-size: 13px; margin-block: 8px; }
+  .ak-sources a { color: var(--ak-gold-hi); font-size: 13px; text-underline-offset: 3px; }
   .ak-log { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px 16px 10px; display: flex; flex-direction: column; scrollbar-width: thin; scrollbar-color: var(--ak-line) transparent; }
   .ak-ctx { display: flex; align-items: center; gap: 6px; min-width: 0; margin: 2px 0 12px; font: 12px/1.4 var(--ds-mono); color: var(--ak-ink3); }
   .ak-ctx span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
@@ -323,12 +329,31 @@ function Words({ text }) {
 const Turn = () => <div className="ak-turn" data-testid="ask-turn" role="separator" aria-label="Ответ дан — дальше разбор без штрафа"><Check size={14} aria-hidden="true" /></div>;
 /* ответ после «печати» — с разметкой: **жирное**, списки «- …» и «1. …». Пока слова приходят потоком — простым текстом,
    чтобы разметка не мигала */
+function ChatFormula({ tex }) {
+  const ref = useRef(null);
+  const [wide, setWide] = useState(false);
+  useLayoutEffect(() => {
+    const wrapper = ref.current;
+    const math = wrapper.querySelector('.katex-html');
+    if (!math) return undefined;
+    const measure = () => setWide(math.getBoundingClientRect().width > wrapper.clientWidth + 1);
+    measure();
+    if (typeof ResizeObserver === 'undefined') return undefined;
+    const observer = new ResizeObserver(measure);
+    observer.observe(wrapper);
+    observer.observe(math);
+    return () => observer.disconnect();
+  }, [tex]);
+  return <span ref={ref} className="ak-formula" data-wide={wide || undefined} tabIndex={wide ? 0 : undefined}>
+    <Tex tex={tex} />
+  </span>;
+}
 function inlineMd(t) {
   return t.split(/(\*\*[^*]+\*\*|\$\$[^$]+\$\$|\$[^$]+\$)/g).map((part, i) => {
     if (part.startsWith('**') && part.endsWith('**')) return <b key={i}>{inlineMd(part.slice(2, -2))}</b>;
     if (part.length > 2 && part.startsWith('$') && part.endsWith('$')) {
       const n = part.startsWith('$$') ? 2 : 1;
-      return <span key={i} className="ak-formula"><Tex tex={part.slice(n, -n)} /></span>;
+      return <ChatFormula key={i} tex={part.slice(n, -n)} />;
     }
     return part;
   });
@@ -378,6 +403,22 @@ function Actions({ m, last, onFollow, busy }) {
     </div>
   );
 }
+function AnswerSources({ sources }) {
+  if (!Array.isArray(sources) || !sources.length) return null;
+  const valid = sources.filter((source) => [source?.chapter, source?.section].every((part) =>
+    typeof part === 'string' && /^[a-z0-9-]+$/.test(part)));
+  return valid.length > 0 && <div className="ak-sources" aria-label="Материалы курса" data-testid="ask-sources">
+    {valid.map((source) => (
+      <details key={source.step || source.section}>
+        <summary>{source.title}</summary>
+        <Rich text={source.text} />
+        <a href={`/book/${source.chapter}#${source.section}`} target="_blank" rel="noopener noreferrer">
+          Открыть раздел учебника ↗
+        </a>
+      </details>
+    ))}
+  </div>;
+}
 function Reply({ m, fresh, onDone, last = false, onFollow = null, busy = false }) {
   const [typing, setTyping] = useState(fresh && !m.text.includes('$'));
   useEffect(() => {
@@ -389,6 +430,7 @@ function Reply({ m, fresh, onDone, last = false, onFollow = null, busy = false }
   return (
     <div className="ak-ans">
       <div className={`ak-a${typing ? ' typing' : ''}`} data-testid="ask-msg" data-role="assistant">{typing ? <Words text={m.text.replace(/\*\*/g, '')} /> : <Rich text={m.text} />}</div>
+      {!typing && <AnswerSources sources={m.sources} />}
       {!typing && onFollow && <Actions m={m} last={last} onFollow={onFollow} busy={busy} />}
     </div>
   );
@@ -601,7 +643,7 @@ export default function AskPanel({ context, mode, threadKey, topic = '', onAsked
     try {
       const r = await postAsk({ token: account.token, mode, question, context, history });
       if (r.status === 200 && r.data && r.data.answer) {
-        const done = [...next, { role: 'assistant', text: r.data.answer, mode, topic: topic || undefined }];
+        const done = [...next, { role: 'assistant', text: r.data.answer, sources: r.data.sources, mode, topic: topic || undefined }];
         save(done); setFresh(done.length - 1); setLeft(r.data.left ?? null); if (r.data.credits != null) setCredits(r.data.credits);
         // до ответа на задание вопрос — как подсказка; засчитываем, только когда Инфля ответила
         if (onAsked) onAsked(mode);

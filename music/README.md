@@ -97,6 +97,8 @@ ffmpeg -i "скачанный файл.mp3" -af "silenceremove=start_periods=1:s
 
 | Файл | Пьеса | Где звучит | Стиль (Style of Music) | Что должно получиться |
 |---|---|---|---|---|
+| `sleighbells.mp3` | «Бубенцы на снегу» | лавка, пластинка 170 кр. | Собственная аранжировка Jingle Bells, 116 bpm | Фортепиано, колокольчики и струнные. |
+| `oldyear.mp3` | «Встреча старого года» | лавка, пластинка 170 кр. | Собственная аранжировка Auld Lang Syne, 78 bpm | Музыкальная шкатулка и мягкие струнные. |
 | `velnights.mp3` | «Ночи Велеграда» | лавка, пластинка 180 кр. | `instrumental, neo-soul, warm Fender Rhodes chords, soulful lead synth, deep round bass, laid-back crisp hip-hop drums, 84 bpm, E-flat major 9th chords, late night city lights, smooth and lush, rich studio mix` | Ночная столица из окна такси: тягучий грув, бархатный Rhodes, тема ведёт синт-лид, во второй половине — красивый ключевой подъём. |
 | `goldstandard.mp3` | «Золотой стандарт» | лавка, пластинка 220 кр. | `instrumental, big band swing, punchy brass section, saxophone solo, walking upright bass, swinging ride cymbal, 132 bpm, B-flat major, heist movie energy, glamorous 1960s casino, tight and brilliant` | Фильм про ограбление банка: медь бьёт акцентами, соло саксофона, финал — вся бэнда в унисон. |
 | `aurorasynth.mp3` | «Северное сияние» | лавка, пластинка 200 кр. | `instrumental, synthwave, shimmering arpeggiators, lush wide analog pads, gated reverb drums, driving bassline, 100 bpm, A minor to C major lift, night drive under the northern lights, euphoric and cinematic, 80s nostalgia` | Ночная трасса под сиянием: арпеджио переливается, в припеве всё раскрывается в мажор. |
@@ -104,3 +106,10 @@ ffmpeg -i "скачанный файл.mp3" -af "silenceremove=start_periods=1:s
 | `rainledger.mp3` | «Дождь над бухгалтерией» | лавка, пластинка 160 кр. | `instrumental, modern neoclassical, intimate felt piano, expressive solo cello, soft string swells, 70 bpm, C minor, rainy evening, emotional and beautiful, cinematic piano ballad, warm close recording` | Тихий вечер за отчётами под дождь: рояль и виолончель, которая «поёт» тему; очень красиво и немного грустно. |
 | `coinfunk.mp3` | «Монетный фанк» | лавка, пластинка 230 кр. | `instrumental, 70s funk, slap bass, wah-wah rhythm guitar, tight horn stabs, clavinet, groovy drum break, 108 bpm, E minor, coins jingling energy, joyful and danceable, live band feel` | Хочется пританцовывать: слэп-бас, вау-гитара, медь отвечает гитаре; брейк барабанов в середине. |
 
+
+## Новогодние пластинки
+
+Две инструментальные записи сделаны для «Инфляции» с нуля. В них нет фрагментов чужих фонограмм. Использованы мелодии из общественного достояния.
+
+- `sleighbells.mp3` — «Бубенцы на снегу», аранжировка **One Horse Open Sleigh / Jingle Bells** Джеймса Лорда Пьерпонта, 1857. [Карточка нот в Библиотеке Конгресса](https://lccn.loc.gov/2023812429).
+- `oldyear.mp3` — «Встреча старого года», аранжировка традиционной шотландской мелодии **Auld Lang Syne**. [Сведения о песне и ранние издания, National Library of Scotland](https://digital.nls.uk/robert-burns/legacy/auld-lang-syne.html).

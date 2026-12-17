@@ -30,6 +30,7 @@ export function cleanContext(c) {
     correct: clean(x.correct, L.answer), explain: clean(x.explain, L.explain),
     answer: clean(x.answer, L.answer), ok: x.ok === true ? true : x.ok === false ? false : null,
     // учебник и книги: глава и фрагмент; автор цитаты — для разговора с ним
+    chapterId: clean(x.chapterId, 80), lessonId: clean(x.lessonId, 80),
     chapter: clean(x.chapter, L.title), text: clean(x.text, L.text),
     author: clean(x.author, L.title), years: clean(x.years, 40), book: clean(x.book, L.title * 2), year: clean(x.year, 12),
     quote: clean(x.quote, L.text), context: clean(x.context, L.explain),

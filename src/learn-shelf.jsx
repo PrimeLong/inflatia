@@ -10,6 +10,8 @@
    Отдельный ленивый чанк: тексты книг не грузятся, пока профиль не открыт. */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { X, Lock, BookOpen, Lightbulb, Check, Play, Pause, RotateCcw, RotateCw, Volume1, Volume2, VolumeX, ArrowUp, ArrowLeft, ChevronRight, MessageCircle } from 'lucide-react';
+import { BookArt } from './book-art.jsx';
+import { bookProgress, readingPace, saveBookPosition, saveBookVisit, subscribeBookProgress } from './learn/book-progress.js';
 import { Audio } from './MacroSimulator.jsx';
 import { Card, IconButton, Sheet, Button, TopBar } from './ds.jsx';
 import { shelfBooks, BOOK_BY_ID, wordsIn, bookReadAt, bookSpeech, speechSeconds, readLockSeconds } from './learn/shelf.js';
@@ -126,13 +128,6 @@ const CSS = `
   .lb-top { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: color-mix(in srgb, var(--ds-paper) 88%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--ds-rule2); }
   .lb-top b { flex: 1; min-width: 0; font: 700 15px var(--ds-head); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .lb-page { max-width: 680px; margin: 0 auto; padding: 22px 18px 120px; }
-  .lb-cover { position: relative; margin: 6px auto 26px; width: min(300px, 80vw); aspect-ratio: 3 / 4; border-radius: 6px 14px 14px 6px; padding: 30px 24px; color: #FFF8E8; text-align: center;
-    display: flex; flex-direction: column; justify-content: center; gap: 12px; box-shadow: 0 30px 50px -28px rgba(0,0,0,.65), inset 8px 0 0 rgba(0,0,0,.22);
-    background: radial-gradient(120% 90% at 30% 20%, rgba(255,255,255,.16), transparent 55%), var(--b); animation: lb-open .7s cubic-bezier(.2, .9, .3, 1) backwards; }
-  .lb-cover::before { content: ''; position: absolute; inset: 14px 14px 14px 22px; border: 1.5px solid rgba(255,248,232,.55); border-radius: 4px 10px 10px 4px; pointer-events: none; }
-  @keyframes lb-open { from { opacity: 0; transform: perspective(900px) rotateY(-28deg) translateX(-20px) } }
-  .lb-cover small { font: 700 11px var(--ds-sans); letter-spacing: .16em; text-transform: uppercase; opacity: .85; }
-  .lb-cover h2 { margin: 0; font: 700 22px/1.25 var(--ds-news, 'PT Serif', Georgia, serif); }
   .lb-toc { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-bottom: 18px; }
   .lb-passage { position: relative; margin: 30px 0 0; scroll-margin-top: 70px; }
   .lb-passage h3 { margin: 0; flex: 1; min-width: 0; font: 700 22px/1.25 var(--ds-news, 'PT Serif', Georgia, serif); }
@@ -212,7 +207,54 @@ const CSS = `
   .lb-fs button:hover:not(:disabled) { background: color-mix(in srgb, var(--b) 10%, transparent); }
   .lb-fs button:disabled { color: var(--ds-ink3); cursor: default; }
   .lb-fs button:focus-visible { outline: 2px solid var(--b); outline-offset: -2px; }
-  @media (prefers-reduced-motion: reduce) { .lb-cover, .lb-stamp, .lb-xp, .lb-ribbon, .lb-tick, .lb-mini, .lb-bars i, .lb-listen.on .lb-play::after, .lb-passage.now::before { animation: none !important; } .lb-book { transition: none; } }
+  .lb-edition { max-width: 1280px; margin-inline: auto; display: grid; grid-template-columns: minmax(0, 1fr); }
+  .lb-page { width: 100%; max-width: 760px; }
+  .lb-titlepage { margin: 18px auto 26px; text-align: center; padding: 0 0 24px; border-bottom: 1px solid var(--ds-rule2); }
+  .lb-titlepage h2 { margin: 8px 0; font: 600 clamp(25px, 4vw, 44px)/1.13 var(--ds-news, Georgia, serif); text-wrap: balance; }
+  .lb-titlepage small { color: var(--ds-ink2); font: 700 13px var(--ds-sans); letter-spacing: .08em; }
+  .lb-reader { background: radial-gradient(ellipse at 30% 0%, color-mix(in srgb, var(--b) 9%, transparent), transparent 48%), var(--ds-paper); }
+  .lb-chapter-no { color: var(--ds-ink2); border: 1px solid var(--ds-rule2); border-radius: 6px; padding: 3px 7px; font: 700 13px var(--ds-mono); }
+  .lb-chapter-meta { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; color: var(--ds-ink2); }
+  .lb-chapter-meta span { font: 700 12px var(--ds-mono); }
+  .lb-passage [data-book-paragraph] { scroll-margin-top: 78px; }
+  .lb-reading-meter { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px; font: 600 12px var(--ds-sans); }
+  .lb-reading-meter progress { width: 100%; accent-color: var(--ds-ok); }
+  .lb-book-art { width: min(150px, 42vw); margin: 14px auto 0; color: var(--ds-ink2); }
+  .book-art { display: block; position: relative; width: 100%; aspect-ratio: var(--book-aspect);
+    mix-blend-mode: multiply; mask-image: radial-gradient(ellipse at center, #000 54%, transparent 76%); }
+  .book-art > span { position: absolute; inset: 0; background: var(--book-image) var(--book-position) / var(--book-scale) no-repeat; }
+  .book-art-preview { opacity: .24; }
+  @property --book-revealed { syntax: '<percentage>'; inherits: true; initial-value: 0%; }
+  .book-art { transition: --book-revealed 1s cubic-bezier(.18,.7,.22,1); }
+  .book-art-ink { mask-image: linear-gradient(105deg, #000 calc(var(--book-revealed) * 1.1 - 8%), transparent calc(var(--book-revealed) * 1.1)); }
+  .ds-dark .book-art { filter: invert(1) saturate(.6); mix-blend-mode: screen; }
+  @media (prefers-reduced-motion: reduce) { .book-art { transition: none; } }
+  .lb-reading-rail { display: none; }
+  .lb-mobile-progress { display: none; }
+  @media (max-width: 999px) {
+    .lb-mobile-progress { display: grid; grid-template-columns: 42px minmax(0, 1fr) auto; align-items: center; gap: 8px; flex-basis: 100%; }
+    .lb-top:has(.lb-mobile-progress) { flex-wrap: wrap; }
+    .lb-reading-meter { display: none; }
+    .lb-mobile-progress .book-art { width: 42px; height: 34px; }
+    .lb-mobile-progress strong { color: var(--ds-ink2); font: 700 12px var(--ds-mono); }
+    .lb-mobile-progress progress { width: 100%; height: 6px; accent-color: var(--ds-ok); }
+    .lb-passage, .lb-reader .lb-passage [data-book-paragraph] { scroll-margin-top: 109px; }
+  }
+  .lb-profile-stats { margin: 12px 0; }
+  .lb-profile-stats dl { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .lb-profile-stats dl > div { padding: 10px; border-radius: 10px; background: var(--ds-paper); }
+  .lb-profile-stats dt { color: var(--ds-ink2); font-size: 12px; }
+  .lb-profile-stats dd { margin: 4px 0 0; font: 700 22px var(--ds-mono); }
+  @media (min-width: 1000px) {
+    .lb-edition { grid-template-columns: minmax(145px, 1fr) minmax(0, 760px) minmax(82px, .6fr); }
+    .lb-book-art { position: sticky; top: 130px; align-self: start; width: 92%; margin-top: 120px; }
+    .lb-reading-rail { position: sticky; top: 122px; align-self: start; display: grid; justify-items: center; gap: 7px; color: var(--ds-ink2); }
+    .lb-reading-rail progress { writing-mode: vertical-lr; direction: rtl; width: 8px; height: clamp(70px, 21vh, 200px); accent-color: var(--ds-ok); }
+    .lb-reading-rail button { width: 26px; min-height: 26px; border: 1px solid var(--ds-rule2); border-radius: 50%; background: var(--ds-card); color: var(--ds-ink2); cursor: pointer; }
+    .lb-reading-rail button.done { border-color: var(--ds-ok); color: var(--ds-ok); }
+    .lb-reading-rail button[aria-current] { outline: 2px solid var(--ds-ok); outline-offset: 2px; }
+  }
+  @media (prefers-reduced-motion: reduce) { .lb-stamp, .lb-xp, .lb-ribbon, .lb-tick, .lb-mini, .lb-bars i, .lb-listen.on .lb-play::after, .lb-passage.now::before { animation: none !important; } .lb-book { transition: none; } }
 `;
 
 /* ПРОИГРЫВАТЕЛЬ КНИГИ — один на всё приложение (src/learn/book-player.js): включили книгу — она звучит и
@@ -364,12 +406,108 @@ function BookTalk({ b, onBuy }) {
   );
 }
 
+function useReadingProgress(book, root, initialChapter) {
+  const [info, setInfo] = useState(() => bookProgress(book));
+  const initial = useRef(info.position);
+  useEffect(() => subscribeBookProgress(() => setInfo(bookProgress(book))), [book]);
+  useEffect(() => {
+    const reader = root.current;
+    if (!reader) return undefined;
+    const paragraphs = [...reader.querySelectorAll('[data-book-paragraph]')];
+    const top = reader.querySelector('.lb-top');
+    const from = initial.current;
+    const restore = window.requestAnimationFrame(() => {
+      if (initialChapter) {
+        [...reader.querySelectorAll('[data-passage]')].find((el) => el.dataset.passage === initialChapter)?.scrollIntoView({ block: 'start', behavior: 'instant' });
+      } else if (from) {
+        const paragraph = paragraphs.find((el) => el.dataset.chapter === from.chapter && Number(el.dataset.bookParagraph) === from.index);
+        if (paragraph) {
+          paragraph.scrollIntoView({ block: 'start', behavior: 'instant' });
+          if (Number.isFinite(from.offset)) {
+            reader.scrollTop += paragraph.getBoundingClientRect().top - (top?.getBoundingClientRect().bottom || 0) - from.offset;
+          }
+        }
+      }
+    });
+    let last = performance.now();
+    let activity = last;
+    let elapsed = 0;
+    let total = 0;
+    let position = null;
+    let pace = readingPace();
+    const activityPing = () => { activity = performance.now(); };
+    let scrollTimer = 0;
+    let lastPosition = null;
+    function rememberPosition() {
+      const topLine = top?.getBoundingClientRect().bottom || 0;
+      const first = paragraphs.find((el) => el.getBoundingClientRect().bottom >= topLine + 8);
+      if (!first || first.getBoundingClientRect().top >= reader.clientHeight) return;
+      lastPosition = {
+        chapter: first.dataset.chapter,
+        index: Number(first.dataset.bookParagraph),
+        offset: first.getBoundingClientRect().top - topLine,
+      };
+      window.clearTimeout(scrollTimer);
+      scrollTimer = window.setTimeout(() => saveBookPosition(book.id, lastPosition), 250);
+    }
+    function flush(leaving = false) {
+      if (position && (total >= 1000 || (leaving && elapsed >= 1800))) {
+        const whole = Math.floor(total / 1000);
+        saveBookVisit(book, position, whole, elapsed, pace, leaving === true);
+        total -= whole * 1000;
+        pace = readingPace();
+      }
+    }
+    function sample() {
+      const now = performance.now();
+      const delta = Math.min(now - last, 1200);
+      last = now;
+      if (document.hidden || !document.hasFocus() || now - activity >= 90000) return;
+      const boundary = top?.getBoundingClientRect().bottom || 0;
+      const mid = boundary + (reader.clientHeight - boundary) * .24;
+      const candidates = paragraphs.map((el) => ({ el, box: el.getBoundingClientRect() }))
+        .filter(({ box }) => Math.min(box.bottom, reader.clientHeight) - Math.max(box.top, boundary) >= Math.min(box.height * .55, 80));
+      const best = candidates.find(({ box }) => box.top <= mid && box.bottom >= mid) || candidates[0];
+      if (!best) { flush(true); position = null; elapsed = 0; total = 0; return; }
+      const next = { chapter: best.el.dataset.chapter, index: Number(best.el.dataset.bookParagraph) };
+      if (next.chapter !== position?.chapter || next.index !== position?.index) {
+        flush(true);
+        position = next;
+        elapsed = 0;
+        total = 0;
+        return;
+      }
+      total += delta;
+      elapsed += delta;
+      if (total >= 3000) flush();
+    }
+    const events = ['scroll', 'pointerdown', 'keydown'];
+    events.forEach((name) => reader.addEventListener(name, activityPing, { passive: true }));
+    reader.addEventListener('scroll', rememberPosition, { passive: true });
+    document.addEventListener('visibilitychange', flush);
+    const timer = window.setInterval(sample, 850);
+    return () => {
+      window.cancelAnimationFrame(restore);
+      window.clearInterval(timer);
+      window.clearTimeout(scrollTimer);
+      reader.removeEventListener('scroll', rememberPosition);
+      if (lastPosition) saveBookPosition(book.id, lastPosition);
+      events.forEach((name) => reader.removeEventListener(name, activityPing));
+      document.removeEventListener('visibilitychange', flush);
+      flush(true);
+    };
+  }, [book, root, initialChapter]);
+  return info;
+}
+
 export function Reader({ id, onClose, readAt = 0, onRead = null, passage = null, onBuy = null }) {
   const b = BOOK_BY_ID[id];
   const [font, setFont] = useBookFont();
   const [fresh, setFresh] = useState(false);
   const wait = useReadClock(id, readLockSeconds(b), !readAt && !!onRead);
   const root = useRef(null);
+  const readingInfo = useReadingProgress(b, root, passage);
+  const percent = readAt ? 100 : Math.floor(readingInfo.progress * 100);
   const parts = useMemo(() => bookSpeech(b), [b]);
   const player = useBookPlayer(b, parts, speechSeconds(b));
   const card = useRef(null);
@@ -389,12 +527,6 @@ export function Reader({ id, onClose, readAt = 0, onRead = null, passage = null,
   /* читалка открыта — мини-проигрыватель над вкладками прячется (у читалки свой); закрыли — книга звучит
      дальше, а над вкладками снова мини-проигрыватель */
   useEffect(() => { bookPlayer.setReader(id); return () => { if (getBookState().reader === id) bookPlayer.setReader(null); }; }, [id]);
-  // открыли из мини-проигрывателя над вкладками — сразу к звучащему отрывку
-  useEffect(() => {
-    if (!passage) return undefined;
-    const t = setTimeout(() => { const el = root.current && root.current.querySelector(`[data-passage="${passage}"]`); if (el) el.scrollIntoView({ block: 'start' }); }, 60);
-    return () => clearTimeout(t);
-  }, [passage]);
   /* большая кнопка проигрывателя ушла под шапку читалки (видна не целиком) — внизу мини-проигрыватель: раньше ждали,
      пока с экрана уйдёт весь проигрыватель, и, прокрутив чуть-чуть, паузу было не нажать (пункт владельца 08.11) */
   useEffect(() => {
@@ -429,9 +561,19 @@ export function Reader({ id, onClose, readAt = 0, onRead = null, passage = null,
           <button type="button" aria-label="Текст мельче" data-testid="book-font-down" disabled={font === 0} onClick={() => { Audio.play('tick'); setFont(font - 1); }}>A</button>
           <button type="button" aria-label="Текст крупнее" data-testid="book-font-up" disabled={font === FONT_STEPS.length - 1} onClick={() => { Audio.play('tick'); setFont(font + 1); }}>A</button>
         </span>
+        <div className="lb-mobile-progress">
+          <BookArt book={b} progress={percent / 100} />
+          <progress max="100" value={percent} aria-label="Прогресс книги" />
+          <strong>{percent}%</strong>
+        </div>
       </div>
-      <div className="lb-page">
-        <div className="lb-cover"><small>{b.author}</small><h2>{b.title}</h2><small>{b.year}</small></div>
+      <div className="lb-edition">
+        <aside className="lb-book-art" aria-hidden="true"><BookArt book={b} progress={percent / 100} /></aside>
+        <div className="lb-page">
+        <div className="lb-titlepage"><small>{b.author}</small><h2>{b.title}</h2><small>{b.year}</small></div>
+        <div className="lb-reading-meter" data-testid="book-progress">
+          <span>Прочитано по оценке</span><progress max="100" value={percent} aria-label="Прогресс книги" /><strong>{percent}%</strong>
+        </div>
         {player.mode && <ListenCard b={b} p={player} cardRef={card} />}
         {b.passages.length > 1 && (
           <div className="lb-toc" role="navigation" aria-label="Отрывки">
@@ -444,7 +586,7 @@ export function Reader({ id, onClose, readAt = 0, onRead = null, passage = null,
           <section key={p.id} className={`lb-passage${now ? ' now' : ''}`} data-passage={p.id} data-testid="book-passage" data-now={now ? 'true' : undefined}>
             {i > 0 && <div className="lb-orn" aria-hidden="true">✦ ✦ ✦</div>}
             <div className="lb-ph">
-              <h3>{p.title}</h3>
+              <span className="lb-chapter-no" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span><h3>{p.title}</h3>
               {player.mode && (
                 <button type="button" className={`lb-pplay${now && player.playing ? ' on' : ''}`} data-testid="book-passage-play" aria-label={now && player.playing ? `Пауза — «${p.title}»` : `Слушать с отрывка «${p.title}»`}
                   onClick={() => (now && player.playing ? player.pause() : player.playFrom(p.id))}>
@@ -452,8 +594,10 @@ export function Reader({ id, onClose, readAt = 0, onRead = null, passage = null,
                 </button>
               )}
             </div>
-            <div className="where">{p.where}</div>
-            {p.text.map((t, k) => <p key={k}>{t}</p>)}
+            <div className="lb-chapter-meta"><div className="where">{p.where}</div>
+              <span data-testid="book-chapter-progress" aria-label="Прогресс главы">{readAt ? 100 : Math.floor((readingInfo.chapters[p.id] || 0) * 100)}%</span>
+            </div>
+            {p.text.map((t, k) => <p key={k} data-chapter={p.id} data-book-paragraph={k}>{t}</p>)}
             <div className="lb-think"><Lightbulb size={20} aria-hidden="true" /><b>Подумайте</b>{p.think}</div>
           </section>
           );
@@ -474,6 +618,15 @@ export function Reader({ id, onClose, readAt = 0, onRead = null, passage = null,
           ) : null}
         </div>
         <div className="lb-note">{b.adaptation || `Перевод — редакции «Инфляции», с сокращениями: пропуски отмечены «[…]». Текст ${b.year} года — в общественном достоянии.`}</div>
+      </div>
+        <nav className="lb-reading-rail" aria-label="Главы книги">
+          <strong>{percent}%</strong>
+          <progress max="100" value={percent} aria-label="Прогресс книги" />
+          {b.passages.map((p, i) => (
+            <button key={p.id} className={readAt || readingInfo.chapters[p.id] === 1 ? 'done' : ''} type="button"
+              title={p.title} aria-label={p.title} aria-current={readingInfo.position?.chapter === p.id ? 'location' : undefined} onClick={() => go(p.id)}>{i + 1}</button>
+          ))}
+        </nav>
       </div>
       {player.started && !cardSeen && <MiniPlayer b={b} p={player} onGo={go} />}
       {far && (
@@ -545,6 +698,12 @@ function PeopleAlbum({ people, onOpen, onBack, under }) {
 
 export default function Library({ learn, update = null }) {
   const books = shelfBooks(learn);
+  const [, recordProgress] = useState(0);
+  useEffect(() => subscribeBookProgress(() => recordProgress((v) => v + 1)), []);
+  const readingRows = books.map((book) => ({ book, ...bookProgress(book) }));
+  const readingSeconds = readingRows.reduce((sum, entry) => sum + entry.seconds, 0);
+  const chaptersRead = readingRows.reduce((sum, entry) => sum + (entry.book.read ? entry.book.passages.length : entry.completed), 0);
+  const resume = readingRows.filter((entry) => entry.book.open && !entry.book.read && entry.position).sort((a,b) => b.updatedAt - a.updatedAt)[0];
   // знакомые — первыми
   const people = galleryOf(learn).sort((a, b) => Number(b.met) - Number(a.met));
   const [reading, setReading] = useState(null);
@@ -561,6 +720,15 @@ export default function Library({ learn, update = null }) {
   return (
     <>
       <style>{PEOPLE_CSS + CSS + MINI_CSS}</style>
+      <Card className="lb-profile-stats" data-testid="profile-reading-stats">
+        <h2 className="ds-h3">Ваше чтение</h2>
+        <dl>
+          <div><dt>Книг прочитано</dt><dd>{done}</dd></div>
+          <div><dt>Глав пройдено</dt><dd>{chaptersRead}</dd></div>
+          <div><dt>Минут за книгами</dt><dd>{Math.floor(readingSeconds / 60)}</dd></div>
+        </dl>
+        {resume && <Button variant="secondary" icon={BookOpen} onClick={() => setReading(resume.book.id)}>Продолжить · {resume.book.short}</Button>}
+      </Card>
       <Card style={{ margin: '12px 0' }} data-testid="prof-shelf">
         <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
           <div className="ds-h3" style={{ flex: 1 }}>Книжная полка</div>

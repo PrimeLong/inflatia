@@ -1728,8 +1728,7 @@ test('особые уроки 22.11: «Назад» в «Нарисуй сам»
   expect(errors).toEqual([]);
 });
 
-// «Перед этим», «Вся страница» на весь экран и разговор с автором (жалобы mx0lrbgr, mx0lu6rd; пункт владельца 29.11, п. 3)
-test('«Чтение»: что автор говорит перед цитатой, вся страница на весь экран, разговор с автором — через нейросеть', async ({ page }) => {
+test('«Чтение»: окно источника, полный текст при наличии издания и разговор с автором', async ({ page }) => {
   await page.addInitScript(() => {
     if (localStorage.getItem('ems-textbook-v1')) return;
     const at = Date.now() - 86400000;
@@ -1752,13 +1751,11 @@ test('«Чтение»: что автор говорит перед цитато
   const reading = page.getByTestId('reading');
   const p = reading.getByTestId('reading-page');
   await expect(p).toHaveAttribute('data-page', '1');
-  // перед цитатой — пересказ того, что автор говорил до неё
-  await expect(p.getByTestId('reading-before')).toContainText('Перед этим');
-  // вся страница — на весь экран: автор, перед этим, цитата, контекст; Esc — обратно
+  await expect(p.getByTestId('reading-before')).toHaveCount(0);
   await p.getByTestId('reading-full').click();
   const full = page.getByTestId('reading-fullpage');
   await expect(full).toBeVisible();
-  await expect(full).toContainText('Перед этим.');
+  await expect(full.getByRole('link', { name: /Открыть страницу издания/ })).toHaveAttribute('href', /#page=26$/);
   await expect(full).toContainText(await p.getByTestId('reading-quote').innerText());
   const box = await full.boundingBox();
   const vp = page.viewportSize();
@@ -1780,6 +1777,13 @@ test('«Чтение»: что автор говорит перед цитато
   expect(sent[0].context.quote.length).toBeGreaterThan(20);
   await panel.getByTestId('ask-close').click();
   await expect(panel).toHaveCount(0);
+  await page.getByTestId('reading-next').click();
+  await answerReadingPage(page, p);
+  await page.getByTestId('reading-next').click();
+  await expect(p).toHaveAttribute('data-page', '3');
+  await p.getByTestId('reading-full').click();
+  await expect(full.getByTestId('reading-source-highlight').locator('mark')).toHaveText('forty-eight thousand pins');
+  await expect(full.getByRole('link', { name: /Читать издание целиком/ })).toHaveAttribute('href', /gutenberg/);
   expect(errors).toEqual([]);
 });
 

@@ -3,6 +3,7 @@
    чернила; ниже — контекст и вопрос. «Найдите в цитате»: слова цитаты нажимаются, верное место
    подчёркивается маркером. В конце — полка: прочитанная подборка встаёт книгой к остальным. */
 import { SpecialShell, SpecialHead, SpecialLabel, useAnswerRun, useSpecialResume, resumedState } from './learn-special.jsx';
+import { READING_SOURCES } from './learn/reading-sources.js';
 import { useActiveMs } from './learn-clock.js';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, ArrowLeft, ArrowRight, X, Maximize2, MessageCircle, Undo2 } from 'lucide-react';
@@ -124,8 +125,6 @@ const CSS = `
   .rd-who-mark.ok { background: var(--ds-ok); } .rd-who-mark.bad { background: var(--ds-bad); }
   .rd-who-says { margin-top: 12px; font: 600 15px/1.4 var(--ds-sans); } .rd-who-says.ok { color: var(--ds-ok); } .rd-who-says.bad { color: var(--ds-bad); }
   /* что перед цитатой, вся страница, новые виды вопросов (пункты владельца 29.11, п. 1–3) */
-  .rd-before { margin: 0 0 10px; padding: 8px 12px; border-left: 3px solid color-mix(in srgb, var(--rd) 45%, var(--ds-rule2)); color: var(--ds-ink2); font: 14.5px/1.5 var(--ds-sans); }
-  .rd-before b { display: block; font: 700 11.5px/1.4 var(--ds-sans); letter-spacing: .08em; text-transform: uppercase; color: var(--rd-ink); margin-bottom: 2px; }
   .rd-full-btn { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--ds-rule2); background: var(--ds-card);
     color: var(--ds-ink2); font: 600 13px var(--ds-sans); cursor: pointer; }
   .rd-full-btn:hover { color: var(--ds-ink); border-color: var(--rd); }
@@ -165,7 +164,10 @@ const CSS = `
   .rd-full-in { max-width: 720px; margin: 0 auto; padding: calc(18px + env(safe-area-inset-top)) 20px 40px; }
   .rd-full-top { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; }
   .rd-full-x { width: 42px; height: 42px; border-radius: 50%; border: 1px solid var(--ds-rule2); background: var(--ds-card); color: var(--ds-ink2); display: grid; place-items: center; cursor: pointer; flex: none; }
-  .rd-full-before, .rd-full-ctx { font: 16px/1.6 var(--ds-sans); color: var(--ds-ink2); margin: 0 0 16px; }
+  .rd-source { font: 400 18px/1.7 var(--ds-news, Georgia, serif); }
+  .rd-source mark { background: color-mix(in srgb, var(--rd) 24%, var(--ds-card)); color: var(--ds-ink); }
+  .rd-source a { color: var(--ds-ink); text-decoration-color: var(--rd); text-underline-offset: 3px; }
+  .rd-full-ctx { font: 16px/1.6 var(--ds-sans); color: var(--ds-ink2); margin: 0 0 16px; }
   .rd-full-quote { margin: 0 0 18px; padding: 22px 24px; border-radius: 18px; background: color-mix(in srgb, var(--rd) 6%, var(--ds-card)); border: 1px solid color-mix(in srgb, var(--rd) 22%, var(--ds-rule2));
     font: italic 400 24px/1.55 var(--ds-news, 'PT Serif', Georgia, serif); color: var(--ds-ink); }
   .rd-full-note { margin-top: 22px; font: 13px/1.4 var(--ds-sans); color: var(--ds-ink3); }
@@ -205,7 +207,7 @@ export function readingAsk(r, page, ask, answered, { idx, gem, done, whoStage, w
     key: `read:${r.id}:${idx}${gem ? ':gem' : ''}`, mode: answered ? 'after' : 'before',
     context: {
       kind: `Чтение${gem ? ' на алмаз' : ''}`, lesson: r.title,
-      prompt: `${page.author}, «${page.book}», ${page.year}. Цитата: «${page.quote}». ${page.before ? `Перед этим: ${page.before} ` : ''}Вопрос: ${ask.prompt || ''}`.slice(0, 1500),
+      prompt: `${page.author}, «${page.book}», ${page.year}. Цитата: «${page.quote}». Вопрос: ${ask.prompt || ''}`.slice(0, 1500),
       options: ask.kind === 'choice' || ask.kind === 'gap' ? (ask.options || []).map(optText).filter(Boolean) : ask.kind === 'order' ? ask.parts : [],
       correct: readCorrect(ask), explain: `${page.context || ''} ${ask.explain || ''}`.trim(),
       answer: answered ? (ask.kind === 'open' ? answered.text || '' : ask.kind === 'agree' ? (answered.picks || []).map((v) => (v ? 'да' : 'нет')).join(', ') : ask.kind === 'order' ? (answered.order || []).map((k) => ask.parts[k]).join(' → ') : ask.kind === 'gap' ? optText((ask.options || [])[answered.pick]) : ask.kind === 'choice' ? optText((ask.options || [])[answered.pick]) : '') : '',
@@ -256,7 +258,6 @@ function Page({ p, i, n, answered, onAnswer, gem = false, onFull, onTalk }) {
         {onFull && <button type="button" className="rd-full-btn" onClick={onFull} data-testid="reading-full" aria-label="Вся страница — на весь экран"><Maximize2 size={15} aria-hidden="true" /><span>Вся страница</span></button>}
       </div>
       {/* что автор говорит перед цитатой — без этого мысль бывает непонятна (жалоба mx0lrbgr: «непонятно без контекста текста до») */}
-      {p.before && !gem && <div className="rd-before" data-testid="reading-before"><b>Перед этим</b>{p.before}</div>}
       <blockquote className="rd-quote" data-testid="reading-quote">
         {words.map((w) => {
           if (kind === 'gap' && w.hit) {
@@ -377,26 +378,59 @@ function Page({ p, i, n, answered, onAnswer, gem = false, onFull, onTalk }) {
   );
 }
 
-/* ВСЯ СТРАНИЦА — на весь экран, как «на весь экран» у графика (жалоба mx0lu6rd): автор, книга, что сказано перед цитатой,
-   сама цитата крупно и контекст; отсюда же — разговор с автором */
-function FullPage({ p, onClose, onTalk }) {
-  useEffect(() => { const esc = (e) => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } }; window.addEventListener('keydown', esc, true); return () => window.removeEventListener('keydown', esc, true); }, [onClose]);
+const EDITION_LINKS = {
+  'read-choice:0': { url: 'https://cdn.mises.org/Essay%20on%20the%20Nature%20and%20Significance%20of%20Economic%20Science_2.pdf#page=26', note: 'Определение находится на странице 26 PDF английского издания.' },
+  'read-unseen:0': { url: 'https://www.econlib.org/library/Bastiat/basEss.html?chapter_num=4#book-reader:~:text=There%20is%20only%20one%20difference%20between%20a%20bad%20economist', note: 'Фрагмент находится в начале памфлета. Электронное издание на английском.' },
+  'read-money:0': { url: 'https://www.econlib.org/library/LFBooks/Hume/hmMPL.html?chapter_num=31#book-reader:~:text=It%20is%20the%20oil', note: 'Фрагмент находится в начале эссе «О деньгах». Электронное издание на английском.' },
+  'read-rivals:2': { url: 'https://doi.org/10.1073/pnas.36.1.48', note: 'Пересказ определения равновесия. Оригинал статьи на английском.' },
+};
+
+/* Публикация автора с соседними абзацами из того же издания. Для цитат без
+   проверенной страницы показываем атрибуцию и путь к поиску экземпляра. */
+function FullPage({ p, source, edition, onClose, onTalk }) {
+  const highlight = useRef(null);
+  const close = useRef(null);
+  useEffect(() => {
+    close.current?.focus({ preventScroll: true });
+    highlight.current?.scrollIntoView({ block: 'center' });
+  }, []);
+  useEffect(() => {
+    const esc = (e) => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } };
+    window.addEventListener('keydown', esc, true);
+    return () => window.removeEventListener('keydown', esc, true);
+  }, [onClose]);
+  const catalogue = `https://books.google.com/books?q=${encodeURIComponent(`${p.author} ${p.book} ${p.year}`)}`;
   return (
-    <div className="rd-full" role="dialog" aria-modal="true" aria-label={`Вся страница: ${p.author}`} data-testid="reading-fullpage">
+    <div className="rd-full" role="dialog" aria-modal="true" aria-label={`Источник: ${p.author}`} data-testid="reading-fullpage">
       <div className="rd-full-in">
         <div className="rd-full-top">
           <AuthorSeal p={p} />
           <div style={{ minWidth: 0, flex: 1 }}>
-            <div className="rd-name">{p.author} <span style={{ fontWeight: 400, color: 'var(--ds-ink3)', fontSize: 14 }}>· {p.years}</span></div>
+            <div className="rd-name">{p.author}</div>
             <div className="rd-meta"><em>{p.book}</em>, {p.year}</div>
           </div>
-          <button type="button" className="rd-full-x" onClick={onClose} aria-label="Закрыть (Esc)" data-testid="reading-fullpage-close"><X size={20} /></button>
+          <button ref={close} type="button" className="rd-full-x" onClick={onClose} aria-label="Закрыть (Esc)" data-testid="reading-fullpage-close"><X size={20} /></button>
         </div>
-        {p.before && <p className="rd-full-before"><b>Перед этим.</b> {p.before}</p>}
-        <blockquote className="rd-full-quote">{p.quote}</blockquote>
-        <p className="rd-full-ctx"><b>Когда и зачем.</b> {p.context}</p>
-        {onTalk && <button type="button" className="rd-talk" onClick={onTalk} data-testid="reading-full-talk"><MessageCircle size={16} aria-hidden="true" />Поговорить с автором</button>}
-        <p className="rd-full-note">Перед цитатой — пересказ, а не текст книги. Цитата — в принятом русском переводе.</p>
+        {source ? (
+          <article className="rd-source" lang="en">
+            <h2 lang="ru">{source.title}</h2>
+            <p lang="ru" className="rd-full-note">Абзацы из англоязычного издания Project Gutenberg. Выделено место, которому соответствует фрагмент урока.</p>
+            {source.paragraphs.map((paragraph, i) => {
+              const from = paragraph.toLowerCase().indexOf(source.phrase);
+              return i === source.match && from >= 0
+                ? <p key={i} ref={highlight} data-testid="reading-source-highlight">{paragraph.slice(0, from)}<mark>{paragraph.slice(from, from + source.phrase.length)}</mark>{paragraph.slice(from + source.phrase.length)}</p>
+                : <p key={i}>{paragraph}</p>;
+            })}
+            <a lang="ru" href={`${source.url}${source.url.includes('#') ? '' : '#'}:~:text=${encodeURIComponent(source.phrase)}`} target="_blank" rel="noopener noreferrer">Читать издание целиком ↗</a>
+          </article>
+        ) : (
+          <div className="rd-source">
+            <p className="rd-full-note">{edition ? edition.note : 'Проверенная страница издания для этого фрагмента пока недоступна.'}</p>
+            <blockquote className="rd-full-quote">{p.quote}</blockquote>
+            <a href={edition?.url || catalogue} target="_blank" rel="noopener noreferrer">{edition ? 'Открыть страницу издания ↗' : 'Найти издание в Google Книгах ↗'}</a>
+          </div>
+        )}
+        {onTalk && <div><button type="button" className="rd-talk" onClick={onTalk} data-testid="reading-full-talk"><MessageCircle size={16} aria-hidden="true" />Поговорить с автором</button></div>}
       </div>
     </div>
   );
@@ -627,7 +661,7 @@ export default function ReadingView({ id, learn, update, onClose, gem = false })
           </div>
         </div>
       )}
-      {full && !done && !whoStage && <FullPage p={page} onClose={() => setFull(false)} onTalk={aiOn && (answered || !gem) ? (e) => { setFull(false); openTalk(e); } : null} />}
+      {full && !done && !whoStage && <FullPage p={page} source={READING_SOURCES[`${r.id}:${idx}`]} edition={EDITION_LINKS[`${r.id}:${idx}`]} onClose={() => setFull(false)} onTalk={aiOn && (answered || !gem) ? (e) => { setFull(false); openTalk(e); } : null} />}
       {talk && (
         <React.Suspense fallback={null}>
           <AskPanel mode="persona" face={talk.face} context={talk.context} threadKey={talk.key} origin={talkFrom} onClose={() => setTalk(null)} />

@@ -638,7 +638,7 @@ export default function DrawLesson({ id, learn, update, onClose, gem = false }) 
   ) : null;
 
   const body = (
-    <div className="gl lesson-ui" ref={root} role="dialog" aria-label={`Нарисуй сам: ${d.title}`} data-testid="draw-lesson" data-id={id} data-phase={phase} data-task={i}>
+    <div className="gl lesson-ui dl-lesson" ref={root} role="dialog" aria-label={`Нарисуй сам: ${d.title}`} data-testid="draw-lesson" data-id={id} data-phase={phase} data-task={i}>
       <style>{GRAPH_CSS}</style>
       <style>{CSS}</style>
       <div className="gl-head">
@@ -761,8 +761,8 @@ export default function DrawLesson({ id, learn, update, onClose, gem = false }) 
           </ExtraResult>
         </div>
       )}
-      {sketch && <><style>{SKETCH_CSS}</style><Sketch mode="graph" /></>}
-      <div className="ln-foot sp-foot" data-testid="draw-foot">
+      {sketch && <><style>{SKETCH_CSS}</style><Sketch mode="draw" /></>}
+      <div className="ln-foot sp-foot dl-foot" data-testid="draw-foot">
         <div className="ln-inner">
           {phase === 'done'
             ? <Button wide data-testid="draw-finish" onClick={() => { Audio.play('click'); onClose(); }}>Дальше</Button>
@@ -772,7 +772,7 @@ export default function DrawLesson({ id, learn, update, onClose, gem = false }) 
             </> : <>
               {/* назад — касанием полосы прогресса вверху, как в обычном уроке: вторая кнопка «←» внизу была лишней
                   (жалоба mwwzy7v9, draw-prices: «зачем, если сверху есть, да и в обычном такого нет») */}
-              <Button variant="secondary" icon={RotateCcw} disabled={resolved || (!pts.length && v === 0)} data-testid="draw-reset" aria-label="Сбросить" onClick={reset}><span className="sp-squeeze-t">Сбросить</span></Button>
+              {!resolved && <Button className="sp-squeeze" variant="secondary" icon={RotateCcw} disabled={resolved || (!pts.length && v === 0)} data-testid="draw-reset" aria-label="Сбросить" onClick={reset}><span className="sp-squeeze-t">Сбросить</span></Button>}
               {resolved
                 ? <Button wide icon={i < n - 1 ? ArrowRight : Check} data-testid="draw-next" onClick={next}>{i < n - 1 ? 'Дальше' : 'Готово'}</Button>
                 : <Button wide icon={Check} disabled={!ready} data-testid="draw-check" onClick={check}>Проверить</Button>}
