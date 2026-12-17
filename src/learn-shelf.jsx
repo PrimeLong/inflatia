@@ -128,7 +128,12 @@ const CSS = `
   .lb-top { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: color-mix(in srgb, var(--ds-paper) 88%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--ds-rule2); }
   .lb-top b { flex: 1; min-width: 0; font: 700 15px var(--ds-head); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .lb-page { max-width: 680px; margin: 0 auto; padding: 22px 18px 120px; }
-  .lb-toc { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-bottom: 18px; }
+  .lb-contents { margin: 0 0 16px; border-block: 1px solid var(--ds-rule2); }
+  .lb-contents summary { cursor: pointer; min-height: 44px; padding: 11px 4px; color: var(--ds-ink);
+    font: 700 14px/1.5 var(--ds-sans); }
+  .lb-contents-count { float: right; color: var(--ds-ink2); font-weight: 500; }
+  .lb-toc { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 0 10px; }
+  .lb-toc button { min-height: 36px; }
   .lb-passage { position: relative; margin: 30px 0 0; scroll-margin-top: 70px; }
   .lb-passage h3 { margin: 0; flex: 1; min-width: 0; font: 700 22px/1.25 var(--ds-news, 'PT Serif', Georgia, serif); }
   .lb-ph { display: flex; align-items: flex-start; gap: 10px; }
@@ -211,6 +216,7 @@ const CSS = `
   .lb-page { width: 100%; max-width: 760px; }
   .lb-titlepage { margin: 18px auto 26px; text-align: center; padding: 0 0 24px; border-bottom: 1px solid var(--ds-rule2); }
   .lb-titlepage h2 { margin: 8px 0; font: 600 clamp(25px, 4vw, 44px)/1.13 var(--ds-news, Georgia, serif); text-wrap: balance; }
+  .lb-titlepage-art { display: none; }
   .lb-titlepage small { color: var(--ds-ink2); font: 700 13px var(--ds-sans); letter-spacing: .08em; }
   .lb-reader { background: radial-gradient(ellipse at 30% 0%, color-mix(in srgb, var(--b) 9%, transparent), transparent 48%), var(--ds-paper); }
   .lb-chapter-no { color: var(--ds-ink2); border: 1px solid var(--ds-rule2); border-radius: 6px; padding: 3px 7px; font: 700 13px var(--ds-mono); }
@@ -234,7 +240,21 @@ const CSS = `
   @media (max-width: 999px) {
     .lb-mobile-progress { display: grid; grid-template-columns: 42px minmax(0, 1fr) auto; align-items: center; gap: 8px; flex-basis: 100%; }
     .lb-top:has(.lb-mobile-progress) { flex-wrap: wrap; }
-    .lb-reading-meter { display: none; }
+    .lb-reading-meter, .lb-book-art { display: none; }
+    .lb-page { padding-top: 18px; }
+    .lb-titlepage { display: grid; grid-template-columns: minmax(64px, 24%) minmax(0, 1fr);
+      align-items: center; gap: 14px; margin: 0 0 16px; padding: 0 0 16px; text-align: left; }
+    .lb-titlepage-art { display: block; min-width: 0; align-self: stretch; margin: auto 0; }
+    .lb-titlepage h2 { font-size: clamp(20px, 5.85vw, 36px); margin: 5px 0 4px; text-wrap: pretty; }
+    .lb-listen { gap: 6px 12px; margin: 0 auto 13px; padding: 10px 12px; border-radius: 16px; box-shadow: none; }
+    .lb-play { width: 44px; height: 44px; margin: 4px; }
+    .lb-play svg.ring { width: 54px; height: 54px; inset: -5px; }
+    .lb-listen-t b { font-size: 15px; }
+    .lb-listen-t span { font-size: 12px; }
+    .lb-ctl, .lb-vol { gap: 6px; }
+    .lb-ctl button, .lb-rate, .lb-vol-btn { height: 34px; }
+    .lb-ctl button, .lb-rate { min-width: 48px; padding: 0 10px; }
+    .lb-contents + .lb-passage { margin-top: 18px; }
     .lb-mobile-progress .book-art { width: 42px; height: 34px; }
     .lb-mobile-progress strong { color: var(--ds-ink2); font: 700 12px var(--ds-mono); }
     .lb-mobile-progress progress { width: 100%; height: 6px; accent-color: var(--ds-ok); }
@@ -570,15 +590,21 @@ export function Reader({ id, onClose, readAt = 0, onRead = null, passage = null,
       <div className="lb-edition">
         <aside className="lb-book-art" aria-hidden="true"><BookArt book={b} progress={percent / 100} /></aside>
         <div className="lb-page">
-        <div className="lb-titlepage"><small>{b.author}</small><h2>{b.title}</h2><small>{b.year}</small></div>
+        <div className="lb-titlepage">
+          <div className="lb-titlepage-art" aria-hidden="true"><BookArt book={b} progress={percent / 100} /></div>
+          <div><small>{b.author}</small><h2>{b.title}</h2><small>{b.year}</small></div>
+        </div>
         <div className="lb-reading-meter" data-testid="book-progress">
           <span>Прочитано по оценке</span><progress max="100" value={percent} aria-label="Прогресс книги" /><strong>{percent}%</strong>
         </div>
         {player.mode && <ListenCard b={b} p={player} cardRef={card} />}
         {b.passages.length > 1 && (
-          <div className="lb-toc" role="navigation" aria-label="Отрывки">
-            {b.passages.map((p) => <button key={p.id} type="button" className="ds-chip" onClick={() => go(p.id)}>{p.title}</button>)}
-          </div>
+          <details className="lb-contents" data-testid="book-contents">
+            <summary>Оглавление <span className="lb-contents-count">{b.passages.length}</span></summary>
+            <nav className="lb-toc" aria-label="Отрывки">
+              {b.passages.map((p) => <button key={p.id} type="button" className="ds-chip" onClick={() => go(p.id)}>{p.title}</button>)}
+            </nav>
+          </details>
         )}
         {b.passages.map((p, i) => {
           const now = player.now === p.id && (player.playing || player.started);
