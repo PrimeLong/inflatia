@@ -51,9 +51,8 @@ const CARD_BY_ID = Object.fromEntries(GAME_CARDS.map((c) => [c.id, c]));
 const APPENDIX_BY_ID = Object.fromEntries(APPENDICES.map((a) => [a.id, a]));
 const fmtNum = (v) => String(Math.round(v * 1000) / 1000).replace('.', ',').replace('-', '−');
 
-import { TEXTBOOK_CSS } from './learn-styles.js';
+import './learn-styles.css';
 
-export { TEXTBOOK_CSS };
 
 /* ------------------------------ СХЕМЫ ------------------------------ */
 // кругооборот и балансы банков (src/textbook-diagrams.jsx); подпись — как у графика
@@ -2498,7 +2497,7 @@ export function TextbookScreen({ onBack, onExit = null, resume = false, startPag
   const cur = valid ? pg : { kind: 'toc' };
   const pages = (
     <>
-      <style>{TEXTBOOK_CSS + STATS_CSS}</style>
+      <style>{STATS_CSS}</style>
       {cur.kind !== 'functions' && !(embedded && cur.kind === 'toc') && <ReaderBar scale={scale} setScale={setScale} learn={embedded} page={cur.kind} />}
       <div style={cur.kind === 'functions' ? undefined : { zoom: scale, '--tb-zoom': scale }} data-testid="tb-content">
         {cur.kind === 'toc' && <TocPage ctx={ctx} />}

@@ -1,10 +1,8 @@
 /* ДИЗАЙН-СИСТЕМА ОБУЧЕНИЯ: токены. Чистый модуль без React — его читают и компоненты
    (src/ds.jsx), и тема приложения (THEMES.learn / learnDark в src/MacroSimulator.jsx), и
-   тесты. Облик — светлый и живой (docs/world.md, «Цвета» и «Форма»): почти белый тёплый фон,
-   белые карточки, у каждого юнита свой яркий тёплый цвет; шрифты — PT Sans (заголовки,
-   кнопки, текст) и PT Mono (числа); PT Serif — только у газеты.
+   тесты. Цвета интерфейса определяются выбранной темой.
 
-   Темы: paper — светлая (по умолчанию в обучении), ink — тёмная (по выбору в профиле).
+   Темы: paper — светлая, ink — тёмная по умолчанию.
    «Мир» задаёт те же переменные из своей игровой темы (worldTokens). */
 
 export const DS_FONT = {
@@ -23,9 +21,9 @@ export const DS_THEMES = {
   },
   ink: {
     isDark: true,
-    paper: '#14181C', card: '#1C2227', card2: '#242B32', ink: '#EEE7D7', ink2: '#BDB5A5', ink3: '#A29A8B',
-    rule: '#353D45', rule2: '#4D5660', ok: '#62B882', okInk: '#AEE3C1', okBg: '#1B3226', bad: '#E2806F', badInk: '#F4BCB2', badBg: '#3A221E', okBtn: '#2B7048', badBtn: '#A23E32',
-    gold: '#D8B25A', goldSoft: '#B8964A', sel: '#3A2B1D', selInk: '#F2DCBC', selRule: '#C98A55', blue: '#8FB3E0', shade: 'rgba(0,0,0,.45)', accent: '#C98A55',
+    paper: '#080E0D', card: '#111D19', card2: '#192B25', ink: '#F3F6EF', ink2: '#C1D2CA', ink3: '#A0B8AF',
+    rule: '#273C34', rule2: '#426256', ok: '#74EAB5', okInk: '#AEE3C1', okBg: '#1B3226', bad: '#E2806F', badInk: '#F4BCB2', badBg: '#3A221E', okBtn: '#2B7048', badBtn: '#A23E32',
+    gold: '#FFE09F', goldSoft: '#DAB877', sel: '#133A2E', selInk: '#CEFFEC', selRule: '#71DDB2', blue: '#ADC6FF', shade: 'rgba(0,0,0,.46)', accent: '#09684E',
   },
 };
 
@@ -117,14 +115,14 @@ export const appColors = (t) => ({
   blue: t.blue || t.selRule, blueDim: `color-mix(in srgb, ${t.blue || t.selRule} 14%, ${t.card})`, sel: t.sel, selText: t.selInk, selBorder: t.selRule,
 });
 
-/* Настройки обучения на устройстве: тёмная тема (по умолчанию светлая), музыка (по
+/* Настройки обучения на устройстве: тёмная тема (по умолчанию тёмная), музыка (по
    умолчанию выключена — в обучении нужна тишина), звуки ответов (по умолчанию включены).
    В «Мире» музыка своя и играет как раньше. */
 const store = {
   get: (k) => { try { return localStorage.getItem(k); } catch { return null; } },
   set: (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { /* приватный режим */ } },
 };
-export const learnDark = () => store.get('ems-learn-dark') === '1';
+export const learnDark = () => store.get('ems-learn-dark') !== '0';
 /* Оформление «Мира» запоминается на устройстве (ems-world-theme). Пока его не выбирали, «Мир»
    следует ночной теме из настроек: тёмная — «Ночная канцелярия», светлая — «Дневная». Смена
    темы в настройках переводит и «Мир», если выбранное там оформление другой яркости. */
@@ -137,7 +135,7 @@ export const worldThemeId = () => {
 };
 export const setWorldTheme = (id) => store.set('ems-world-theme', WORLD_IDS.includes(id) ? id : null);
 export const setLearnDark = (on) => {
-  store.set('ems-learn-dark', on ? '1' : null);
+  store.set('ems-learn-dark', on ? '1' : '0');
   const w = store.get('ems-world-theme');
   if (w && WORLD_LIGHT.includes(w) === !!on) store.set('ems-world-theme', null);
 };

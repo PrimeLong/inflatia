@@ -32,7 +32,7 @@ async function setup(page, { theme, account = true, learn = null }) {
       // знакомство с живой моделью уже показано: на снимках — свёрнутая модель
       localStorage.setItem('ems-model-intro', JSON.stringify(['supply-demand']));
       if (acc) localStorage.setItem('ems-account', JSON.stringify(a));
-      if (th === 'dark') localStorage.setItem('ems-learn-dark', '1');
+      localStorage.setItem('ems-learn-dark', th === 'dark' ? '1' : '0');
       if (!localStorage.getItem('ems-textbook-v1')) {
         const at = Date.now() - 86400000;
         localStorage.setItem('ems-textbook-v1', JSON.stringify({ learn: { lessons: Object.fromEntries(done.map((id) => [id, { at, runs: 1, best: 90 }])), ...extra } }));

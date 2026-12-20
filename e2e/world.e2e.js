@@ -742,12 +742,12 @@ test('«Мир» на компонентах дизайн-системы: тот
   const old = await world.locator('button.ems-btn').count();
   expect(old).toBeLessThanOrEqual(1);
   expect(await world.locator('.ds-btn, .ds-card, .ds-chip').count()).toBeGreaterThan(4);
-  // «Мир» по умолчанию светлый; основная кнопка на тёмном золоте — белый текст, читается
-  await expect(world).not.toHaveClass(/ds-dark/);
+  // «Мир» по умолчанию тёмный, у основной кнопки тёмный текст на мятном фоне
+  await expect(world).toHaveClass(/ds-dark/);
   const daily = world.getByTestId('daily-card');
   if (await daily.count()) {
     const c = await daily.locator('.ds-btn').first().evaluate((el) => getComputedStyle(el).color);
-    expect(c).toBe('rgb(255, 255, 255)');
+    expect(c).toBe('rgb(27, 18, 4)');
   }
   // приветствие — тот же знак и шрифт
   const p2 = await page.context().newPage();

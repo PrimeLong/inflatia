@@ -1,0 +1,75 @@
+/* Общие поверхности. Семантические цвета ответов, графиков и состояний живут в DS. */
+.ds[data-ds-theme=ink] {
+  --kx-accent:#9cffda;
+  --kx-wash:#174c3b;
+  --kx-ease:cubic-bezier(.19,.84,.16,1);
+  --u-ink:#9cffda;
+}
+.ds[data-ds-theme=ink].ds-page {
+  background:radial-gradient(ellipse 80% 420px at 60% -180px,#12413166,transparent),var(--ds-paper);
+}
+.ds[data-ds-theme=ink] :is(.ds-h1,.ds-h2,.ds-h3,.ds-topbar-title,.tbl-ch-title,.ln-switch-place) {
+  font-family:Arial,var(--ds-sans);letter-spacing:-.035em;text-wrap:balance;
+}
+.ds[data-ds-theme=ink] .ds-eyebrow {letter-spacing:.1em;color:var(--kx-accent);font:600 11px/1.4 var(--ds-mono);text-transform:uppercase}
+.ds[data-ds-theme=ink] .ds-card {border-width:1px;border-radius:20px;box-shadow:0 8px 26px #0002}
+.ds[data-ds-theme=ink] .ds-btn {text-transform:none;letter-spacing:0;border-radius:26px;font-weight:700;box-shadow:none}
+.ds[data-ds-theme=ink] .ds-btn:not(:disabled):not(.ds-btn--secondary,.ds-btn--ghost,.ds-btn--bad,.ds-btn--ok,.ds-btn--warm) {background:var(--kx-accent);color:#09241b}
+.ds[data-ds-theme=ink] .ds-btn--secondary:not(:disabled){background:var(--ds-card2);color:#cdfde9;box-shadow:inset 0 0 0 1px #426256}
+.ds[data-ds-theme=ink] .ds-nav {background:#0e1a16ed;border-top:1px solid #89cbb636;backdrop-filter:blur(20px);box-shadow:0 -5px 32px #02090650}
+.ds[data-ds-theme=ink] .ds-nav-in {gap:3px;padding-inline:5px}
+.ds[data-ds-theme=ink] .ds-nav-in button{color:#afc3ba;letter-spacing:0}
+.ds[data-ds-theme=ink] .ds-nav-in button[aria-current=page]{color:var(--kx-accent)}
+.ds[data-ds-theme=ink] .ds-nav-in button[aria-current=page]:before{border-radius:30px;background:#91ffce1f}
+.ds[data-ds-theme=ink] .ds-nav .ds-more {background:#11241d;border:1px solid #305046;box-shadow:0 16px 45px #0008}
+.ds[data-ds-theme=ink] .ln-bill {background:radial-gradient(ellipse at 100% 0%,color-mix(in srgb,var(--u) 22%,#10352c),transparent 64%),linear-gradient(125deg,#101f1b,#101916);border:1px solid #355047}
+.ds[data-ds-theme=ink] .ln-bill-in{padding:18px 20px 10px;gap:16px}
+.ds[data-ds-theme=ink] .ln-bill-in .ds-h2 {font:italic clamp(29px,4vw,39px)/1.1 Georgia,'Times New Roman',serif;letter-spacing:-.045em;margin:5px 0;overflow-wrap:anywhere}
+.ds[data-ds-theme=ink] .ln-bill-in>svg:last-child {filter:brightness(1.8) saturate(.72)}
+.ds[data-ds-theme=ink] .ln-bill-btns{padding:6px 20px 18px}
+.ds[data-ds-theme=ink] .ln-switch-plate{border:1px solid #315247;background:#11251e;box-shadow:0 6px 16px #0003}
+.ds[data-ds-theme=ink] .ln-token.cur {background:#123a2c;color:#a7ffda;border-color:#84e5bc;box-shadow:0 0 0 6px #78ffbc11,0 0 25px #55ffb22f}
+.ds[data-ds-theme=ink] .ln-token.cur:after{border-color:#82e7bf66}
+.ds[data-ds-theme=ink] .ln-stop-title:not(.locked){color:#e0f6ed}
+.ds[data-ds-theme=ink] .lesson-ui:not([data-skin]) .lesson-surface{border-radius:22px;border:1px solid #2a4238;background:linear-gradient(155deg,#13261f,#0e1815 60%);box-shadow:0 20px 55px #0002}
+.ds[data-ds-theme=ink] .lesson-ui:not([data-skin]) .ln-kind {background:#214c3d;color:#acffe1}
+.ds[data-ds-theme=ink] .lesson-ui:not([data-skin]) .ds-opt:not(.right,.wrong,[aria-pressed=true],.selected){box-shadow:none}
+.ds[data-ds-theme=ink] .tbl .tbl-chs {background:#101b18;border-radius:19px}
+.ds[data-ds-theme=ink] .tbl .tbl-head.book-hero{background:radial-gradient(ellipse at 84% -35%,#236549,transparent 70%),#10221c}
+.ds[data-ds-theme=ink] .tbl .tbl-title,.ds[data-ds-theme=ink] .tb-cover-title{font-family:Georgia,'Times New Roman',serif;font-style:italic;font-weight:400;font-size:clamp(31px,4vw,46px);letter-spacing:-.045em}
+.ds[data-ds-theme=ink] .tbl .tbl-ch:hover{background:#1c322a}
+.ds[data-ds-theme=ink] .tbl .tbl-ch-state{color:#a8d7bf}
+.ds[data-ds-theme=ink] .tbl .tbl-continue{border:1px solid #447362;background:#152d25;box-shadow:none}
+.ds[data-ds-theme=ink] .tbl .tbl-ch-prog>i{background:var(--kx-accent)}
+.ds[data-ds-theme=ink] .tb-body {line-height:1.65}
+.ds[data-ds-theme=ink] .tb-box{border-radius:14px}
+.ds[data-ds-theme=ink] .sh-head-card{background:radial-gradient(ellipse at 100% 0%,#4a3927,transparent 68%),#15211e}
+.ds[data-ds-theme=ink] .sh-bal{color:#ffe09f}
+.ds[data-ds-theme=ink] .rw-item{border-radius:18px;box-shadow:none}
+.ds[data-ds-theme=ink] .lg-hero{background:radial-gradient(ellipse at 50% -40%,#504178,transparent 80%),#171d22;border-radius:24px;border:1px solid #373947}
+.ds[data-ds-theme=ink] [data-testid=learn-profile] .ds-card:first-of-type{background:linear-gradient(125deg,#1c4337,#111d19)}
+.ds.ds-dark[data-ds-theme=world] .menu-mode{border-width:1px;border-radius:20px;box-shadow:0 12px 34px #0003}
+.ds.ds-dark[data-ds-theme=world] .menu-mode .ds-h3{font:italic 25px/1.2 Georgia,'Times New Roman',serif;letter-spacing:-.03em}
+@media(prefers-reduced-motion:no-preference){
+  .ds[data-ds-theme=ink] :is(.ds-btn,.ds-nav button,.tbl-ch,.rw-item,.ln-token),.ds.ds-dark .menu-mode{transition:background-color .28s,transform .32s cubic-bezier(.2,.86,.19,1),color .24s,box-shadow .3s}
+  .ds[data-ds-theme=ink] .ds-nav-in button[aria-current=page]>svg{animation:kx-select .45s var(--kx-ease)}
+  .ds[data-ds-theme=ink] :is(.sh-head-card,.lg-hero,.tbl-head,.tb-cover,.ln-bill-in,.ds-more){animation:kx-arrive .5s var(--kx-ease) both}
+  @supports(animation-timeline:view()){
+    .ds[data-ds-theme=ink] :is(.tbl-part,.rw-item,.ln-bill-in){animation:kx-arrive linear both;animation-timeline:view();animation-range:entry 0% entry 72px}
+  }
+}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+  .ds[data-ds-theme=ink] .ds-btn:not(:disabled):hover,.ds.ds-dark .menu-mode:hover{transform:translateY(-2px)}
+}
+@keyframes kx-select{from{transform:translateY(4px) scale(.72)}60%{transform:translateY(-2px) scale(1.08)}}
+@keyframes kx-arrive{from{opacity:.3;translate:0 10px}to{opacity:1;translate:0 0}}
+.ds.ds-dark[data-ds-theme=world] .menu-title {font-family:Arial,var(--ds-sans);letter-spacing:-.035em}
+.ds[data-ds-theme=ink] .ds-card.ln-bill{padding:0}
+.ds[data-ds-theme=ink] .ln-bill .ln-bill-in .ds-h2 {color:#a6f9d8!important}
+.ds[data-ds-theme=ink] .ln-bill-in .kx-division{width:clamp(64px,24vw,116px);height:auto;filter:drop-shadow(0 0 16px #33df9c33)}
+.ds[data-ds-theme=ink] .ln-bill-in> :last-child{flex-shrink:0}
+@media(max-width:410px){
+  .ds[data-ds-theme=ink] .ln-bill-in{gap:8px;padding-inline:13px}
+  .ds[data-ds-theme=ink] .ln-bill-in> :last-child{max-width:21vw}
+  .ds[data-ds-theme=ink] .ln-bill-in .ds-h2{font-size:26px}
+}

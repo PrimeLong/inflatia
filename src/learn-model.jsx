@@ -23,7 +23,6 @@ import {
   FACTOR_STEPS, FACTOR_WORDS, CEILING_STEPS, ELASTIC_STEPS,
 } from './learn/model.js';
 
-export { MODEL_CSS } from './learn-styles.js';
 
 /* ------------------------------ УЛИЦА ------------------------------
    Улица у «Торговой»: вход в метро, «Зерно» посередине и две соседние кофейни (на рынке их
@@ -564,7 +563,6 @@ export { ModelThumb } from './learn-model-thumb.jsx';
    стрелка цены или количества, люди на улице); неверное — домино падает с этого места, под
    цепочкой разбор, почему звено не следует из предыдущего, и ученик продолжает с верного места.
    Когда цепочка собрана, задание проверяется само (onSubmit). */
-export { DOMINO_CSS } from './learn-styles.js';
 // сцена «Домино»: что сделали звенья, выложенные до сих пор
 function dominoScene(inst, placed) {
   const effects = placed.flatMap((k) => (inst.deck.find((c) => c.key === k) || {}).effects || []);

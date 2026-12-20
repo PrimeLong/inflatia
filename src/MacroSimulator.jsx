@@ -40,15 +40,15 @@ export { Audio };
 
 export const THEMES = {
   ink: { id: 'ink', name: 'Ночная канцелярия', dark: true, colors: {
-    bg: '#0B0F17', bgVignette: '#0E1420', panel: '#161D2B', panelAlt: '#1B2333', panelRaised: '#202B41',
-    border: '#28324A', borderStrong: '#3D4C6B', hairline: '#1F2A3D',
-    text: '#E8E6DD', muted: '#A3AABB', faint: '#9199AC',
+    bg: '#080E0D', bgVignette: '#0E201A', panel: '#111D19', panelAlt: '#172720', panelRaised: '#20372E',
+    border: '#273C34', borderStrong: '#426256', hairline: '#20352E',
+    text: '#F3F6EF', muted: '#C1D2CA', faint: '#A0B8AF',
     paper: '#EDE7D6', paperText: '#22261D', paperMuted: '#6B6754', paperRule: '#C9BFA0',
-    gold: '#C9A227', goldSoft: '#E8C766', goldDim: 'rgba(201,162,39,0.14)', ink: '#1B1204',
-    teal: '#5AAE93', tealDim: 'rgba(90,174,147,0.14)',
+    gold: '#9CFFDA', goldSoft: '#B9FFE4', goldDim: 'rgba(156,255,218,0.14)', ink: '#1B1204',
+    teal: '#59C7AD', tealDim: 'rgba(89,199,173,0.14)',
     rust: '#E07A5F', rustDim: 'rgba(224,122,95,0.14)',
     blue: '#7C9DC6', blueDim: 'rgba(124,157,198,0.14)',
-    sel: '#2E3B57', selText: '#F4F1E6', selBorder: '#56668A' } },
+    sel: '#164738', selText: '#EEFFF7', selBorder: '#62BE9B' } },
   slate: { id: 'slate', name: 'Холодный кабинет', dark: true, colors: {
     bg: '#0A1014', bgVignette: '#0C151B', panel: '#13202A', panelAlt: '#182833', panelRaised: '#1E3240',
     border: '#24404F', borderStrong: '#365C70', hairline: '#1B2E3A',

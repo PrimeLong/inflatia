@@ -1,9 +1,5 @@
-/* СТИЛИ УЧЕБНИКА, ЗАДАНИЙ И ЖИВОЙ МОДЕЛИ — отдельным лёгким файлом (docs/mechanics.md, «Приветствие и загрузка»).
-   Вкладка обучения вставляет их в страницу сразу (так было и раньше: порядок правил важен), а сами экраны —
-   учебник (src/textbook.jsx), задания урока (src/learn-play.jsx), модель и «Домино» (src/learn-model.jsx) — грузятся,
-   когда их открывают. Раньше строка стилей жила в файле экрана, и ради неё до появления Пути грузился весь экран
-   с формулами и графиками. */
-export const TEXTBOOK_CSS = `
+/* Стили учебника и упражнений загружаются с обучением. */
+/* TEXTBOOK */
   .tb-to-top { position: fixed; right: 12px; bottom: calc(24px + env(safe-area-inset-bottom)); z-index: 30; width: 46px; height: 46px; display: inline-flex; align-items: center; justify-content: center;
     padding: 0; border-radius: 50%; border: 1px solid var(--ds-rule2, var(--c-border)); background: var(--ds-card, var(--c-panel)); color: var(--u-ink, var(--c-gold-soft)); box-shadow: 0 4px 14px var(--ds-shade, rgba(0,0,0,.18)); cursor: pointer; }
   .tb-sticky-top .ds-topbar-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -484,9 +480,7 @@ export const TEXTBOOK_CSS = `
   @media (prefers-reduced-motion: reduce) {
     .tbl .tbl-chs .tbl-ch, .tb-reader-chapter .tb-secnav-row { transition: none; }
   }
-`;
-
-export const PLAY_CSS = `
+/* PLAY */
   /* график мини-игры — сцена «Разбора графика» (src/graph-stage.jsx); на телефоне не выше трети экрана */
   .lp-game-graph { position: relative; }
   .lp-game-graph svg { display: block; width: 100%; height: auto; max-width: 520px; max-height: 36vh; margin: 0 auto; overflow: visible; }
@@ -674,9 +668,7 @@ export const PLAY_CSS = `
   .lp-ticker svg { width: 100%; height: 30px; display: block; }
   .lp-bubble { position: relative; background: var(--ds-card); border: 1px solid var(--ds-rule2); border-radius: 4px; padding: 14px 16px; font-size: 17.5px; line-height: 1.5; margin-top: 12px; }
   @media (prefers-reduced-motion: reduce) { .lp-word, .lp-timer > span { transition: none !important; } .lp-word.in, .lp-word-def.open { animation: none !important; } .lp-word-out { display: none; } .lp-combo, .lp-effect, .lp-pop { animation: none !important; } }
-`;
-
-export const MODEL_CSS = `
+/* MODEL */
   .lm-street { width: 100%; display: block; margin: 4px 0 8px; border: 1px solid var(--ds-rule2); border-radius: 4px; background: var(--ds-card); }
   .lm-street text { font-family: var(--ds-head); }
   .lm-chart { width: 100%; max-width: 380px; display: block; margin: 4px auto 6px; }
@@ -771,9 +763,7 @@ export const MODEL_CSS = `
   .ln-fold-bar i { display: block; height: 100%; background: var(--u); border-radius: 99px; }
   @media (prefers-reduced-motion: reduce) { .lm-pulse, .lm-panel, .lm-chip-note { animation: none !important; } .lm-ring .fg { transition: none; } }
   @media (prefers-reduced-motion: reduce) { .lm-line { animation: none !important; stroke-dashoffset: 0 !important; } }
-`;
-
-export const DOMINO_CSS = `
+/* DOMINO */
   /* сцена «Домино» прилипает к верху: выкладывая звенья внизу, ученик видит, что они делают */
   .lm-scene { position: sticky; top: 0; z-index: 1; background: var(--ds-paper); padding-bottom: 2px; }
   .lm-scene .lm-chart { max-width: 290px; margin-bottom: 0; }
@@ -816,4 +806,3 @@ export const DOMINO_CSS = `
     .lm-dom > .lm-chain { margin-top: 0; }
     .lm-dom > .lm-deck { justify-content: flex-start; }
   }
-`;

@@ -16,7 +16,7 @@ function Skyline({ trips }) {
     <path d="M0 72H360" stroke="#8cd5be" strokeDasharray="10 8" opacity=".5"/>
     {trips.map((n,i)=>Array.from({length:n},(_,j)=>
       <g key={i+'-'+j} className="ct-bus" transform={`translate(${i ? 190+j*54 : 170-j*54} 44) scale(${i ? 1 : -1} 1)`}>
-        <rect width="46" height="18" rx="4" fill={i ? '#ffcf89' : '#60efc0'}/>
+        <rect width="46" height="18" rx="4" fill={i ? '#c5b7ff' : '#60efc0'}/>
         <path d="M3 7h29m3 0h9" stroke="#113339" strokeWidth="8"/>
         <path d="M10 3v8m8-8v8m8-8v8" stroke="#59938b"/>
         {[9,37].map(x=><circle key={x} cx={x} cy="18" r="4" fill="#091d1a" stroke="#aac5bd"/>)}
@@ -34,13 +34,14 @@ export default function Cartel() {
     <Skyline trips={[a+2,b+2]} />
     <div className="ct-grid">{[a,b].map((value,i)=>
       <div className="ct-panel" key={i} role="group" aria-label={names[i]}>
-        <div>{names[i]}</div>
+        <div>{names[i]}{(a || b) ? <span className="ct-gain">{(i ? y : x) > 80 ? '+' : ''}{(i ? y : x) - 80} кр.</span> : null}</div>
         <div className="ct-switch">{[0,1].map(n=>
           <button key={n} type="button" aria-pressed={value===n} onClick={()=>set(i ? [a,n] : [n,b])}>{n+2} рейса</button>)}</div>
-        <div className="ct-score">{i ? y : x} кр.</div>
+        <div key={i ? y : x} className="ct-score">{i ? y : x} кр.</div>
       </div>)}</div>
     <div aria-live="polite" aria-atomic="true">
       <div className="ct-total">Прибыль за день <strong>{x} + {y} = {x+y} кр.</strong></div>
+      <div className="ct-bar" aria-hidden="true"><i style={{ width: x / 1.6 + '%' }} /><i style={{ width: y / 1.6 + '%' }} /></div>
       {a!==b ? `${solo} получает на 30 крон больше, а соперник теряет 40. Добавьте третий рейс второму перевозчику. Сможет ли он вернуть часть потерь?`
         : a ? 'Оба получают по 60 вместо 80. Но если кто-то один уберёт рейс, его прибыль упадёт до 40. Это равновесие Нэша.'
         : 'Оба ограничили расписание двумя рейсами. Попробуйте добавить рейс только Тимуру. Что будет с общей прибылью?'}

@@ -38,12 +38,12 @@ import { StreakFlame } from './learn-flame.jsx';
 import { saveResume, dropResume } from './learn/resume.js';
 import { Mascot } from './mascot.jsx';
 import { markTerms, termTitle, termText, termFormula, isWorldTerm } from './learn/terms.js';
-import { PLAY_CSS, CurveEx, PriceEx, PointEx, TilesEx, TimerBar, GameRound, WalletRound, WordDeck } from './learn-play.jsx';
+import { CurveEx, PriceEx, PointEx, TilesEx, TimerBar, GameRound, WalletRound, WordDeck } from './learn-play.jsx';
 import { CalcPad, CalcReveal } from './calc-pad.jsx';
 import { DataView, PICK_HINT } from './learn-data.jsx';
 import { itemText } from './learn/data.js';
 import { Feed, FEED_CSS } from './learn-feed.jsx';
-import { DiscoverDay, MODEL_CSS, DOMINO_CSS, DominoEx } from './learn-model.jsx';
+import { DiscoverDay, DominoEx } from './learn-model.jsx';
 import { partsOfLesson } from './learn/model.js';
 import { callbackFor } from './learn/callbacks.js';
 import { symbolsOf } from './textbook/symbols.js';
@@ -1257,7 +1257,7 @@ function Runner({ run, learn, update, onClose, onOpenBook, hidden, guest = false
   return (
     <DsRoot theme={skin ? skinTheme(skin) : dsThemeId()} accent={color} className={`ln-overlay lesson-ui${skin ? ' sk-on' : ''}`} data-testid="lesson" data-mode={run.mode} data-diamond={diamond ? 'true' : undefined} role="dialog" aria-label={title}
       data-peek={peek && prevShot && stage !== 'done' ? 'true' : undefined} data-skin={skin ? skin.key : undefined} style={{ ...(skin ? skinVars(skin) : null), display: hidden ? 'none' : undefined }}>
-      <ArtStyle /><style>{CSS + PLAY_CSS + FEED_CSS + REPORT_CSS + MODEL_CSS + DOMINO_CSS + (sketch ? SKETCH_CSS : '') + (skin ? SKIN_CSS : '')}</style>
+      <ArtStyle /><style>{CSS + FEED_CSS + REPORT_CSS + (sketch ? SKETCH_CSS : '') + (skin ? SKIN_CSS : '')}</style>
       {skin && <LessonSkin id={skin.id} />}
       <h1 className="ds-sr">{title}</h1>
       <div className="ln-head" ref={headRef}>

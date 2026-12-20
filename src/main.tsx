@@ -15,6 +15,7 @@ import '@fontsource/pt-sans/400-italic.css';
 import '@fontsource/pt-mono/400.css';
 import '@fontsource/fragment-mono/400.css';
 import './index.css';
+import './kinetic-system.css';
 import './winter-decor.css';
 import App from './App.jsx';
 import { installCrashHandlers } from './lib/crash.js';

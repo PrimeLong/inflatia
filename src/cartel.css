@@ -26,3 +26,17 @@
   .ct .ct-switch button{transition:background .2s,color .2s}
   @keyframes ct-arrive{from{opacity:0;translate:0 -8px}}
 }
+.ct .ct-gain{font-size:13px;display:inline-block;margin-left:6px;color:var(--bus);font-weight:500}
+.ct .ct-bar{height:8px;display:flex;overflow:hidden;background:#ffffff14;border-radius:12px;margin:10px 0 14px}
+.ct .ct-bar i{background:#78efca}
+.ct .ct-bar i+i{background:#c5b7ff}
+.ct .ct-panel:last-child{--bus:#c5b7ff}
+.ct .ct-panel{background:linear-gradient(145deg,#18332a,#0f201b)}
+.ct .ct-panel:last-child{background:linear-gradient(145deg,#262638,#171822)}
+.ct .ct-title{font:italic 30px/1.15 Georgia,'Times New Roman',serif;color:#9cffda;letter-spacing:-.04em;margin-top:6px}
+.ct .ct-score{font-variant-numeric:tabular-nums}
+.ct .ct-switch button:active{transform:scale(.96)}
+@media(prefers-reduced-motion:no-preference){
+  .ct .ct-bar i{transition:width .55s cubic-bezier(.19,.84,.16,1)}
+  .ct .ct-score{animation:ct-arrive .32s ease-out}
+}
