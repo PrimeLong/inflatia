@@ -442,7 +442,7 @@ export function MainMenu({ theme, setTheme, onNewGame, onNetwork, onTutorial, on
       <div style={{ maxWidth: 760, width: '100%', margin: 'auto 0' }}>
         <MenuTicker />
         {/* шапка: печать, название и одна строка о том, что это */}
-        <div className="ems-fade-in" style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 26 }}>
+        <div className="ems-fade-in world-cover" style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 26 }}>
           <InflatiaMark size={54} title={null} />
           <div style={{ minWidth: 0, flex: 1 }}>
             <h1 className="ds-h1 menu-title" data-testid="brand">Инфляция</h1>

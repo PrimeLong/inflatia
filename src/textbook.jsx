@@ -52,6 +52,7 @@ const APPENDIX_BY_ID = Object.fromEntries(APPENDICES.map((a) => [a.id, a]));
 const fmtNum = (v) => String(Math.round(v * 1000) / 1000).replace('.', ',').replace('-', '−');
 
 import './learn-styles.css';
+import './library-studio.css';
 
 
 /* ------------------------------ СХЕМЫ ------------------------------ */
@@ -1419,7 +1420,7 @@ function ChapterBody({ id, ctx }) {
   const secs = sectionProgress(ctx.progress, id);
   const auto = secs.total > 0 && secs.done === secs.total;
   return (
-    <div className={ctx.embedded ? 'tb-reader-chapter' : undefined} style={{ '--book-accent': placeOf(id).color }} data-testid="chapter" data-chapter={id}>
+    <div className={ctx.embedded ? 'tb-reader-chapter' : undefined} style={{ '--book-accent': placeOf(id).color }} data-testid="chapter" data-chapter={id} data-path-level={ctx.embedded ? lvl?.id : undefined}>
       <PageNav ctx={ctx} />
       {ctx.embedded ? <ChapterCover id={id} ctx={ctx} lvl={lvl} read={read} /> : (<>
         <div style={{ fontSize: 12, color: COLOR.faint, letterSpacing: '.06em', textTransform: 'uppercase' }}>
@@ -2047,7 +2048,12 @@ function LearnToc({ ctx }) {
   return (
     <div data-testid="textbook" className="tbl">
       <div className="tbl-head book-hero">
-        <h1 className="tbl-title"><BookOpen size={28} aria-hidden="true" />Оглавление</h1>
+        <div className="library-cover">
+          <div>
+            <h1 className="tbl-title">Оглавление</h1>
+          </div>
+          <div className="library-art" aria-hidden="true" />
+        </div>
         <div className="book-search">
           <Search size={19} aria-hidden="true" />
           <input type="search" aria-label="Поиск по главам и разделам" placeholder="Найти главу или раздел" value={value}
@@ -2073,7 +2079,7 @@ function LearnToc({ ctx }) {
       {/* главы — по уровням курса и в его порядке: глава учебника и юнит Пути — одно место */}
       <div className="tbl-parts">
         {TOC_LEVELS.map((lv) => (
-          <section key={lv.id} className={`tbl-part${ctx.levelOpen(lv.id) ? '' : ' locked'}`} data-testid="tb-level-group" data-level={lv.id} data-locked={ctx.levelOpen(lv.id) ? undefined : 'true'}>
+          <section key={lv.id} className={`tbl-part${ctx.levelOpen(lv.id) ? '' : ' locked'}`} data-testid="tb-level-group" data-level={lv.id} data-path-level={lv.id} data-locked={ctx.levelOpen(lv.id) ? undefined : 'true'}>
             <h2 className="tbl-part-title lv" style={{ '--u': (placeOf((lv.chapters[0] || {}).id) || {}).color }}><span className="tbl-part-k" aria-hidden="true">{!ctx.levelOpen(lv.id) ? <Lock size={16} /> : <b>{lv.no}</b>}</span><span className="tbl-sep">Уровень {lv.no} · </span>{lv.title}</h2>
             <div className="tbl-level-text">{ctx.levelOpen(lv.id) ? lv.text : 'Откроется, когда вы дойдёте до этого уровня на Пути.'}</div>
             <div className="tbl-chs">
@@ -2523,7 +2529,7 @@ export function TextbookScreen({ onBack, onExit = null, resume = false, startPag
         {/* верхняя панель с «назад» прилипает к верху: из длинной темы не нужно листать наверх */}
         <div className="tb-sticky-top" data-testid="tb-topbar">
           <TopBar back={canBack ? <IconButton label="Назад" icon={ArrowLeft} data-nav="back" onClick={onBackTap} /> : null}
-            title={<><span className="ds-eyebrow" style={{ display: 'block' }}>Учебник</span>{cur.kind === 'toc' ? 'Оглавление' : pageTitle(cur)}</>}
+            title={cur.kind === 'toc' ? 'Учебник' : <><span className="ds-eyebrow" style={{ display: 'block' }}>Учебник</span>{pageTitle(cur)}</>}
             right={<><ToTop key={cur.kind + (cur.id || '')} inHeader />{reportSlot ? reportSlot(cur) : null}</>} />
         </div>
         {pages}

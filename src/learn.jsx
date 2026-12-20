@@ -56,6 +56,7 @@ import { useHistoryLayer } from './lib/route.js';
 import { scheduleWarmup } from './lib/warmup.js';
 import { ArtStyle, Guilloche, Rosette, Chest, Engraving, EngravingG, useReducedMotion, useWide, useMedia } from './ds-art.jsx';
 import { CourseHero } from './kinetic.jsx';
+import './route-studio.css';
 import './level-art.css';
 import { placeOf, DIAMOND_COLOR, dsThemeId } from './ds-tokens.js';
 import { countryPath, RIVER, curveTo } from './lib/mapgeo.js';
@@ -81,40 +82,7 @@ export const CSS = `
   .ln-wrap { max-width: 560px; margin: 0 auto; }
   .ln-path-wide { max-width: 1120px; display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 28px; align-items: start; }
   .ln-path-side { position: sticky; top: 12px; max-height: calc(100vh - 110px); overflow: auto; padding-bottom: 8px; }
-  .ln-stats { display: flex; gap: 6px; padding: 2px 0 12px; }
-  .ln-stat { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 5px; padding: 7px 4px; border: 1px solid var(--ds-rule2); border-radius: 3px;
-    background: var(--ds-card); font: 700 15px var(--ds-mono); white-space: nowrap; box-shadow: inset 0 0 0 2px var(--ds-card), inset 0 0 0 3px var(--ds-rule); }
-  .ln-stat small { font: 12px var(--ds-sans); color: var(--ds-ink3); letter-spacing: .04em; }
-  /* уровень знаний: медальон с числом и кольцом прогресса уровня курса, справа — уровень курса и точки уровней */
-  .ln-grade { display: flex; align-items: center; gap: 14px; margin: -4px 0 14px; padding: 12px 16px 12px 12px; border-radius: 22px; border: 1px solid color-mix(in srgb, var(--u) 26%, var(--ds-rule));
-    background: radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--u) 14%, var(--ds-card)), var(--ds-card) 62%); box-shadow: 0 14px 30px -24px color-mix(in srgb, var(--u) 70%, #000), 0 2px 0 color-mix(in srgb, var(--u) 18%, var(--ds-rule)); }
-  .ln-know { position: relative; flex: none; width: 76px; height: 76px; display: grid; place-items: center; }
-  .ln-know svg { position: absolute; inset: 0; }
-  .ln-know-ring { transition: stroke-dasharray .9s cubic-bezier(.2, .9, .3, 1); }
-  .ln-know b { position: relative; font: 800 30px/1 var(--ds-head); font-variant-numeric: tabular-nums; color: var(--u-ink); letter-spacing: -.02em; }
-  .ds-dark .ln-know b { color: color-mix(in srgb, var(--u) 45%, #fff); }
-  .ln-know::before { content: ''; position: absolute; inset: 11px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, var(--ds-card), color-mix(in srgb, var(--u) 10%, var(--ds-card)));
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--u) 20%, transparent); }
-  .ln-know.up { animation: ln-know-hop .7s cubic-bezier(.3, 1.6, .5, 1) .25s backwards; }
-  @keyframes ln-know-hop { 0% { transform: scale(.85) } 60% { transform: scale(1.08) } 100% { transform: none } }
-  .ln-know-plus { position: absolute; right: -6px; top: -4px; font: 800 13px/1 var(--ds-sans); font-style: normal; color: #fff; background: var(--ds-ok, #2E7D32); padding: 4px 7px; border-radius: 999px;
-    box-shadow: 0 4px 10px -4px rgba(0,0,0,.4); animation: ln-know-plus 2.6s ease-out .4s both; }
-  @keyframes ln-know-plus { 0% { opacity: 0; transform: translateY(8px) scale(.6) } 15% { opacity: 1; transform: translateY(0) scale(1.1) } 25% { transform: none } 80% { opacity: 1 } 100% { opacity: 0; transform: translateY(-10px) } }
-  .ln-grade-word { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
-  .ln-grade-word b { font: 700 17px/1.2 var(--ds-head); }
-  .ln-grade-word small { font: 13.5px/1.35 var(--ds-sans); color: var(--ds-ink2); }
-  .ln-know-steps { display: flex; gap: 5px; margin-top: 5px; }
-  .ln-know-steps i { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font: 700 12px/1 var(--ds-mono); font-style: normal; color: var(--ds-ink3);
-    background: var(--ds-card2); box-shadow: inset 0 0 0 1px var(--ds-rule2); }
-  .ln-know-steps i.past { color: #fff; background: color-mix(in srgb, var(--u) 70%, var(--ds-card)); box-shadow: none; }
-  .ln-know-steps i.on { color: var(--u-ink); background: color-mix(in srgb, var(--u) 16%, var(--ds-card)); box-shadow: inset 0 0 0 2px var(--u); }
-  .ds-dark .ln-know-steps i.on { color: color-mix(in srgb, var(--u) 45%, #fff); }
-  /* телефон: карточка ниже — карта Пути не уезжает под нижнюю панель */
-  @media (max-width: 560px) {
-    .ln-grade { padding: 10px 12px 10px 10px; gap: 12px; margin-bottom: 12px; }
-    .ln-grade-word b { font-size: 16px; }
-  }
-  @media (prefers-reduced-motion: reduce) { .ln-know.up, .ln-know-plus { animation: none; } .ln-know-plus { display: none; } .ln-know-ring { transition: none; } }
+
   .ln-streak.on { background: color-mix(in srgb, var(--ds-bad) 12%, var(--ds-card)); border-color: color-mix(in srgb, var(--ds-bad) 55%, var(--ds-rule2)); color: var(--ds-bad); }
   .ln-streak.on small { color: inherit; }
   .ln-streak.wait { border-style: dashed; color: var(--ds-ink3); }
@@ -248,89 +216,6 @@ export const CSS = `
   @media (min-width: 1024px) { .ln-to-map { right: max(16px, calc(50vw - 560px)); } }
   /* над вкладками звучит книга — кнопка поднимается над её мини-проигрывателем */
   html[data-book-dock] .ln-to-map { bottom: calc(160px + env(safe-area-inset-bottom)); }
-  .ln-route { position: relative; margin: 0 auto; }
-  /* телефон уже 340 px (320 px — старые и маленькие): дорога чуть мельче, чтобы не вылезать за экран */
-  @media (max-width: 340px) { .ln-route { zoom: .9; } }
-  .ln-route > svg { position: absolute; inset: 0; pointer-events: none; }
-  /* остановка — жетон в точке дороги; подпись — сбоку, на высоте жетона (docs/mechanics.md, «Навигация»):
-     там дорога проходит внутри круга, и подпись её не задевает */
-  .ln-stop { position: absolute; width: 62px; margin-left: -31px; display: flex; flex-direction: column; align-items: center; }
-  .ln-stop.ln-stop-chest { width: 170px; margin-left: -85px; gap: 4px; }
-  /* остановка Пути — объёмная монета: снизу кромка темнее, нажатие опускает её */
-  .ln-token { position: relative; width: 62px; height: 62px; border-radius: 50%; border: 3px solid var(--ds-rule2); background: var(--ds-card); color: var(--ds-ink2); cursor: pointer;
-    display: flex; align-items: center; justify-content: center; box-shadow: 0 5px 0 var(--ds-rule2); margin-bottom: 5px; transition: transform .08s, box-shadow .08s; }
-  /* наведение — подсветка без движения (пункт владельца 24.11, п. 9: «можно наводиться на задание, и анимация будет
-     проигрываться постоянно и неестественно»): покачивание значка запускалось заново при каждом входе курсора, а у края
-     остановки — снова и снова. Теперь значок не двигается, остановка мягко светлеет и получает кольцо */
-  .ln-token:not(.locked) { transition: transform .08s, box-shadow .08s, filter .18s ease, outline-color .18s ease; outline: 3px solid transparent; outline-offset: 3px; }
-  .ln-token:not(.locked):hover { filter: brightness(1.05); outline-color: color-mix(in srgb, var(--u, var(--ds-accent)) 28%, transparent); }
-  .ln-token:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--ds-rule2); }
-  .ln-token.done { background: var(--u); color: #fff; border-color: color-mix(in srgb, var(--u) 82%, #fff); box-shadow: 0 5px 0 color-mix(in srgb, var(--u) 68%, #000); }
-  .ln-token.done:active { box-shadow: 0 1px 0 color-mix(in srgb, var(--u) 68%, #000); }
-  .ln-token.locked { border-style: dashed; color: var(--ds-ink3); box-shadow: none; background: var(--ds-card2); }
-  /* пропущенный «Слушай»: открыт, но не пройден — пунктир цвета юнита */
-  .ln-token.skipped { border-style: dashed; border-color: color-mix(in srgb, var(--u) 60%, var(--ds-rule2)); color: var(--u-ink); }
-  .ln-token.cur { border-color: var(--u); border-width: 3px; color: var(--u-ink); box-shadow: 0 5px 0 color-mix(in srgb, var(--u) 45%, var(--ds-rule2)); }
-  .ln-token.cur::after { content: ''; position: absolute; inset: -9px; border-radius: 50%; border: 3px solid color-mix(in srgb, var(--u) 55%, transparent); animation: ds-ring 1.8s ease-out infinite; pointer-events: none; }
-  /* пройдено — золотая отметка (не красная: красный читается как ошибка) */
-  .ln-seal { position: absolute; right: -5px; bottom: -5px; width: 25px; height: 25px; border-radius: 50%; background: var(--ds-gold-soft); color: #3A2600; display: flex; align-items: center; justify-content: center;
-    box-shadow: 0 0 0 2.5px var(--ds-paper); transform: rotate(-12deg); }
-  /* урок, взятый на алмазном уровне: гранёный камень вместо цвета юнита */
-  .ln-token.diamond { background: linear-gradient(135deg, #FFC2D2 0%, #E5527B 45%, #B3123F 62%, #7A0C2B 100%); border-color: #FFD6E1;
-    box-shadow: 0 5px 0 #7A0C2B, 0 6px 14px rgba(179,18,63,.35); }
-  .ln-seal.diamond { background: #B3123F; color: #fff; }
-  .ln-pin { position: absolute; top: -30px; left: 50%; transform: translateX(-50%); white-space: nowrap; font: 700 12px/1 var(--ds-sans); letter-spacing: .08em; text-transform: uppercase;
-    color: #fff; background: var(--u); padding: 6px 10px 5px; border-radius: 10px; box-shadow: 0 2px 0 color-mix(in srgb, var(--u) 68%, #000); }
-  .ln-pin.rec { background: var(--ds-gold); color: var(--ds-card); animation: ln-bob 2.8s ease-in-out infinite; }
-  @keyframes ln-bob { 0%, 100% { transform: translateX(-50%) translateY(0) } 50% { transform: translateX(-50%) translateY(-3px) } }
-  /* счётчики наверху Пути: изменилось число — оно коротко подпрыгивает */
-  .ln-bump { display: inline-block; animation: ln-bump .45s cubic-bezier(.3,1.6,.5,1); }
-  @keyframes ln-bump { 0% { transform: scale(1) } 35% { transform: scale(1.3); color: var(--u-ink) } 100% { transform: scale(1) } }
-  .ln-stat { transition: border-color .2s, background-color .2s; }
-  .ln-pin.rec::after { border-top-color: var(--ds-gold); }
-  .ln-chest { display: flex; flex-direction: column; align-items: center; gap: 4px; background: none; border: none; color: inherit; cursor: pointer; font: 700 13.5px/1.25 var(--ds-head); }
-  .ln-chest-art { display: inline-flex; filter: drop-shadow(0 2px 2px var(--ds-shade)); transition: transform .15s; }
-  .ln-chest:hover .ln-chest-art { transform: translateY(-2px) rotate(-2deg); }
-  .ln-chest[data-opened="false"] .ln-chest-art { animation: ln-chest-wiggle 2.8s ease-in-out infinite; }
-  @keyframes ln-chest-wiggle { 0%, 82%, 100% { transform: none; } 86% { transform: rotate(-5deg); } 90% { transform: rotate(4deg); } 94% { transform: rotate(-2deg); } }
-  @media (prefers-reduced-motion: reduce) { .ln-chest[data-opened="false"] .ln-chest-art { animation: none; } }
-  .ln-pin::after { content: ''; position: absolute; left: 50%; bottom: -5px; margin-left: -5px; border: 5px solid transparent; border-bottom: 0; border-top-color: var(--u); }
-  .ln-stop-title { position: absolute; top: 31px; transform: translateY(-50%); width: max-content; max-width: var(--tw, 150px); background: none; border: none; padding: 2px 4px;
-    font: 700 13.5px/1.25 var(--ds-head); cursor: pointer; color: var(--ds-ink); }
-  .ln-stop-title.side-l { right: calc(100% + 8px); text-align: right; }
-  .ln-stop-title.side-r { left: calc(100% + 8px); text-align: left; }
-  /* особые уроки дороги: «Персоналии» — портретная рамка цвета чернил, «Чтение» — пергамент, «Работа над
-     ошибками» — красная, с меткой «сначала ошибки»; квадратные со скруглением — видно, что это не урок юнита */
-  .ln-token.ln-extra { border-radius: 22px; --x: #3E6FA8; border-color: color-mix(in srgb, var(--x) 55%, var(--ds-rule2)); color: var(--x);
-    background: color-mix(in srgb, var(--x) 9%, var(--ds-card)); box-shadow: 0 5px 0 color-mix(in srgb, var(--x) 35%, var(--ds-rule2)); }
-  .ln-token.ln-extra.read { --x: #8A5A2B; }
-  .ln-token.ln-extra.graph { --x: #2459A6; }
-  .ln-token.ln-extra.draw { --x: #0E7A72; }
-  .ln-graph-btn { display: inline-flex; align-items: center; gap: 7px; padding: 8px 14px; border-radius: 999px; cursor: pointer;
-    border: 1.5px solid color-mix(in srgb, #2459A6 45%, var(--ds-rule2)); background: color-mix(in srgb, #2459A6 8%, var(--ds-card)); color: var(--ds-ink);
-    font: 700 14px var(--ds-sans); transition: transform .15s, background .2s; }
-  .ln-graph-btn:hover { background: color-mix(in srgb, #2459A6 14%, var(--ds-card)); }
-  .ln-graph-btn svg { color: #2459A6; }
-  .ds-dark .ln-graph-btn svg { color: #8DB6F2; }
-  .ln-token.ln-extra.fix { --x: var(--ds-bad); border-width: 3px; }
-  .ln-token.ln-extra.fix::after { content: ''; position: absolute; inset: -9px; border-radius: 26px; border: 3px solid color-mix(in srgb, var(--ds-bad) 55%, transparent); animation: ds-ring 1.8s ease-out infinite; pointer-events: none; }
-  .ds-dark .ln-token.ln-extra { color: color-mix(in srgb, var(--x) 55%, #fff); }
-  .ln-token.ln-extra.done { background: var(--x); color: #fff; border-color: color-mix(in srgb, var(--x) 80%, #fff); box-shadow: 0 5px 0 color-mix(in srgb, var(--x) 65%, #000); }
-  /* особый урок на алмаз — тот же гранёный камень и обводка, что у урока на алмазном уровне (пункт владельца 09.11) */
-  .ln-token.ln-extra.diamond { background: linear-gradient(135deg, #FFC2D2 0%, #E5527B 45%, #B3123F 62%, #7A0C2B 100%); border-color: #FFD6E1; color: #fff;
-    box-shadow: 0 5px 0 #7A0C2B, 0 6px 14px rgba(179,18,63,.35); }
-  .ln-token.ln-extra.locked { border-style: dashed; color: var(--ds-ink3); background: var(--ds-card2); box-shadow: none; }
-  .ln-token.ln-extra:not(.locked):hover { filter: brightness(1.04); }
-  .ds .nw { white-space: nowrap; }
-  .ln-ticket-meta { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 10px; font-size: 14px; }
-  .ln-ticket-meta > span { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
-  .ln-extra-title small { display: block; font: 700 12px var(--ds-sans); letter-spacing: .06em; text-transform: uppercase; color: var(--ds-ink2); margin-bottom: 1px; }
-  .ln-fix-count { position: absolute; top: -8px; right: -8px; min-width: 24px; height: 24px; padding: 0 6px; border-radius: 12px; display: grid; place-items: center;
-    background: var(--ds-bad-btn, var(--ds-bad)); color: #fff; font: 700 13px var(--ds-mono); box-shadow: 0 0 0 3px var(--ds-paper); }
-  .ln-extra-title.fix small, .ln-token.fix + .ln-extra-title small { color: var(--ds-bad-ink, var(--ds-bad)); }
-  @media (prefers-reduced-motion: reduce) { .ln-token.ln-extra.fix::after { animation: none; } }
-  .ln-stop-title.locked { color: var(--ds-ink3); }
-  .ln-skip-tag { font: 700 12px var(--ds-sans); color: var(--ds-ink2); }
   .ln-overlay { position: fixed; inset: 0; z-index: 300; display: flex; flex-direction: column; }
   /* «Спросить Инфлю» на ПК: панель плавает справа поверх урока, урок не сдвигается (жалоба владельца 29.11, вечер: «не нравится,
      как сдвигается весь экран налево — выглядит ужасно»); мешает — её можно унести за шапку */
@@ -800,7 +685,7 @@ function GradeCard({ learn }) {
   const share = c.level.total ? c.level.done / c.level.total : 0;
   const R = 31; const L = 2 * Math.PI * R;
   return (
-    <div className="ln-grade" data-testid="course-level" data-points={c.points} data-done={c.done} data-level={c.level.id} data-gain={gain > 0 ? gain : undefined}>
+    <div className="ln-grade" data-path-level={c.level.id} data-testid="course-level" data-points={c.points} data-done={c.done} data-level={c.level.id} data-gain={gain > 0 ? gain : undefined}>
       <span className={`ln-know${gain > 0 ? ' up' : ''}`} aria-hidden="true">
         <svg viewBox="0 0 76 76" width="76" height="76">
           <circle cx="38" cy="38" r={R} fill="none" stroke="color-mix(in srgb, var(--u) 16%, var(--ds-card2))" strokeWidth="6" />
@@ -1176,7 +1061,7 @@ function ExtraSheet({ x, onStart, onClose }) {
     </Sheet>
   );
 }
-function Route({ st, stops, seen, reduced, visible, resumes, onLesson, onExtra = () => {}, rec = null, chest = null, onChest, spooky = false }) {
+function Route({ kinetic, st, stops, seen, reduced, visible, resumes, onLesson, onExtra = () => {}, rec = null, chest = null, onChest, spooky = false }) {
   // открытая остановка «Персоналии» — портреты её людей грузятся заранее, в фоне (docs/mechanics.md, «Персоналии»)
   const peopleOpen = stops.filter((x) => x.type === 'people' && x.open && !x.done).map((x) => x.id).join(',');
   useEffect(() => {
@@ -1189,17 +1074,24 @@ function Route({ st, stops, seen, reduced, visible, resumes, onLesson, onExtra =
   const W = 300;
   // пройденный юнит — в конце дороги сундук
   const n = stops.length + (chest ? 1 : 0);
-  const pts = Array.from({ length: n }, (_, i) => [W / 2 + ZIG[i % ZIG.length], i * ROW + 60]);
+  // У тёмной темы путь проходит у левого края, подписи выстроены в одну колонку.
+  const pts = Array.from({ length: n }, (_, i) => {
+    const shift = ZIG[i % ZIG.length];
+    return [kinetic ? 46 + shift / 8 : W / 2 + shift, i * ROW + 60];
+  });
+  const point = (i) => ({
+    ...(kinetic ? { '--stop-x': `${pts[i][0]}px` } : { left: pts[i][0] }), top: pts[i][1] - 31,
+  });
   const lastDone = stops.reduce((k, x, i) => ((x.type === 'lesson' ? x.l.done : x.done) ? i : k), -1);
   const seg = (list) => (list.length > 1 ? `M${list[0][0]},${list[0][1]}${curveTo(list)}` : '');
   return (
-    <div className="ln-route" style={{ width: W, height: n * ROW + 10 }}>
+    <div className="ln-route" style={{ width: kinetic ? undefined : W, height: n * ROW + 10 }}>
       <svg viewBox={`0 0 ${W} ${n * ROW + 10}`} width={W} height={n * ROW + 10} aria-hidden="true">
         <path d={seg(pts)} fill="none" stroke="var(--ds-rule2)" strokeWidth="16" strokeLinecap="round" opacity=".55" />
         <path d={seg(pts)} fill="none" stroke="var(--ds-card)" strokeWidth="11" strokeLinecap="round" />
         <path d={seg(pts)} fill="none" stroke="var(--ds-rule2)" strokeWidth="1.5" strokeDasharray="6 7" />
         {lastDone >= 0 && <path d={seg(pts.slice(0, lastDone + 2))} fill="none" stroke="var(--u-ink)" strokeWidth="2.5" strokeDasharray="6 7" />}
-        {stops.map((x, i) => {
+        {!kinetic && stops.map((x, i) => {
           // между этой остановкой и следующей, у края, дальнего от дороги; после последней — не ставим
           if (!pts[i + 1]) return null;
           const mid = (pts[i][0] + pts[i + 1][0]) / 2;
@@ -1216,12 +1108,12 @@ function Route({ st, stops, seen, reduced, visible, resumes, onLesson, onExtra =
           const isRec = !x.done && rec === x.id;
           const ts = titleStyle(pts, i, W);
           return (
-            <div key={x.id} className="ln-stop" style={{ left: pts[i][0], top: pts[i][1] - 31 }}>
+            <div key={x.id} className="ln-stop" style={point(i)}>
               {isRec && <span className="ln-pin rec" data-testid="path-rec">рекомендуем сейчас</span>}
               <button type="button" className={`ln-token ln-extra ${x.type} ${state === 'open' ? '' : state} ${x.gem ? 'diamond' : ''} ${isRec ? 'cur' : ''}`} data-testid="path-extra" data-extra={x.type} data-id={x.id} data-state={state} data-rec={isRec ? 'true' : undefined} data-diamond={x.gem ? 'true' : undefined}
                 data-nav-target={`extra:${x.id}`} aria-label={`${EXTRA_KIND[x.type]}: ${x.title}${x.done ? ', пройдено' : x.open ? '' : ', закрыто'}`}
                 onClick={() => { Audio.prime(); Audio.play('click'); onExtra(x); }}>
-                {x.open || x.done ? <Icon size={25} /> : <Lock size={22} />}
+                {x.open || x.done ? <Icon size={25} /> : kinetic ? <><Icon size={24} /><span className="ln-seal"><Lock size={12} /></span></> : <Lock size={22} />}
                 {x.done && <span className={`ln-seal ${x.gem ? 'diamond' : ''}`} aria-hidden="true">{x.gem ? <Gem size={13} strokeWidth={2.6} /> : <Check size={13} strokeWidth={3.2} />}</span>}
                 {x.type === 'fix' && <span className="ln-fix-count" data-testid="path-fix-count" aria-hidden="true">{x.count}</span>}
               </button>
@@ -1241,7 +1133,7 @@ function Route({ st, stops, seen, reduced, visible, resumes, onLesson, onExtra =
         const cls = l.done ? `done${l.diamond ? ' diamond' : ''}` : l.skipped ? 'skipped' : l.open ? '' : 'locked';
         const ts = titleStyle(pts, i, W);
         return (
-          <div key={l.id} className="ln-stop" style={{ left: pts[i][0], top: pts[i][1] - 31 }}>
+          <div key={l.id} className="ln-stop" style={point(i)}>
             {/* отметка: прерванный урок — «продолжить»; программа советует — «рекомендуем сейчас» */}
             {(isCur || isRec) && (
               <span className={`ln-pin ${isRec && !resumes.has(l.id) ? 'rec' : ''}`} data-testid={isRec ? 'path-rec' : undefined}>
@@ -1258,18 +1150,18 @@ function Route({ st, stops, seen, reduced, visible, resumes, onLesson, onExtra =
                     <Lock size={24} className="ds-unlock" style={{ position: 'absolute', inset: 0, margin: 'auto' }} />
                     <KindIcon size={26} className="ds-appear" style={{ animationDelay: '.7s', animationFillMode: 'backwards' }} />
                   </span>
-                ) : l.open ? <KindIcon size={26} /> : <Lock size={22} />}
+                ) : l.open ? <KindIcon size={26} /> : kinetic ? <><KindIcon size={24} /><span className="ln-seal"><Lock size={12} /></span></> : <Lock size={22} />}
             </button>
             {/* название — тоже кнопка урока: в жетон на телефоне попадают не всегда; сбоку, шириной до края
                 дороги — не вылезает за экран узкого телефона */}
-            <button type="button" className={`ln-stop-title side-${ts.side} ${l.open ? '' : 'locked'}`} tabIndex={-1} aria-hidden="true" data-testid="path-lesson-title" data-lesson={l.id}
+            <button type="button" className={`ln-stop-title side-${ts.side} ${l.open ? '' : 'locked'}`} tabIndex={-1} aria-hidden="true" data-testid="path-lesson-title" data-lesson={l.id} data-kind-title={LESSON_KIND[lesson.kind]}
               data-side={ts.side} style={ts.style}
               onClick={() => { Audio.play('click'); onLesson(l); }}>{l.title}{l.skipped && <span className="ln-skip-tag"> · пропущен</span>}</button>
           </div>
         );
       })}
       {chest && (
-        <div className="ln-stop ln-stop-chest" style={{ left: pts[n - 1][0], top: pts[n - 1][1] - 31 }}>
+        <div className="ln-stop ln-stop-chest" style={point(n - 1)}>
           <button type="button" className="ln-chest" data-testid="chest" data-unit={chest.unitId} data-opened={String(chest.opened)} data-nav-target={`chest:${chest.unitId}`}
             aria-label={chest.opened ? 'Сундук юнита открыт' : 'Сундук юнита: открыть'} onClick={() => { Audio.play('click'); onChest(chest.unitId); }}>
             <span className="ln-chest-art"><Chest size={60} open={false} spent={chest.opened} label={chest.opened ? 'Сундук открыт' : 'Сундук юнита'} /></span>
@@ -1757,7 +1649,7 @@ function PathView({ learn, update, onLesson, onStart, onOpenBook, onChest, onTas
           {!folded && (
             <Collapse closing={isFolding && folding.endsWith(':closing')}>
               {hasModel(u.id) && !wide && <ModelFold unitId={u.id} learn={learn} />}
-              <Route st={st} stops={unitStops(st, learn)} seen={seen} reduced={reduced} visible={visible} resumes={resumes} onLesson={onLesson} onExtra={onExtra} rec={rec ? rec.lessonId : null} spooky={halloweenOn(dayOf(Date.now()))}
+              <Route kinetic={kinetic} st={st} stops={unitStops(st, learn)} seen={seen} reduced={reduced} visible={visible} resumes={resumes} onLesson={onLesson} onExtra={onExtra} rec={rec ? rec.lessonId : null} spooky={halloweenOn(dayOf(Date.now()))}
                 chest={st.complete ? { unitId: u.id, opened: hasClaim(learn, chestKey(u.id)) } : null} onChest={onChest} />
             </Collapse>
           )}

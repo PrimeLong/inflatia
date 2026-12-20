@@ -27,6 +27,7 @@ import { reportsMe } from './lib/client.js';
 import { TRACK, rememberTeam, switchTrack } from './learn/track.js';
 import { PrivacyPage, PRIVACY_TITLE } from './privacy.jsx';
 import { BUILD } from './learn-report.jsx';
+import './achievement-studio.css';
 import { antistressHidden, setAntistressShown } from './learn-antistress.jsx';
 import { antistressUnlocked } from './learn/antistress.js';
 
@@ -398,8 +399,8 @@ export function ProfileView({ learn, update = null, onOpenBook, onSettings, onNo
       {/* пока поверх открыт список или марка, профиль под ними недоступен с клавиатуры и для чтения с экрана */}
       <div inert={!!page || !!open}>
       <div className="pf-head">
-        <Mascot mood={st.days >= 3 ? 'joy' : 'hello'} size={52} />
-        <Heading eyebrow="Профиль" title="Личные рекорды" sub="Ваш путь: серия, марки и печати." />
+        <Mascot mood={st.days >= 3 ? 'joy' : 'hello'} size={44} />
+        <span className="ds-h3">Профиль</span>
         <div className="pf-head-btns">
           <BellButton count={unread} onClick={onNotify} testid="prof-bell" />
           <button type="button" className="pf-gear" data-testid="prof-settings-open" data-nav-target="settings" aria-label="Настройки" title="Настройки" onClick={() => { Audio.play('paper'); onSettings(); }}>
@@ -407,11 +408,13 @@ export function ProfileView({ learn, update = null, onOpenBook, onSettings, onNo
           </button>
         </div>
       </div>
+      <div className="achievement-cover pf-cover">
+        <Heading title="Личные рекорды" sub="Серия занятий, марки и печати" />
+      </div>
       <FriendsEntry friends={friends} guest={guest} onOpen={onFriends} />
       {/* новичок: ни урока, ни опыта, ни серии — не «0 дней · рекорд 0 · 0 опыта», а приглашение (docs/mechanics.md, «Профиль») */}
       {!stats.totalXp && !st.days && !longestStreak(learn) && !Object.keys(learn.lessons || {}).length ? (
         <Card style={{ margin: '12px 0', textAlign: 'center' }} data-testid="prof-records" data-empty="true">
-          <div className="ds-h3" style={{ marginBottom: 6 }}>Рекорды</div>
           <Mascot mood="hello" size={64} />
           <div style={{ fontWeight: 700, fontSize: 16.5, margin: '8px 0 4px' }} data-testid="prof-records-empty">Пройдите первый урок — здесь появятся рекорды</div>
           <div className="ds-sub" style={{ fontSize: 14 }}>Серия дней, опыт и лучшая неделя считаются с первого урока.</div>
@@ -419,9 +422,8 @@ export function ProfileView({ learn, update = null, onOpenBook, onSettings, onNo
         </Card>
       ) : (
       <Card style={{ margin: '12px 0' }} data-testid="prof-records">
-        <div className="ds-h3" style={{ marginBottom: 2 }}>Рекорды</div>
-        <StatHero icon={Flame} tone="#D9822B" value={st.days} testid="prof-streak" label={`${plural(st.days, 'день', 'дня', 'дней')} подряд — серия сейчас`}
-          sub={`Рекорд — ${longestStreak(learn)} дн.${st.freezesUsed.length ? ` · прощено пропусков: ${st.freezesUsed.length}` : ''}`} />
+        <StatHero icon={Flame} tone="#D9822B" value={st.days} testid="prof-streak" label={`${plural(st.days, 'день', 'дня', 'дней')} подряд`}
+          sub={`Лучшая серия — ${longestStreak(learn)} дн.${st.freezesUsed.length ? ` · прощено пропусков: ${st.freezesUsed.length}` : ''}`} />
         <div className="st-grid four">
           <StatTile icon={Star} tone="#B8860B" label="Всего опыта" value={stats.totalXp} />
           <StatTile icon={Trophy} tone="#9A6300" label="Лучшая неделя" value={bw.xp ? bw.xp : '—'} sub={bw.xp ? 'опыта' : 'ещё впереди'} />

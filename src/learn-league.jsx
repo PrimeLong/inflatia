@@ -12,6 +12,7 @@ import { trackDaily } from './lib/client.js';
 import { dayOf, dowOf, rolloverLocal } from './textbook/learn-state.js';
 import { newsDate } from './learn/news-head.js';
 import { CoinShower } from './ds-art.jsx';
+import './achievement-studio.css';
 
 const LEAGUE_CSS = `
   .lg-bots { display: flex; gap: 12px; align-items: center; padding: 12px 14px; margin: 0 0 14px; border-radius: 16px; border: 2px solid var(--ds-ink); background: var(--ds-card);
@@ -142,7 +143,7 @@ function GoalCard({ st }) {
       <div className="lg-goal lg-wait" data-testid="league-goal" data-kind="first">
         <div className="lg-rest"><span className="lg-wait-ico" aria-hidden="true"><Lock size={20} /></span>
           <div><b>Лига — после первого урока</b>
-            <div style={{ fontSize: 14, marginTop: 2 }}>Пока вы не прошли ни одного урока, в лигу вас не ставим. Пройдите урок на Пути — и {monday ? 'уже с этой недели' : 'с ближайшего понедельника'} вы в группе из {GROUP} учеников Бронзовой лиги.</div>
+            <div style={{ fontSize: 14, marginTop: 2 }}>Пройдите урок на Пути. Вы попадёте в группу из {GROUP} участников {monday ? 'на этой неделе' : 'в ближайший понедельник'}.</div>
           </div>
         </div>
       </div>
@@ -233,18 +234,17 @@ export function LeagueView({ learn, update, now = Date.now() }) {
       <div className="lg-bots" role="note" data-testid="league-note">
         <Bot size={26} aria-hidden="true" />
         <div><b>Соперники — боты</b>
-          <span>Это не живые ученики: соперники — программа, их опыт выдуманный.</span></div>
+          <span>Вы соревнуетесь с программой. У ботов опыт выдуманный.</span></div>
       </div>
-      <div className="lg-hero">
-        <LeagueBadge id={st.league} size={78} />
+      <div className="lg-hero achievement-cover">
         <div style={{ minWidth: 0 }}>
-          <div className="ds-eyebrow">Лига недели</div>
+          <div className="ds-eyebrow"><LeagueBadge id={st.league} size={22} />Лига недели</div>
           <h1 data-testid="league-title">{lg.title} лига</h1>
           <div className="lg-place" data-testid="league-status">
-            {st.noLesson ? 'Откроется после первого урока' : st.waiting ? 'Старт — в понедельник' : st.joined ? <>{placeWord(st.me.place)} из {GROUP} · {st.me.xp} опыта</> : 'Вы ещё не в лиге на этой неделе'}
+            {st.noLesson ? 'Вы ещё не в группе' : st.waiting ? 'Старт — в понедельник' : st.joined ? <>{placeWord(st.me.place)} из {GROUP} · {st.me.xp} опыта</> : 'Вы ещё не в лиге на этой неделе'}
           </div>
           <div className="lg-when" data-testid="league-when">
-            {st.noLesson ? <><Lock size={14} aria-hidden="true" /> Сначала — один урок на Пути</>
+            {st.noLesson ? <><Lock size={14} aria-hidden="true" /> Нужен один урок на Пути</>
               : st.waiting ? <><Hourglass size={14} aria-hidden="true" /> {newsDate(st.startsOn)} — первая неделя</>
               : st.rest ? <><Coffee size={14} aria-hidden="true" /> Перерыв до понедельника</> : <>{st.daysLeft} {plural(st.daysLeft, 'день', 'дня', 'дней')} до итогов · в понедельник, {rolloverLocal()} по вашему времени (полночь по Гринвичу)</>}
           </div>
@@ -286,7 +286,7 @@ export function LeagueView({ learn, update, now = Date.now() }) {
       {st.waiting || st.noLesson ? (
         <Card flat style={{ marginTop: 14, textAlign: 'center', fontSize: 14.5 }} data-testid="league-wait-table">
           <div className="lg-wait-seats" aria-hidden="true">{Array.from({ length: GROUP }, (_, k) => <i key={k} style={{ '--i': k }} />)}</div>
-          {st.noLesson ? `Группа из ${GROUP} учеников ждёт вашего первого урока.` : `Группа из ${GROUP} учеников соберётся в понедельник.`}
+          {st.noLesson ? `В группе ${GROUP} мест. Одно из них займёте вы.` : `Группа из ${GROUP} участников соберётся в понедельник.`}
         </Card>
       ) : (<>
       <h2 className="ds-h2" style={{ fontSize: 18, margin: '14px 0 0' }}>{st.rest ? 'Итоги недели' : 'Ваша группа'}</h2>
