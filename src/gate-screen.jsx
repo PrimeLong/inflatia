@@ -1,3 +1,4 @@
+import { dsThemeId } from './ds-tokens.js';
 /* ЭКРАН КЛЮЧА — сама форма (src/gate.jsx решает, когда её показать). Отдельным файлом: поле пароля живёт в модуле
    аккаунта (src/account.jsx, ~50 КБ), и у всех, кому ключ не нужен, он не попадает в первый экран (бюджет 600 КБ JS,
    e2e/app.e2e.js). Проверку ключа (запрос к серверу) передаёт check. */
@@ -37,7 +38,7 @@ export default function GateScreen({ check, onOpen, onLogin }) {
     setBusy(false);
   };
   return (
-    <DsRoot className="gt" data-testid="site-gate">
+    <DsRoot theme={dsThemeId()} className="gt" data-testid="site-gate">
       <style>{GATE_CSS}</style>
       <form className="gt-card" onSubmit={submit} aria-labelledby="gt-title">
         <div className="gt-lock" aria-hidden="true"><Lock size={26} /></div>

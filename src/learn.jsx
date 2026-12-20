@@ -46,7 +46,7 @@ import { LeagueView } from './learn-league.jsx';
 import { NOTIFY_CSS, useNotify, useToasts, useBrowserReminders, NotifyCenter, NotifyToast, BellButton } from './learn-notify.jsx';
 import { HALLOWEEN_CSS, HalloweenCard, Pumpkin, Bat } from './learn-halloween.jsx';
 import { halloweenOn } from './learn/halloween.js';
-import { TEXTBOOK_CSS, PLAY_CSS, MODEL_CSS } from './learn-styles.js';
+import './learn-styles.css';
 import { ModelThumb } from './learn-model-thumb.jsx';
 import { hasModel, modelProgress, modelParts } from './learn/model.js';
 import { ReportFlag, QuoteReport, ReportsView, REPORT_CSS, THEORY_REASONS } from './learn-report.jsx';
@@ -55,6 +55,8 @@ import { DsRoot, Button, IconButton, Card, MenuCard, Heading, Sheet, TopBar } fr
 import { useHistoryLayer } from './lib/route.js';
 import { scheduleWarmup } from './lib/warmup.js';
 import { ArtStyle, Guilloche, Rosette, Chest, Engraving, EngravingG, useReducedMotion, useWide, useMedia } from './ds-art.jsx';
+import { CourseHero } from './kinetic.jsx';
+import './level-art.css';
 import { placeOf, DIAMOND_COLOR, dsThemeId } from './ds-tokens.js';
 import { countryPath, RIVER, curveTo } from './lib/mapgeo.js';
 import { levelRegions, mapSlots } from './learn/levelmap.js';
@@ -1477,7 +1479,7 @@ function LevelPicker({ levels, sel, focus, onSel, onTest, onClose }) {
         <IconButton label="Закрыть" icon={X} data-nav="back" onClick={onClose} />
         <div className="ds-h3" style={{ flex: 1 }}>Уровни Пути</div>
       </div>
-      <div className="ds-sub" style={{ fontSize: 13.5, margin: '0 0 10px' }}>На Пути — юниты одного уровня. Назад можно всегда; следующий уровень откроется, когда пройдёте уроки уровня или сдадите его тест.</div>
+      <div className="ds-sub" style={{ fontSize: 13.5, margin: '0 0 10px' }}>Чтобы открыть следующий уровень, пройдите уроки или сдайте тест. Вернуться назад можно в любой момент.</div>
       <div className="ln-pick" ref={ref}>
         {levels.map((x) => {
           const state = x.soon ? 'soon' : x.open ? (x.units.every((y) => y.st.complete) ? 'done' : 'open') : 'locked';
@@ -1485,7 +1487,7 @@ function LevelPicker({ levels, sel, focus, onSel, onTest, onClose }) {
             <>
               <span className="ln-unit-no" aria-hidden="true">{x.lv.no}</span>
               <span className="ln-pick-txt">
-                <span className="ln-pick-title" style={{ display: 'block', color: x.open ? 'var(--u-ink)' : 'var(--ds-ink2)' }}>{x.lv.title}</span>
+                <span className="ln-pick-title" style={{display: 'block'}}>{x.lv.title}</span>
                 <span className="ln-pick-sub" style={{ display: 'block' }}>{x.lv.text}</span>
                 {x.units.length > 0 && <span className="ln-pick-sub" style={{ display: 'block' }}>Юниты: {x.units.map((y) => y.pl.place).join(' · ')}</span>}
                 <span className="ln-pick-sub" style={{ display: 'block', fontWeight: 600 }} data-testid="level-pick-status">{levelStatus(x, levels)}</span>
@@ -1663,13 +1665,16 @@ function PathView({ learn, update, onLesson, onStart, onOpenBook, onChest, onTas
   /* ПК (от 1024 px): две колонки — слева карта и юниты уровня, справа закреплены задания дня и
      живая модель юнита этого уровня (под самим юнитом её тогда нет). На телефоне — одна колонка. */
   const wide = useWide();
+  const kinetic = dsThemeId() === 'ink';
   const sideModel = wide ? ((shown.find((x) => hasModel(x.u.id)) || { u: {} }).u.id || null) : null;
   return (
-    <div ref={rootRef} className={`ln-wrap${wide ? ' ln-path-wide' : ''}`} data-testid="path" data-layout={wide ? 'columns' : 'column'}>
+    <div ref={rootRef} className={`ln-wrap${wide ? ' ln-path-wide' : ''}`} data-testid="path" data-path-level={sel} data-layout={wide ? 'columns' : 'column'}>
       {/* у каждого экрана один h1 (docs/mechanics.md, «Доступность»); на Пути он не виден — экран начинается с плашки уровня */}
       <h1 className="ds-sr">Путь</h1>
       <div className="ln-path-main">
       <TopStats learn={learn} bell={bell} />
+      {TRACK !== 'politics' && <CourseHero level={sel} active={visible} title={recTitle || first?.current?.title}
+        onPath={() => { if (curUnit) pick(curUnit.u.id); }} />}
       {winterSeason() && <React.Suspense fallback={null}><WinterCalendar learn={learn} update={update} /></React.Suspense>}
       {TRACK === 'politics' && <div className="ln-track" data-testid="track-badge"><Landmark size={15} aria-hidden="true" />Курс «Политология» — проба для команды</div>}
       {!wide && <TasksEntry learn={learn} onOpen={onTasks} />}
@@ -1679,7 +1684,7 @@ function PathView({ learn, update, onLesson, onStart, onOpenBook, onChest, onTas
         <Mascot mood={hello} size={44} />
         <div className="ds-sub" style={{ fontSize: 15, lineHeight: 1.4 }}>
           {rec && rec.weak ? `Слабое место — «${LESSON_BY_ID[rec.weak.lessonId].title}»: его задачи первыми придут в «Повторение». А дальше по Пути — «${recTitle}».`
-            : g.done >= g.goal ? 'Цель дня выполнена — можно и дальше.' : sleepy ? 'Инфля заскучала. Одна остановка — и снова в пути.' : first && first.current ? `Следующая остановка: «${first.current.title}»` : 'Уроки по 3–5 минут.'}
+            : g.done >= g.goal ? 'Цель дня выполнена — можно и дальше.' : sleepy ? 'Инфля заскучала. Одна остановка — и снова в пути.' : first && first.current ? `До цели на сегодня осталось ${g.goal - g.done} мин.` : 'Уроки по 3–5 минут.'}
         </div>
       </div>
       {askPlacement && <PlacementCard onStart={() => onStart({ mode: 'placement' })} onSkip={() => { Audio.play('paper'); update((s) => setPlacement(s, [])); }} />}
@@ -1697,7 +1702,7 @@ function PathView({ learn, update, onLesson, onStart, onOpenBook, onChest, onTas
         const folded = st.complete && hasClaim(learn, chestKey(u.id)) && !unfolded[u.id] && !isFolding;
         return (
         <section key={u.id} id={`unit-${u.id}`} data-testid="path-unit" data-unit={u.id} data-folded={String(folded)} data-folding={isFolding ? 'true' : undefined}
-          className={justFolded === u.id ? 'ln-just-folded' : undefined} style={{ '--u': pl.color, scrollMarginTop: 64 }}>
+          className={justFolded === u.id ? 'ln-just-folded' : undefined} style={{ '--u': pl.color, scrollMarginTop: kinetic ? 98 : 64 }}>
           {/* шапка юнита — как купюра своего достоинства: гильош, номер, место и здание;
               пройденный и свёрнутый — одной строкой */}
           {folded ? (
@@ -1722,15 +1727,16 @@ function PathView({ learn, update, onLesson, onStart, onOpenBook, onChest, onTas
             </Card>
           ) : (
           <Card className="ln-bill">
-            <Guilloche height={16} opacity={0.45} />
+            {!kinetic && <Guilloche height={16} opacity={0.45} />}
             <div className="ln-bill-in">
-              <Rosette size={58} opacity={0.5}><span className="ln-bill-no">{no}</span></Rosette>
+              {!kinetic && <Rosette size={58} opacity={0.5}><span className="ln-bill-no">{no}</span></Rosette>}
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div className="ds-eyebrow">Юнит {no}{st.complete ? ' · пройден' : ''}</div>
                 <div className="ds-h2" style={{ color: 'var(--u-ink)' }}>{pl.place}</div>
                 <div className="ds-sub" style={{ fontSize: 13.5, lineHeight: 1.3 }}>{u.title}</div>
               </div>
-              <Engraving kind={pl.building} alive={st.complete} size={92} color={pl.color} label={`${pl.place}${st.complete ? ', юнит пройден' : ''}`} />
+              {kinetic ? <span className="lv-art" aria-hidden="true" /> :
+                <Engraving kind={pl.building} alive={st.complete} size={92} color={pl.color} label={`${pl.place}${st.complete ? ', юнит пройден' : ''}`} />}
             </div>
             <div className="ln-bill-btns">
               <Button variant="secondary" small icon={BookOpenText} data-testid="unit-guide" data-nav-target={`book:chapter:${u.id}`} onClick={() => { Audio.play('paper'); onOpenBook({ kind: 'chapter', id: u.id }); }}>Гайд юнита</Button>
@@ -1743,7 +1749,7 @@ function PathView({ learn, update, onLesson, onStart, onOpenBook, onChest, onTas
               )}
               {st.complete && <span className="ds-sub" style={{ fontSize: 13, alignSelf: 'center' }} data-testid="unit-diamonds" data-n={unitGems(st, learn).n} data-of={unitGems(st, learn).of}><Gem size={14} style={{ verticalAlign: -2, color: DIAMOND_COLOR }} aria-hidden="true" /> алмазов: {unitGems(st, learn).n} из {unitGems(st, learn).of}</span>}
             </div>
-            <Guilloche height={16} opacity={0.45} />
+            {!kinetic && <Guilloche height={16} opacity={0.45} />}
           </Card>
           )}
           {/* живая модель юнита: собирается урок за уроком — главный видимый прогресс юнита; на
@@ -2226,7 +2232,7 @@ export function LearnTab({ tab, bookHandlers = {}, reopenBook = false, onBookReo
     <OutfitContext.Provider value={outfit}>
     <DsRoot theme={dsThemeId()} accent={accent} page className="ln-root">
       <ArtStyle />
-      <style>{TEXTBOOK_CSS + CSS + PLAY_CSS + REWARD_CSS + REPORT_CSS + MODEL_CSS + STATS_CSS + NOTIFY_CSS + HALLOWEEN_CSS + FRIENDS_CSS}</style>
+      <style>{CSS + REWARD_CSS + REPORT_CSS + STATS_CSS + NOTIFY_CSS + HALLOWEEN_CSS + FRIENDS_CSS}</style>
       {book && (
         <div className="ln-book" data-testid="learn-book">
           <Lazy><TextbookScreen key={bookKey} startPage={book.page} resume={book.resume} onExit={() => setBook(null)} {...bookHandlers} {...bookReports} /></Lazy>

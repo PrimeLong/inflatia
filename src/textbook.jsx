@@ -1,3 +1,5 @@
+import './book-search.css';
+import Cartel from './cartel.jsx';
 /* УЧЕБНИК: оглавление, главы, приложения и повторение задач. Отдельный ленивый чанк
    вместе с KaTeX и текстами глав — в меню и в партии этот код не нужен.
    Тексты — src/textbook/chapters/*.md (разметка — src/textbook/markdown.js), порядок и
@@ -6,7 +8,7 @@ import { followStep } from './lib/follow.js';
 import { newGlide, glideAt, glideDecay, glideKeep } from './lib/glide.js';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Tex } from './tex.jsx';
-import { ArrowLeft, BookOpenText, BookOpen, Calculator, Gamepad2, Play, Check, RotateCcw, ChevronLeft, ChevronRight, Info, Target, ListChecks, TriangleAlert, Brain, ChevronDown, ChevronUp, ArrowDown, ArrowUp, Lightbulb, X, Lock, ChartLine } from 'lucide-react';
+import { ArrowLeft, BookOpenText, BookOpen, Calculator, Gamepad2, Play, Check, RotateCcw, ChevronLeft, ChevronRight, Info, Target, ListChecks, TriangleAlert, Brain, ChevronDown, ChevronUp, ArrowDown, ArrowUp, Lightbulb, X, Lock, Search, ChartLine } from 'lucide-react';
 import { COLOR, Audio, AudioControls, getPlayerId, syncProfile, learnMixNow } from './MacroSimulator.jsx';
 import { TrainerPage } from './trainer.jsx';
 import { TopBar, IconButton, Button } from './ds.jsx';
@@ -49,9 +51,8 @@ const CARD_BY_ID = Object.fromEntries(GAME_CARDS.map((c) => [c.id, c]));
 const APPENDIX_BY_ID = Object.fromEntries(APPENDICES.map((a) => [a.id, a]));
 const fmtNum = (v) => String(Math.round(v * 1000) / 1000).replace('.', ',').replace('-', '−');
 
-import { TEXTBOOK_CSS } from './learn-styles.js';
+import './learn-styles.css';
 
-export { TEXTBOOK_CSS };
 
 /* ------------------------------ СХЕМЫ ------------------------------ */
 // кругооборот и балансы банков (src/textbook-diagrams.jsx); подпись — как у графика
@@ -436,7 +437,12 @@ export function Blocks({ blocks: raw, ctx, top = false, startNo = 0 }) {
           </table>
         </div>
       );
-      case 'box': return <BoxView key={i} b={b} ctx={ctx} />;
+      case 'box': return (
+        <React.Fragment key={i}>
+          {top && ctx.chapter === 'oligopoly' && b.kind === 'goals' && <Cartel />}
+          <BoxView b={b} ctx={ctx} />
+        </React.Fragment>
+      );
       case 'ask': return <AskBox key={b.id} b={b} ctx={ctx} />;
       case 'recall': return <RecallCard key={b.id} b={b} ctx={ctx} />;
       case 'flow': return <FlowView key={i} b={b} ctx={ctx} />;
@@ -2000,6 +2006,34 @@ function PlannedList() {
   );
 }
 
+const normalizeQuery = (v) => v.trim().toLowerCase().replaceAll('ё', 'е').replace(/\s+/g, ' ');
+
+function BookMatches({ ctx, query }) {
+  const results = [];
+  for (const level of TOC_LEVELS) {
+    const locked = !ctx.levelOpen(level.id);
+    for (const ch of level.chapters) {
+      const sections = (CHAPTER_SECTIONS[ch.id] || []).filter((s) => normalizeQuery(s.title).includes(query));
+      if (!sections.length && !normalizeQuery(ch.title + ' ' + ch.summary).includes(query)) continue;
+      if (locked || !sections.length || normalizeQuery(ch.title).includes(query)) results.push({ ch, locked });
+      if (!locked) for (const section of sections) results.push({ ch, section });
+    }
+  }
+  return (
+    <div className="book-matches">
+      <div role="status">{results.length ? 'Результатов: ' + results.length : 'Ничего не найдено. Попробуйте часть слова.'}</div>
+      {results.map(({ ch, section, locked }) => (
+        <button type="button" key={ch.id + '/' + (section?.id || '')}
+          onClick={() => { Audio.play('paper'); ctx.go({ kind: 'chapter', id: ch.id, anchor: section?.id }); }}>
+          {locked ? <Lock size={20} aria-label="Глава закрыта" /> : <BookOpen size={20} aria-hidden="true" />}
+          <span><small>Глава {chapterNo(ch.id)}{section && ' · ' + ch.title}</small>{section?.title || ch.title}</span>
+          <ChevronRight size={18} aria-hidden="true" />
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function LearnToc({ ctx }) {
   const ready = CHAPTERS.filter((c) => c.status === 'ready');
   const readCount = ready.filter((c) => chapterRead(ctx.progress, c.id)).length;
@@ -2007,11 +2041,20 @@ function LearnToc({ ctx }) {
   const solved = allProblems.filter((id) => ctx.progress.problems[id] && ctx.progress.problems[id].ok).length;
   const due = dueItems(ctx.progress).length;
   const last = ctx.progress.last && ctx.progress.last.kind === 'chapter' && CHAPTER_BY_ID[ctx.progress.last.id] ? CHAPTER_BY_ID[ctx.progress.last.id] : null;
+  const [value, setValue] = useState('');
+  const query = normalizeQuery(value);
   let n = 0;
   return (
     <div data-testid="textbook" className="tbl">
-      <div className="tbl-head">
-        <h1 className="tbl-title">Оглавление</h1>
+      <div className="tbl-head book-hero">
+        <h1 className="tbl-title"><BookOpen size={28} aria-hidden="true" />Оглавление</h1>
+        <div className="book-search">
+          <Search size={19} aria-hidden="true" />
+          <input type="search" aria-label="Поиск по главам и разделам" placeholder="Найти главу или раздел" value={value}
+            onChange={(e) => setValue(e.target.value)} onKeyDown={(e) => {
+              if (e.key === 'Escape' && value) { e.stopPropagation(); setValue(''); }
+            }} />
+        </div>
         <div className="tbl-stats" data-testid="tb-stats">
           <span>Глав прочитано: <b>{readCount}</b> из {ready.length}</span>
           <span>Задач решено: <b>{solved}</b> из {allProblems.length}</span>
@@ -2019,10 +2062,11 @@ function LearnToc({ ctx }) {
         </div>
         <LabEntry ctx={ctx} />
       </div>
+      {query ? <BookMatches ctx={ctx} query={query} /> : <>
       {last && (
         <button type="button" className="tbl-continue" style={{ '--u': (placeOf(last.id) || {}).color }} data-testid="tb-continue" aria-label={`Продолжить чтение главы ${chapterNo(last.id)}`} onClick={() => { Audio.play('click'); ctx.go({ kind: 'chapter', id: last.id }); }}>
           <BookOpen size={26} aria-hidden="true" />
-          <span style={{ flex: 1, minWidth: 0 }}><small>Продолжить чтение</small><b>{last.title}</b></span>
+          <span style={{ flex: 1, minWidth: 0 }}><small>Продолжить чтение · {Math.round(chapterShare(ctx.progress, last.id) * 100)}%</small><b>{last.title}</b></span>
           <ChevronRight size={22} aria-hidden="true" />
         </button>
       )}
@@ -2085,6 +2129,7 @@ function LearnToc({ ctx }) {
           </div>
         </section>
       </div>
+      </>}
       <div className="tbl-more">
         <button type="button" className="ems-btn" data-testid="tb-stats-link" onClick={() => { Audio.play('click'); ctx.go({ kind: 'stats' }); }}>Мой прогресс в учебнике</button>
       </div>
@@ -2452,7 +2497,7 @@ export function TextbookScreen({ onBack, onExit = null, resume = false, startPag
   const cur = valid ? pg : { kind: 'toc' };
   const pages = (
     <>
-      <style>{TEXTBOOK_CSS + STATS_CSS}</style>
+      <style>{STATS_CSS}</style>
       {cur.kind !== 'functions' && !(embedded && cur.kind === 'toc') && <ReaderBar scale={scale} setScale={setScale} learn={embedded} page={cur.kind} />}
       <div style={cur.kind === 'functions' ? undefined : { zoom: scale, '--tb-zoom': scale }} data-testid="tb-content">
         {cur.kind === 'toc' && <TocPage ctx={ctx} />}

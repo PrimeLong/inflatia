@@ -22,7 +22,6 @@ import { gameGraph } from './learn/game-graph.js';
 import { GraphStage, STAGE_CSS } from './graph-stage.jsx';
 import { DataView } from './learn-data.jsx';
 
-export { PLAY_CSS } from './learn-styles.js';
 
 /* ------------------------------ ГРАФИК РЫНКА ------------------------------ */
 const VW = 320; const VH = 232; const PL = 34; const PR = 14; const PT = 12; const PB = 28;

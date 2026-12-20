@@ -1,0 +1,21 @@
+.tbl .tbl-head.book-hero {
+  background: radial-gradient(ellipse at 83% -25%, #167961, transparent 65%), linear-gradient(120deg,#091c19,#10362e);
+  padding:clamp(16px,3vw,26px);gap:16px;border:1px solid #205548;border-radius:22px;
+}
+.tbl .book-hero .tbl-title { display:flex;gap:12px;align-items:center;color:#f4fff9;letter-spacing:-.03em }
+.book-hero .tbl-title svg { color:#80efc8;filter:drop-shadow(0 0 10px #56efbe88) }
+.book-search { grid-column:1/-1;display:flex;align-items:center;gap:10px;color:#8ae8c8;background:#061c18bd;border:1px solid #ffffff40;border-radius:13px;padding:0 14px }
+.book-search:focus-within { border-color:#8ae8c8;box-shadow:0 0 0 3px #7affcb22 }
+.book-hero .book-search input { font:400 16px/1.45 var(--ds-sans);color:white;min-width:0;flex:1;background:transparent;border:0;box-shadow:none;outline:0;padding:12px 0;color-scheme:dark }
+.book-search input::placeholder { color:#bcdbd1;opacity:1 }
+.tbl .book-hero .tbl-stats { margin:0;gap:6px 16px }
+.tbl .book-hero .tbl-stats > span { padding:0;color:#c6e1da;border:none;background:none;flex-wrap:wrap }
+.tbl .book-hero .tbl-stats b,.tbl .book-hero .tbl-stats button {color:#8ef9d0}
+.tbl .tbl-head.book-hero .tb-lab-entry {border:1px solid #84f3ca55;background:#92f8d41a;color:#d6fff0;box-shadow:none;border-radius:12px}
+.book-matches [role=status] { padding:4px 0 14px;color:var(--ds-ink2) }
+.book-matches button { width:100%;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;text-align:left;cursor:pointer;padding:15px;margin-bottom:7px;color:var(--ds-ink);background:var(--ds-card);border:1px solid var(--ds-rule);border-radius:15px;font:600 17px/1.35 var(--ds-sans);overflow-wrap:anywhere }
+.book-matches small { display:block;font:400 13px/1.4 var(--ds-sans);color:var(--ds-ink2);margin-bottom:4px }
+.book-matches button:hover,.book-matches button:focus-visible {border-color:#309579;background:var(--ds-card2)}
+@media(prefers-reduced-motion:no-preference){
+  .book-search,.book-matches button { transition:border-color .2s,box-shadow .2s,background .2s }
+}

@@ -1,3 +1,5 @@
+import Cartel from './cartel.jsx';
+import './lesson-studio.css';
 /* УРОК ВО ВЕСЬ ЭКРАН: шаги, задания всех видов, плашка ответа, итоги (Runner). Вынесен из src/learn.jsx отдельным
    ленивым файлом (docs/mechanics.md, «Приветствие и загрузка»): всё, что нужно только уроку, — учебник с формулами
    (KaTeX), графики, мини-игры, лента «Истории» — грузится, когда урок начинается, а не до появления Пути.
@@ -37,12 +39,12 @@ import { StreakFlame } from './learn-flame.jsx';
 import { saveResume, dropResume } from './learn/resume.js';
 import { Mascot } from './mascot.jsx';
 import { markTerms, termTitle, termText, termFormula, isWorldTerm } from './learn/terms.js';
-import { PLAY_CSS, CurveEx, PriceEx, PointEx, TilesEx, TimerBar, GameRound, WalletRound, WordDeck } from './learn-play.jsx';
+import { CurveEx, PriceEx, PointEx, TilesEx, TimerBar, GameRound, WalletRound, WordDeck } from './learn-play.jsx';
 import { CalcPad, CalcReveal } from './calc-pad.jsx';
 import { DataView, PICK_HINT } from './learn-data.jsx';
 import { itemText } from './learn/data.js';
 import { Feed, FEED_CSS } from './learn-feed.jsx';
-import { DiscoverDay, MODEL_CSS, DOMINO_CSS, DominoEx } from './learn-model.jsx';
+import { DiscoverDay, DominoEx } from './learn-model.jsx';
 import { partsOfLesson } from './learn/model.js';
 import { callbackFor } from './learn/callbacks.js';
 import { symbolsOf } from './textbook/symbols.js';
@@ -132,6 +134,7 @@ function useAnimValues(type, attrs) {
 /* картинка карточки: график, а если для него есть «Разбор графика» (src/learn/graphs.js) — под ним
    кнопка «Разобрать график по шагам»: разбор открывается поверх урока, без опыта */
 function CardPicture({ c }) {
+  if (c.id === 'ol-i1') return <Cartel />;
   if (!c.chart) return c.pic ? <Pic name={c.pic} /> : null;
   const tour = GRAPH_BY_CHART[c.chart];
   return (
@@ -1255,7 +1258,7 @@ function Runner({ run, learn, update, onClose, onOpenBook, hidden, guest = false
   return (
     <DsRoot theme={skin ? skinTheme(skin) : dsThemeId()} accent={color} className={`ln-overlay lesson-ui${skin ? ' sk-on' : ''}`} data-testid="lesson" data-mode={run.mode} data-diamond={diamond ? 'true' : undefined} role="dialog" aria-label={title}
       data-peek={peek && prevShot && stage !== 'done' ? 'true' : undefined} data-skin={skin ? skin.key : undefined} style={{ ...(skin ? skinVars(skin) : null), display: hidden ? 'none' : undefined }}>
-      <ArtStyle /><style>{CSS + PLAY_CSS + FEED_CSS + REPORT_CSS + MODEL_CSS + DOMINO_CSS + (sketch ? SKETCH_CSS : '') + (skin ? SKIN_CSS : '')}</style>
+      <ArtStyle /><style>{CSS + FEED_CSS + REPORT_CSS + (sketch ? SKETCH_CSS : '') + (skin ? SKIN_CSS : '')}</style>
       {skin && <LessonSkin id={skin.id} />}
       <h1 className="ds-sr">{title}</h1>
       <div className="ln-head" ref={headRef}>
@@ -1403,7 +1406,7 @@ function Runner({ run, learn, update, onClose, onOpenBook, hidden, guest = false
         }
         return (
           <>
-            <div className="ln-body"><div className="ln-inner lesson-surface lesson-enter" data-testid="lesson-card" data-style={kind} key={c.id}>
+            <div className="ln-body"><div className="ln-inner lesson-surface lesson-enter" data-testid="lesson-card" data-style={kind} data-scene={c.id === 'ol-i1' ? 'route' : undefined} key={c.id}>
               <div className="ds-eyebrow" style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
                 <span className="ln-kind" style={{ margin: 0 }}>{eyebrow}</span><span style={{ flex: 1 }} />
                 <ReportFlag context={() => stepContext(c, lesson, eyebrow)} />
@@ -1432,7 +1435,7 @@ function Runner({ run, learn, update, onClose, onOpenBook, hidden, guest = false
               )}
             </div></div>
             <div className="ln-foot"><div className="ln-inner">
-              <Button wide onClick={go}>{last ? (kind === 'summary' ? 'К тесту юнита' : 'Понятно') : 'Дальше'}</Button>
+              <Button wide className="studio-next" onClick={go}>{last ? (kind === 'summary' ? 'К тесту юнита' : 'Понятно') : 'Дальше'}</Button>
             </div></div>
           </>
         );

@@ -30,9 +30,9 @@ test('заголовки безопасности: CSP без нарушений
   expect([...violations, ...caught]).toEqual([]);
 });
 
-/* Приветствие на ПК (docs/mechanics.md, «Приветствие и загрузка»): одна колонка посередине, без мини-урока (пункт
+/* Приветствие на ПК (docs/mechanics.md, «Приветствие и загрузка»): кнопка под заголовком, без мини-урока (пункт
    владельца 08.11, вечер), «Начать» видна без прокрутки при 1440×900, уведомление о памяти браузера её не закрывает. */
-test('вход: приветствие на ПК — одна колонка посередине, без мини-урока, «Начать» без прокрутки, плашка про cookie не на кнопках', async ({ page, isMobile }) => {
+test('вход: приветствие на ПК — кнопка под заголовком, без мини-урока, «Начать» без прокрутки, плашка про cookie не на кнопках', async ({ page, isMobile }) => {
   test.skip(isMobile, 'раскладка ПК');
   await page.setViewportSize({ width: 1440, height: 900 });
   // уведомление о памяти браузера — как при первом открытии (скрипт страницы идёт после скрипта контекста)
@@ -45,9 +45,12 @@ test('вход: приветствие на ПК — одна колонка п�
   await expect(page.getByTestId('welcome-try')).toHaveCount(0);
   await page.waitForTimeout(1500); // приветствие проявляется по шагам
   const [s, n, v, b] = await Promise.all([start.boundingBox(), notice.boundingBox(), page.getByTestId('welcome-values').boundingBox(), page.getByTestId('brand').boundingBox()]);
-  // одна колонка посередине: знак, обещания и «Начать» — по центру экрана, друг под другом
-  for (const box of [s, v, b]) expect(Math.abs(box.x + box.width / 2 - 720)).toBeLessThan(40);
-  expect(b.y).toBeLessThan(v.y); expect(v.y).toBeLessThan(s.y);
+  const login = await page.getByRole('button', { name: 'У меня уже есть аккаунт' }).boundingBox();
+  expect(login.x).toBeGreaterThan(b.x + b.width);
+  expect(Math.abs(b.y + b.height / 2 - login.y - login.height / 2)).toBeLessThan(10);
+  expect(Math.abs(v.x - s.x)).toBeLessThan(10);
+  expect(b.y + b.height).toBeLessThan(s.y);
+  expect(s.y + s.height).toBeLessThan(v.y);
   // «Начать» — в первом экране, без прокрутки
   expect(s.y + s.height).toBeLessThanOrEqual(900);
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
@@ -768,8 +771,8 @@ test.describe('офлайн', () => {
     await page.goto('/', { waitUntil: 'networkidle' });
     const manifest = await page.evaluate(async () => (await fetch(document.querySelector('link[rel=manifest]').href)).json());
     expect(manifest.display).toBe('standalone');
-    // светлая тема — по умолчанию: и манифест, и строка браузера; цвет строки — один, без привязки к теме системы
-    expect([manifest.theme_color, manifest.background_color]).toEqual(['#FFF8EE', '#FFF8EE']);
+    // тёмная тема — по умолчанию: и манифест, и строка браузера; цвет строки — один, без привязки к теме системы
+    expect([manifest.theme_color, manifest.background_color]).toEqual(['#101115', '#101115']);
     expect(await page.locator('meta[name="theme-color"]').evaluateAll((els) => els.map((e) => e.media || ''))).toEqual(['']);
     expect(manifest.icons.some((i) => i.sizes === '512x512')).toBe(true);
     await page.evaluate(() => navigator.serviceWorker.ready);
@@ -930,6 +933,7 @@ test('адреса: из партии «Назад» выходит в меню 
    Раньше он шёл за системой: при тёмной системе строка была тёмной (#0B0F17), а обучение — светлым. */
 test('строка браузера: цвет — по теме приложения, а не системы: светлое обучение при тёмной системе, тёмная тема, «Мир»', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'dark' });
+  await page.addInitScript(() => { if (!localStorage.getItem('ems-learn-dark')) localStorage.setItem('ems-learn-dark', '0'); });
   const { errors } = await openApp(page, '/', '{}', { tab: 'path' });
   const bar = () => page.evaluate(() => { const m = document.querySelectorAll('meta[name="theme-color"]'); return { n: m.length, color: m[0].content.toUpperCase(), media: m[0].media || '' }; });
   const lum = (hex) => { const v = hex.replace('#', ''); const [r, g, b] = [0, 2, 4].map((k) => parseInt(v.slice(k, k + 2), 16)); return (0.299 * r + 0.587 * g + 0.114 * b) / 255; };
