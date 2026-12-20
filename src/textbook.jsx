@@ -1,3 +1,4 @@
+import Cartel from './cartel.jsx';
 /* УЧЕБНИК: оглавление, главы, приложения и повторение задач. Отдельный ленивый чанк
    вместе с KaTeX и текстами глав — в меню и в партии этот код не нужен.
    Тексты — src/textbook/chapters/*.md (разметка — src/textbook/markdown.js), порядок и
@@ -436,7 +437,12 @@ export function Blocks({ blocks: raw, ctx, top = false, startNo = 0 }) {
           </table>
         </div>
       );
-      case 'box': return <BoxView key={i} b={b} ctx={ctx} />;
+      case 'box': return (
+        <React.Fragment key={i}>
+          {top && ctx.chapter === 'oligopoly' && b.kind === 'goals' && <Cartel />}
+          <BoxView b={b} ctx={ctx} />
+        </React.Fragment>
+      );
       case 'ask': return <AskBox key={b.id} b={b} ctx={ctx} />;
       case 'recall': return <RecallCard key={b.id} b={b} ctx={ctx} />;
       case 'flow': return <FlowView key={i} b={b} ctx={ctx} />;

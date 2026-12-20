@@ -1,3 +1,4 @@
+import Cartel from './cartel.jsx';
 /* УРОК ВО ВЕСЬ ЭКРАН: шаги, задания всех видов, плашка ответа, итоги (Runner). Вынесен из src/learn.jsx отдельным
    ленивым файлом (docs/mechanics.md, «Приветствие и загрузка»): всё, что нужно только уроку, — учебник с формулами
    (KaTeX), графики, мини-игры, лента «Истории» — грузится, когда урок начинается, а не до появления Пути.
@@ -132,6 +133,7 @@ function useAnimValues(type, attrs) {
 /* картинка карточки: график, а если для него есть «Разбор графика» (src/learn/graphs.js) — под ним
    кнопка «Разобрать график по шагам»: разбор открывается поверх урока, без опыта */
 function CardPicture({ c }) {
+  if (c.id === 'ol-i1') return <Cartel />;
   if (!c.chart) return c.pic ? <Pic name={c.pic} /> : null;
   const tour = GRAPH_BY_CHART[c.chart];
   return (

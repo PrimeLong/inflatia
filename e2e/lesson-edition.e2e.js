@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { installHooks, openApp, pathNode, showUnit } from './helpers.js';
+import { installHooks, openBook, expectNoSidewaysScroll, openApp, pathNode, showUnit } from './helpers.js';
 
 installHooks();
 
@@ -16,6 +16,7 @@ test('олигополия открывается на Пути, теория и
   const lesson = page.getByTestId('lesson');
   const card = lesson.getByTestId('lesson-card');
   await expect(card).toContainText('Два перевозчика');
+  await expect(card).toContainText('80 + 80 = 160');
   await expect(lesson).toHaveClass(/lesson-ui/);
   await expect(card).toHaveCSS('animation-name', 'lesson-enter');
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -30,4 +31,21 @@ test('олигополия открывается на Пути, теория и
   await expect(graph).toHaveClass(/lesson-ui/);
   await expect(graph.getByTestId('graph-text')).toContainText('выпуск первой фирмы');
   expect(errors).toEqual([]);
+});
+
+test('в учебнике меняются обе прибыли и итог за день', async ({ page }) => {
+  await openApp(page, '/', '{}', { tab: 'path' });
+  await openBook(page);
+  await page.getByTestId('textbook').getByRole('button', { name: /Олигополия и картели/ }).first().click();
+  const sim = page.getByRole('region', { name: 'Рейсы и прибыль' });
+  const trip = (name, n) => sim.getByRole('group', { name }).getByRole('button', { name: n + ' рейса' }).click();
+  await expect(sim).toContainText('80 + 80 = 160');
+  await trip('Тимур', 3);
+  await expect(sim).toContainText('110 + 40 = 150');
+  await trip('Гриша', 3);
+  await expect(sim).toContainText('60 + 60 = 120');
+  await trip('Тимур', 2);
+  await expect(sim).toContainText('40 + 110 = 150');
+  await sim.locator('summary').click();
+  await expectNoSidewaysScroll(page);
 });
