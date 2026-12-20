@@ -1,3 +1,4 @@
+import './book-search.css';
 import Cartel from './cartel.jsx';
 /* УЧЕБНИК: оглавление, главы, приложения и повторение задач. Отдельный ленивый чанк
    вместе с KaTeX и текстами глав — в меню и в партии этот код не нужен.
@@ -7,7 +8,7 @@ import { followStep } from './lib/follow.js';
 import { newGlide, glideAt, glideDecay, glideKeep } from './lib/glide.js';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Tex } from './tex.jsx';
-import { ArrowLeft, BookOpenText, BookOpen, Calculator, Gamepad2, Play, Check, RotateCcw, ChevronLeft, ChevronRight, Info, Target, ListChecks, TriangleAlert, Brain, ChevronDown, ChevronUp, ArrowDown, ArrowUp, Lightbulb, X, Lock, ChartLine } from 'lucide-react';
+import { ArrowLeft, BookOpenText, BookOpen, Calculator, Gamepad2, Play, Check, RotateCcw, ChevronLeft, ChevronRight, Info, Target, ListChecks, TriangleAlert, Brain, ChevronDown, ChevronUp, ArrowDown, ArrowUp, Lightbulb, X, Lock, Search, ChartLine } from 'lucide-react';
 import { COLOR, Audio, AudioControls, getPlayerId, syncProfile, learnMixNow } from './MacroSimulator.jsx';
 import { TrainerPage } from './trainer.jsx';
 import { TopBar, IconButton, Button } from './ds.jsx';
@@ -2006,6 +2007,34 @@ function PlannedList() {
   );
 }
 
+const normalizeQuery = (v) => v.trim().toLowerCase().replaceAll('ё', 'е').replace(/\s+/g, ' ');
+
+function BookMatches({ ctx, query }) {
+  const results = [];
+  for (const level of TOC_LEVELS) {
+    const locked = !ctx.levelOpen(level.id);
+    for (const ch of level.chapters) {
+      const sections = (CHAPTER_SECTIONS[ch.id] || []).filter((s) => normalizeQuery(s.title).includes(query));
+      if (!sections.length && !normalizeQuery(ch.title + ' ' + ch.summary).includes(query)) continue;
+      if (locked || !sections.length || normalizeQuery(ch.title).includes(query)) results.push({ ch, locked });
+      if (!locked) for (const section of sections) results.push({ ch, section });
+    }
+  }
+  return (
+    <div className="book-matches">
+      <div role="status">{results.length ? 'Результатов: ' + results.length : 'Ничего не найдено. Попробуйте часть слова.'}</div>
+      {results.map(({ ch, section, locked }) => (
+        <button type="button" key={ch.id + '/' + (section?.id || '')}
+          onClick={() => { Audio.play('paper'); ctx.go({ kind: 'chapter', id: ch.id, anchor: section?.id }); }}>
+          {locked ? <Lock size={20} aria-label="Глава закрыта" /> : <BookOpen size={20} aria-hidden="true" />}
+          <span><small>Глава {chapterNo(ch.id)}{section && ' · ' + ch.title}</small>{section?.title || ch.title}</span>
+          <ChevronRight size={18} aria-hidden="true" />
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function LearnToc({ ctx }) {
   const ready = CHAPTERS.filter((c) => c.status === 'ready');
   const readCount = ready.filter((c) => chapterRead(ctx.progress, c.id)).length;
@@ -2013,11 +2042,20 @@ function LearnToc({ ctx }) {
   const solved = allProblems.filter((id) => ctx.progress.problems[id] && ctx.progress.problems[id].ok).length;
   const due = dueItems(ctx.progress).length;
   const last = ctx.progress.last && ctx.progress.last.kind === 'chapter' && CHAPTER_BY_ID[ctx.progress.last.id] ? CHAPTER_BY_ID[ctx.progress.last.id] : null;
+  const [value, setValue] = useState('');
+  const query = normalizeQuery(value);
   let n = 0;
   return (
     <div data-testid="textbook" className="tbl">
-      <div className="tbl-head">
-        <h1 className="tbl-title">Оглавление</h1>
+      <div className="tbl-head book-hero">
+        <h1 className="tbl-title"><BookOpen size={28} aria-hidden="true" />Оглавление</h1>
+        <div className="book-search">
+          <Search size={19} aria-hidden="true" />
+          <input type="search" aria-label="Поиск по главам и разделам" placeholder="Найти главу или раздел" value={value}
+            onChange={(e) => setValue(e.target.value)} onKeyDown={(e) => {
+              if (e.key === 'Escape' && value) { e.stopPropagation(); setValue(''); }
+            }} />
+        </div>
         <div className="tbl-stats" data-testid="tb-stats">
           <span>Глав прочитано: <b>{readCount}</b> из {ready.length}</span>
           <span>Задач решено: <b>{solved}</b> из {allProblems.length}</span>
@@ -2025,10 +2063,11 @@ function LearnToc({ ctx }) {
         </div>
         <LabEntry ctx={ctx} />
       </div>
+      {query ? <BookMatches ctx={ctx} query={query} /> : <>
       {last && (
         <button type="button" className="tbl-continue" style={{ '--u': (placeOf(last.id) || {}).color }} data-testid="tb-continue" aria-label={`Продолжить чтение главы ${chapterNo(last.id)}`} onClick={() => { Audio.play('click'); ctx.go({ kind: 'chapter', id: last.id }); }}>
           <BookOpen size={26} aria-hidden="true" />
-          <span style={{ flex: 1, minWidth: 0 }}><small>Продолжить чтение</small><b>{last.title}</b></span>
+          <span style={{ flex: 1, minWidth: 0 }}><small>Продолжить чтение · {Math.round(chapterShare(ctx.progress, last.id) * 100)}%</small><b>{last.title}</b></span>
           <ChevronRight size={22} aria-hidden="true" />
         </button>
       )}
@@ -2091,6 +2130,7 @@ function LearnToc({ ctx }) {
           </div>
         </section>
       </div>
+      </>}
       <div className="tbl-more">
         <button type="button" className="ems-btn" data-testid="tb-stats-link" onClick={() => { Audio.play('click'); ctx.go({ kind: 'stats' }); }}>Мой прогресс в учебнике</button>
       </div>

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { installHooks, openBook, expectNoSidewaysScroll, openApp, pathNode, showUnit } from './helpers.js';
+import { installHooks, bookBack, openBook, expectNoSidewaysScroll, openApp, pathNode, showUnit } from './helpers.js';
 
 installHooks();
 
@@ -48,4 +48,21 @@ test('в учебнике меняются обе прибыли и итог з�
   await expect(sim).toContainText('40 + 110 = 150');
   await sim.locator('summary').click();
   await expectNoSidewaysScroll(page);
+});
+
+test('оглавление ищет по разделу и открывает его, сохраняя доступ к главам', async ({ page }) => {
+  await openApp(page, '/', '{}', { tab: 'path' });
+  await openBook(page);
+  const toc = page.getByTestId('textbook');
+  const search = toc.getByRole('searchbox');
+  await search.fill('несуществующаяглава');
+  await expect(toc.getByRole('status')).toContainText('Ничего не найдено');
+  await search.press('Escape');
+  await expect(toc.getByTestId('tb-level-group')).toHaveCount(5);
+  await search.fill('  КУРНО ');
+  await expectNoSidewaysScroll(page);
+  await toc.getByRole('button', { name: /Модель Курно: конкуренция объёмами/ }).click();
+  await expect(page.getByTestId('chapter').locator('#sec-2')).toBeInViewport();
+  await bookBack(page);
+  await expect(toc.getByTestId('tb-continue')).toContainText('Олигополия и картели');
 });

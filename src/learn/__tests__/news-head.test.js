@@ -8,7 +8,7 @@ import { LATEST_NEWS_HEAD } from '../news-head.js';
 describe('заголовок свежего выпуска новостей', () => {
   it('объявляет обновление юнита и главы о картелях', () => {
     const issue = NEWS.find((n) => n.id === '2026-12-20-cartel');
-    expect(issue.items.map((item) => item.title)).toEqual(['Два перевозчика', 'Подсказка к расчётам', 'Олигополия и картели']);
+    expect(issue.items.map((item) => item.title)).toEqual(['Два перевозчика', 'Поиск в учебнике', 'Подсказка к расчётам', 'Олигополия и картели']);
   });
   it('совпадает с первым выпуском ленты', () => {
     expect(LATEST_NEWS_HEAD).toEqual({ id: NEWS[0].id, date: NEWS[0].date, color: NEWS[0].color, title: NEWS[0].title });
