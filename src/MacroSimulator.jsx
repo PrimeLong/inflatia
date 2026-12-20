@@ -40,9 +40,9 @@ export { Audio };
 
 export const THEMES = {
   ink: { id: 'ink', name: 'Ночная канцелярия', dark: true, colors: {
-    bg: '#080E0D', bgVignette: '#0E201A', panel: '#111D19', panelAlt: '#172720', panelRaised: '#20372E',
-    border: '#273C34', borderStrong: '#426256', hairline: '#20352E',
-    text: '#F3F6EF', muted: '#C1D2CA', faint: '#A0B8AF',
+    bg: '#101115', bgVignette: '#16181E', panel: '#1B1D24', panelAlt: '#172720', panelRaised: '#20372E',
+    border: '#30333C', borderStrong: '#484C57', hairline: '#20352E',
+    text: '#F7F7FA', muted: '#C9CBD5', faint: '#A4A8B7',
     paper: '#EDE7D6', paperText: '#22261D', paperMuted: '#6B6754', paperRule: '#C9BFA0',
     gold: '#9CFFDA', goldSoft: '#B9FFE4', goldDim: 'rgba(156,255,218,0.14)', ink: '#1B1204',
     teal: '#59C7AD', tealDim: 'rgba(89,199,173,0.14)',

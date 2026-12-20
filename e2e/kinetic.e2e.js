@@ -3,13 +3,31 @@ import { installHooks, openApp, expectNoSidewaysScroll, openTab } from './helper
 
 installHooks();
 
-test('новый Путь — движение, переход к юниту, общая тема', async ({ page }) => {
+test('вход: знак на приветствии учитывает системную настройку без кнопки паузы', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await openApp(page, '/', '{}', { tab: null });
+  const hero = page.getByTestId('course-hero');
+  await expect(hero).toHaveAttribute('data-still', 'false');
+  await expect(hero.locator('canvas')).toBeVisible();
+  await expect(hero.getByRole('button')).toHaveCount(1);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(hero).toHaveAttribute('data-still', 'true');
+  await expect(hero.locator('img')).toBeVisible();
+  await expect(hero.locator('canvas')).not.toHaveAttribute('data-ready', 'true');
+});
+
+test('новый Путь — пять уровней, переход к юниту, общая тема', async ({ page }) => {
   const { errors } = await openApp(page, '/', '{}', { tab: 'path' });
   const hero = page.getByTestId('course-hero');
   await expect(hero).toBeVisible({ timeout: 15000 });
-  await expect(hero.locator('canvas')).toBeVisible();
-  await hero.getByRole('button', { name: 'Остановить анимацию' }).click();
-  await expect(hero.getByRole('button', { name: 'Включить анимацию' })).toBeVisible();
+  await expect(hero.locator('.kx-title')).not.toBeEmpty();
+  await expect(hero.locator('canvas')).toHaveCount(0);
+  await page.getByTestId('level-switch-open').click();
+  const levels = page.getByTestId('level-pick');
+  await expect(levels).toHaveCount(5);
+  const art = await levels.evaluateAll(rows => rows.map(row => getComputedStyle(row).getPropertyValue('--sculpt')));
+  expect(new Set(art).size).toBe(5);
+  await page.keyboard.press('Escape');
   await expectNoSidewaysScroll(page);
   await hero.getByRole('button', { name: 'Открыть путь' }).click();
   await expect(page.locator('[data-testid="path-unit"]').first()).toBeInViewport();

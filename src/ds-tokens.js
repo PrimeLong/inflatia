@@ -7,7 +7,7 @@
 
 export const DS_FONT = {
   serif: "'PT Serif','Iowan Old Style','Palatino Linotype',Georgia,serif",
-  sans: "'PT Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif",
+  sans: "Manrope,'PT Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif",
   mono: "'PT Mono','SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace",
 };
 
@@ -21,8 +21,8 @@ export const DS_THEMES = {
   },
   ink: {
     isDark: true,
-    paper: '#080E0D', card: '#111D19', card2: '#192B25', ink: '#F3F6EF', ink2: '#C1D2CA', ink3: '#A0B8AF',
-    rule: '#273C34', rule2: '#426256', ok: '#74EAB5', okInk: '#AEE3C1', okBg: '#1B3226', bad: '#E2806F', badInk: '#F4BCB2', badBg: '#3A221E', okBtn: '#2B7048', badBtn: '#A23E32',
+    paper: '#101115', card: '#1B1D24', card2: '#24272F', ink: '#F7F7FA', ink2: '#C9CBD5', ink3: '#A4A8B7',
+    rule: '#30333C', rule2: '#484C57', ok: '#74EAB5', okInk: '#AEE3C1', okBg: '#1B3226', bad: '#E2806F', badInk: '#F4BCB2', badBg: '#3A221E', okBtn: '#2B7048', badBtn: '#A23E32',
     gold: '#FFE09F', goldSoft: '#DAB877', sel: '#133A2E', selInk: '#CEFFEC', selRule: '#71DDB2', blue: '#ADC6FF', shade: 'rgba(0,0,0,.46)', accent: '#09684E',
   },
 };

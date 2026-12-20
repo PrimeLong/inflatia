@@ -1,0 +1,109 @@
+/* Уровень задаёт цвет маршрута и объёмный знак. Выбор уровня может быть внутри другого уровня. */
+[data-path-level=start],.ln-pick-row[data-level=start] {
+  --lv:#87f4c5; --sculpt:url('./level-art.start.webp'); --lv-base:#113c35;
+}
+[data-path-level=basic],.ln-pick-row[data-level=basic] {
+  --lv:#ffad78; --sculpt:url('./level-art.basic.webp'); --lv-base:#582914;
+}
+[data-path-level=middle],.ln-pick-row[data-level=middle] {
+  --lv:#83caff; --sculpt:url('./level-art.middle.webp'); --lv-base:#13355b;
+}
+[data-path-level=advanced],.ln-pick-row[data-level=advanced] {
+  --lv:#c2a0ff; --sculpt:url('./level-art.advanced.webp'); --lv-base:#392062;
+}
+[data-path-level=pro],.ln-pick-row[data-level=pro] {
+  --lv:#f6de78; --sculpt:url('./level-art.pro.webp'); --lv-base:#513a0d;
+}
+.ds[data-ds-theme=ink] :is(.ln-switch,.ln-pick-row,[data-testid=path-unit]) {
+  --u-ink:var(--lv);
+}
+.ds[data-ds-theme=ink] .ln-switch .ln-switch-plate {
+  background:linear-gradient(110deg,var(--lv-base),#181a21 68%);
+  border:1px solid color-mix(in srgb,var(--lv) 24%,#1a1b22); padding:9px 12px;
+}
+.ds[data-ds-theme=ink] .ln-switch .ln-switch-place {
+  font:700 19px/1.14 Manrope,var(--ds-sans); letter-spacing:-.04em; color:#fff;
+}
+.ds[data-ds-theme=ink] .ln-switch .ln-switch-count {
+  margin:3px 0 0; display:block; letter-spacing:0; font:13px/1.15 var(--ds-sans); color:#cbcad3;
+}
+.ds[data-ds-theme=ink] :is(.ln-switch,.ln-bill) .ds-eyebrow {color:var(--lv); font-size:11px}
+.ds[data-ds-theme=ink] :is(.ln-switch,.ln-pick-row[data-state]) .ln-unit-no {
+  background:var(--sculpt) center/contain no-repeat; box-shadow:none; width:52px; height:auto; aspect-ratio:1; font-size:0;
+}
+.ds[data-ds-theme=ink] .ln-pick {gap:10px; scrollbar-width:thin}
+.ds[data-ds-theme=ink] .ln-pick .ln-pick-row {
+  align-items:flex-start; border:1px solid #ffffff18; box-shadow:none; padding:15px;
+  border-radius:20px; background:radial-gradient(ellipse 75% 135% at top left,var(--lv-base),transparent),#16171d;
+}
+.ds[data-ds-theme=ink] .ln-pick .ln-pick-row[aria-current=true] {border-color:var(--lv)}
+.ds[data-ds-theme=ink] .ln-pick .ln-unit-no {width:clamp(52px,15vw,80px)}
+.ds[data-ds-theme=ink] .ln-pick .ln-pick-title {
+  display:block; font:700 clamp(18px,4.7vw,23px)/1.2 Manrope,var(--ds-sans);
+  letter-spacing:-.04em; color:#fff; overflow-wrap:anywhere;
+}
+.ds[data-ds-theme=ink] .ln-pick .ln-pick-sub {color:#c2c0cb; font-size:13px; margin-top:5px}
+.ds[data-ds-theme=ink] .ln-pick .ln-pick-sub[data-testid] {color:var(--lv); font-size:14px}
+.ds[data-ds-theme=ink] .ln-pick .ln-pick-row > svg {flex:none; margin-top:3px; color:var(--lv)}
+.ds[data-ds-theme=ink] .ln-pick .ln-pick-row .ds-btn {background:var(--lv); color:#13141a}
+.ds[data-ds-theme=ink] .ln-wrap .ln-bill {
+  background:radial-gradient(ellipse 68% 130% at 100% 30%,var(--lv-base),transparent),#16171d;
+  border:1px solid color-mix(in srgb,var(--lv) 20%,#14151a); border-radius:25px;
+}
+.ds[data-ds-theme=ink] .ln-wrap .ln-bill-in {padding:20px 22px 4px; gap:4px}
+.ds[data-ds-theme=ink] .ln-wrap .ln-bill .ln-bill-in .ds-h2 {
+  color:#fff!important; letter-spacing:-.05em; font:800 clamp(25px,6.8vw,42px)/1.03 Manrope,var(--ds-sans);
+  text-wrap:balance; margin:7px 0 9px;
+}
+.ds[data-ds-theme=ink] .ln-wrap .ln-bill .ds-sub {color:#d4d4de; font:15px/1.34 var(--ds-sans)}
+.ds[data-ds-theme=ink] .ln-wrap .ln-bill .lv-art {
+  width:30%; max-width:146px; aspect-ratio:1; background:var(--sculpt) center/contain no-repeat;
+  filter:drop-shadow(0 10px 10px #0004);
+}
+.ds[data-ds-theme=ink] .ln-wrap .ln-bill-btns {padding:14px 22px 20px}
+.ds[data-ds-theme=ink] .ln-bill-btns .ds-btn.ds-btn--secondary:not(:disabled) {
+  background:#ffffff0d; box-shadow:inset 0 0 0 1px #fff2; color:#fff;
+}
+.ds[data-ds-theme=ink] .ln-bill-btns [data-testid=unit-guide].ds-btn:not(:disabled) {
+  background:var(--lv);color:#16171d; box-shadow:none;
+}
+.ds[data-ds-theme=ink] .ln-route .ln-token.cur {
+  background:var(--lv); color:#16171d; border:1px solid #ffffff66;
+  box-shadow:0 0 0 6px color-mix(in srgb,var(--lv) 12%,transparent),0 12px 32px #0005;
+}
+.ds[data-ds-theme=ink] .ln-route .ln-token.cur::after {border-color:var(--lv)}
+.ds[data-ds-theme=ink] .ln-route .ln-token.done:not(.diamond,.ln-extra) {
+  background:var(--lv-base);color:var(--lv); border:1px solid var(--lv); box-shadow:none;
+}
+.ds[data-ds-theme=ink] .ln-route .ln-pin {
+  color:var(--lv); background:var(--lv-base); font:700 11px/1 var(--ds-sans); box-shadow:none;
+}
+.ds[data-ds-theme=ink] .ln-route .ln-pin::after {border-top-color:var(--lv-base)}
+@media(max-width:410px) {
+  .ds[data-ds-theme=ink] .ln-wrap .ln-bill-in {padding:18px 14px 2px}
+  .ds[data-ds-theme=ink] .ln-wrap .ln-bill-btns {padding:12px 14px 16px}
+  .ds[data-ds-theme=ink] .ln-switch .ln-unit-no {width:36px}
+  .ds[data-ds-theme=ink] .ln-switch .ln-switch-plate {padding:7px;gap:6px}
+  .ds[data-ds-theme=ink] .ln-switch .ln-switch-place {font-size:17px}
+  .ds[data-ds-theme=ink] .ln-pick .ln-pick-row {padding:12px}
+}
+@media(prefers-reduced-motion:no-preference) {
+  .lv-art,.ln-pick-row .ln-unit-no,.ln-switch-plate .ln-unit-no {transition:transform .55s cubic-bezier(.18,.93,.24,1.35)}
+  .ln-bill:hover .lv-art,.ln-pick-row:hover .ln-unit-no,.ln-switch-plate:hover .ln-unit-no {transform:rotate(-12deg) scale(1.09)}
+  .ln-pick-row {animation:lv-rise .4s ease-out backwards}
+  .ln-pick-row:nth-child(2){animation-delay:.05s}
+  .ln-pick-row:nth-child(3){animation-delay:.1s}
+  .ln-pick-row:nth-child(4){animation-delay:.15s}
+  .ln-pick-row:nth-child(5){animation-delay:.2s}
+}
+@keyframes lv-rise {from{opacity:0;translate:0 12px}}
+@media(min-width:580px) {
+  .ds[data-ds-theme=ink] .ln-switch .ln-switch-count {display:inline; margin-left:6px}
+}
+@media(max-width:355px) {
+  .ds[data-ds-theme=ink] .ln-switch .ln-unit-no {width:30px}
+  .ds[data-ds-theme=ink] .ln-switch .ln-switch-place {font-size:15px}
+  .ds[data-ds-theme=ink] .ln-wrap .ln-bill .ln-bill-in .ds-h2 {font-size:22px}
+  .ds[data-ds-theme=ink] .ln-wrap .ln-bill .lv-art {width:25%}
+  .ds[data-ds-theme=ink] .ln-pick .ln-pick-title {font-size:16px}
+}

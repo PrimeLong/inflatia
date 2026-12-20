@@ -10,9 +10,9 @@ describe('заголовок свежего выпуска новостей', ()
     const issue = NEWS.find((n) => n.id === '2026-12-20-cartel');
     expect(issue.items.map((item) => item.title)).toEqual(['Два перевозчика', 'Поиск в учебнике', 'Подсказка к расчётам', 'Олигополия и картели']);
   });
-  it('объясняет выбор темы и остановку анимации', () => {
+  it('объявляет уровни и объясняет выбор темы', () => {
     const issue = NEWS.find((n) => n.id === '2026-12-20-motion');
-    expect(issue.items[0].text).toContain('паузы');
+    expect(NEWS[0].items.map(item => item.title)).toEqual(['Выбор уровня', 'Следующий урок', 'Внутри урока']);
     expect(issue.items[1].text).toContain('профиля');
   });
   it('совпадает с первым выпуском ленты', () => {

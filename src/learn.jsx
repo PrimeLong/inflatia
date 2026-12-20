@@ -56,7 +56,7 @@ import { useHistoryLayer } from './lib/route.js';
 import { scheduleWarmup } from './lib/warmup.js';
 import { ArtStyle, Guilloche, Rosette, Chest, Engraving, EngravingG, useReducedMotion, useWide, useMedia } from './ds-art.jsx';
 import { CourseHero } from './kinetic.jsx';
-import division from './divide.webp';
+import './level-art.css';
 import { placeOf, DIAMOND_COLOR, dsThemeId } from './ds-tokens.js';
 import { countryPath, RIVER, curveTo } from './lib/mapgeo.js';
 import { levelRegions, mapSlots } from './learn/levelmap.js';
@@ -1479,7 +1479,7 @@ function LevelPicker({ levels, sel, focus, onSel, onTest, onClose }) {
         <IconButton label="Закрыть" icon={X} data-nav="back" onClick={onClose} />
         <div className="ds-h3" style={{ flex: 1 }}>Уровни Пути</div>
       </div>
-      <div className="ds-sub" style={{ fontSize: 13.5, margin: '0 0 10px' }}>На Пути — юниты одного уровня. Назад можно всегда; следующий уровень откроется, когда пройдёте уроки уровня или сдадите его тест.</div>
+      <div className="ds-sub" style={{ fontSize: 13.5, margin: '0 0 10px' }}>Чтобы открыть следующий уровень, пройдите уроки или сдайте тест. Вернуться назад можно в любой момент.</div>
       <div className="ln-pick" ref={ref}>
         {levels.map((x) => {
           const state = x.soon ? 'soon' : x.open ? (x.units.every((y) => y.st.complete) ? 'done' : 'open') : 'locked';
@@ -1487,7 +1487,7 @@ function LevelPicker({ levels, sel, focus, onSel, onTest, onClose }) {
             <>
               <span className="ln-unit-no" aria-hidden="true">{x.lv.no}</span>
               <span className="ln-pick-txt">
-                <span className="ln-pick-title" style={{ display: 'block', color: x.open ? 'var(--u-ink)' : 'var(--ds-ink2)' }}>{x.lv.title}</span>
+                <span className="ln-pick-title" style={{display: 'block'}}>{x.lv.title}</span>
                 <span className="ln-pick-sub" style={{ display: 'block' }}>{x.lv.text}</span>
                 {x.units.length > 0 && <span className="ln-pick-sub" style={{ display: 'block' }}>Юниты: {x.units.map((y) => y.pl.place).join(' · ')}</span>}
                 <span className="ln-pick-sub" style={{ display: 'block', fontWeight: 600 }} data-testid="level-pick-status">{levelStatus(x, levels)}</span>
@@ -1668,12 +1668,12 @@ function PathView({ learn, update, onLesson, onStart, onOpenBook, onChest, onTas
   const kinetic = dsThemeId() === 'ink';
   const sideModel = wide ? ((shown.find((x) => hasModel(x.u.id)) || { u: {} }).u.id || null) : null;
   return (
-    <div ref={rootRef} className={`ln-wrap${wide ? ' ln-path-wide' : ''}`} data-testid="path" data-layout={wide ? 'columns' : 'column'}>
+    <div ref={rootRef} className={`ln-wrap${wide ? ' ln-path-wide' : ''}`} data-testid="path" data-path-level={sel} data-layout={wide ? 'columns' : 'column'}>
       {/* у каждого экрана один h1 (docs/mechanics.md, «Доступность»); на Пути он не виден — экран начинается с плашки уровня */}
       <h1 className="ds-sr">Путь</h1>
       <div className="ln-path-main">
       <TopStats learn={learn} bell={bell} />
-      {TRACK !== 'politics' && <CourseHero active={visible} title={recTitle || first?.current?.title}
+      {TRACK !== 'politics' && <CourseHero level={sel} active={visible} title={recTitle || first?.current?.title}
         onPath={() => { if (curUnit) pick(curUnit.u.id); }} />}
       {winterSeason() && <React.Suspense fallback={null}><WinterCalendar learn={learn} update={update} /></React.Suspense>}
       {TRACK === 'politics' && <div className="ln-track" data-testid="track-badge"><Landmark size={15} aria-hidden="true" />Курс «Политология» — проба для команды</div>}
@@ -1684,7 +1684,7 @@ function PathView({ learn, update, onLesson, onStart, onOpenBook, onChest, onTas
         <Mascot mood={hello} size={44} />
         <div className="ds-sub" style={{ fontSize: 15, lineHeight: 1.4 }}>
           {rec && rec.weak ? `Слабое место — «${LESSON_BY_ID[rec.weak.lessonId].title}»: его задачи первыми придут в «Повторение». А дальше по Пути — «${recTitle}».`
-            : g.done >= g.goal ? 'Цель дня выполнена — можно и дальше.' : sleepy ? 'Инфля заскучала. Одна остановка — и снова в пути.' : first && first.current ? `Следующая остановка: «${first.current.title}»` : 'Уроки по 3–5 минут.'}
+            : g.done >= g.goal ? 'Цель дня выполнена — можно и дальше.' : sleepy ? 'Инфля заскучала. Одна остановка — и снова в пути.' : first && first.current ? `До цели на сегодня осталось ${g.goal - g.done} мин.` : 'Уроки по 3–5 минут.'}
         </div>
       </div>
       {askPlacement && <PlacementCard onStart={() => onStart({ mode: 'placement' })} onSkip={() => { Audio.play('paper'); update((s) => setPlacement(s, [])); }} />}
@@ -1702,7 +1702,7 @@ function PathView({ learn, update, onLesson, onStart, onOpenBook, onChest, onTas
         const folded = st.complete && hasClaim(learn, chestKey(u.id)) && !unfolded[u.id] && !isFolding;
         return (
         <section key={u.id} id={`unit-${u.id}`} data-testid="path-unit" data-unit={u.id} data-folded={String(folded)} data-folding={isFolding ? 'true' : undefined}
-          className={justFolded === u.id ? 'ln-just-folded' : undefined} style={{ '--u': pl.color, scrollMarginTop: 64 }}>
+          className={justFolded === u.id ? 'ln-just-folded' : undefined} style={{ '--u': pl.color, scrollMarginTop: kinetic ? 98 : 64 }}>
           {/* шапка юнита — как купюра своего достоинства: гильош, номер, место и здание;
               пройденный и свёрнутый — одной строкой */}
           {folded ? (
@@ -1735,7 +1735,7 @@ function PathView({ learn, update, onLesson, onStart, onOpenBook, onChest, onTas
                 <div className="ds-h2" style={{ color: 'var(--u-ink)' }}>{pl.place}</div>
                 <div className="ds-sub" style={{ fontSize: 13.5, lineHeight: 1.3 }}>{u.title}</div>
               </div>
-              {kinetic && u.id === 'oligopoly' ? <img className="kx-division" src={division} width="92" height="92" alt="" /> :
+              {kinetic ? <span className="lv-art" aria-hidden="true" /> :
                 <Engraving kind={pl.building} alive={st.complete} size={92} color={pl.color} label={`${pl.place}${st.complete ? ', юнит пройден' : ''}`} />}
             </div>
             <div className="ln-bill-btns">

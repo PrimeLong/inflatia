@@ -1,22 +1,20 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowUpRight, Pause, Play } from 'lucide-react';
+import { ArrowUpRight } from 'lucide-react';
 import poster from './percent.webp';
 import './kinetic.css';
 
-export function CourseHero({ onPath, title, welcome = false, active = true }) {
+export function CourseHero({ onPath, title, level, children, welcome = false, active = true }) {
   const host = useRef(null);
   const surface = useRef(null);
-  const [paused, setPaused] = useState(() => {
-    try { return localStorage.getItem('ems-pause-motion') === '1'; } catch { return false; }
-  });
   const [reduce, setReduce] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches);
   useEffect(() => {
+    if (!welcome) return;
     const media = matchMedia('(prefers-reduced-motion: reduce)');
     const change = () => setReduce(media.matches);
     media.addEventListener('change', change);
     return () => media.removeEventListener('change', change);
-  }, []);
-  const still = paused || reduce || !active;
+  }, [welcome]);
+  const still = reduce || !active || !welcome;
   useEffect(() => {
     if (still) return undefined;
     const el = host.current, canvas = surface.current;
@@ -47,6 +45,8 @@ export function CourseHero({ onPath, title, welcome = false, active = true }) {
         loading = true;
         import('./kinetic-render.js').then(({ createSculpture }) => {
           if (closed) return;
+          const size = Math.min(640, Math.ceil(canvas.clientWidth * devicePixelRatio));
+          canvas.width = canvas.height = Math.max(256, size);
           renderer = createSculpture(canvas);
           if (renderer) sync();
         }).catch(() => {}); // при недоступном модуле остаётся статичная версия
@@ -71,25 +71,23 @@ export function CourseHero({ onPath, title, welcome = false, active = true }) {
     };
   }, [still]);
   return (
-    <div ref={host} className={welcome ? 'kx-hero kx-hello' : 'kx-hero'} data-testid="course-hero" data-still={still}>
+    <div ref={host} className={welcome ? 'kx-hero kx-hello' : 'kx-hero'} data-testid="course-hero" data-still={still} data-level={level}>
       <div className="kx-copy">
-        <div className="kx-label">{welcome ? 'Интерактивный курс' : 'Путь · Экономика'}</div>
-        <div className="kx-title">Экономика <em>в движении</em></div>
-        {welcome ? <p>Меняйте решения компаний и смотрите, как это влияет на рынок.</p> : <>
-          {title && <p>Дальше — {title}</p>}
+        <div className="kx-label">{welcome ? 'Интерактивный курс' : 'Следующий урок'}</div>
+        {welcome ? <>
+          <h2 className="kx-title">Экономика <em>в движении</em></h2>
+          <p>Меняйте цены, управляйте бизнесом и смотрите, как ваши решения влияют на рынок.</p>
+          {children}
+        </> : <>
+          <div className="kx-title">{title || 'Путь по экономике'}</div>
           <button type="button" className="kx-start" onClick={onPath}>Открыть путь <ArrowUpRight size={19} aria-hidden="true" /></button>
         </>}
       </div>
-      <div className="kx-art" aria-hidden="true">
+      {welcome && <div className="kx-art" aria-hidden="true">
         <i /><i />
-        <canvas ref={surface} width="512" height="512" />
+        <canvas ref={surface} width="640" height="640" />
         <img src={poster} alt="" />
-      </div>
-      {!reduce && <button type="button" className="kx-pause" aria-label={paused ? 'Включить анимацию' : 'Остановить анимацию'}
-        onClick={() => {
-          try { localStorage.setItem('ems-pause-motion', paused ? '0' : '1'); } catch { /* на время сеанса */ }
-          setPaused(!paused);
-        }}>{paused ? <Play size={15} /> : <Pause size={15} />}</button>}
+      </div>}
     </div>
   );
 }

@@ -30,9 +30,9 @@ test('заголовки безопасности: CSP без нарушений
   expect([...violations, ...caught]).toEqual([]);
 });
 
-/* Приветствие на ПК (docs/mechanics.md, «Приветствие и загрузка»): одна колонка посередине, без мини-урока (пункт
+/* Приветствие на ПК (docs/mechanics.md, «Приветствие и загрузка»): кнопка под заголовком, без мини-урока (пункт
    владельца 08.11, вечер), «Начать» видна без прокрутки при 1440×900, уведомление о памяти браузера её не закрывает. */
-test('вход: приветствие на ПК — одна колонка посередине, без мини-урока, «Начать» без прокрутки, плашка про cookie не на кнопках', async ({ page, isMobile }) => {
+test('вход: приветствие на ПК — кнопка под заголовком, без мини-урока, «Начать» без прокрутки, плашка про cookie не на кнопках', async ({ page, isMobile }) => {
   test.skip(isMobile, 'раскладка ПК');
   await page.setViewportSize({ width: 1440, height: 900 });
   // уведомление о памяти браузера — как при первом открытии (скрипт страницы идёт после скрипта контекста)
@@ -45,9 +45,12 @@ test('вход: приветствие на ПК — одна колонка п�
   await expect(page.getByTestId('welcome-try')).toHaveCount(0);
   await page.waitForTimeout(1500); // приветствие проявляется по шагам
   const [s, n, v, b] = await Promise.all([start.boundingBox(), notice.boundingBox(), page.getByTestId('welcome-values').boundingBox(), page.getByTestId('brand').boundingBox()]);
-  // одна колонка посередине: знак, обещания и «Начать» — по центру экрана, друг под другом
-  for (const box of [s, v, b]) expect(Math.abs(box.x + box.width / 2 - 720)).toBeLessThan(40);
-  expect(b.y).toBeLessThan(v.y); expect(v.y).toBeLessThan(s.y);
+  const login = await page.getByRole('button', { name: 'У меня уже есть аккаунт' }).boundingBox();
+  expect(login.x).toBeGreaterThan(b.x + b.width);
+  expect(Math.abs(b.y + b.height / 2 - login.y - login.height / 2)).toBeLessThan(10);
+  expect(Math.abs(v.x - s.x)).toBeLessThan(10);
+  expect(b.y + b.height).toBeLessThan(s.y);
+  expect(s.y + s.height).toBeLessThan(v.y);
   // «Начать» — в первом экране, без прокрутки
   expect(s.y + s.height).toBeLessThanOrEqual(900);
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
@@ -769,7 +772,7 @@ test.describe('офлайн', () => {
     const manifest = await page.evaluate(async () => (await fetch(document.querySelector('link[rel=manifest]').href)).json());
     expect(manifest.display).toBe('standalone');
     // тёмная тема — по умолчанию: и манифест, и строка браузера; цвет строки — один, без привязки к теме системы
-    expect([manifest.theme_color, manifest.background_color]).toEqual(['#080E0D', '#080E0D']);
+    expect([manifest.theme_color, manifest.background_color]).toEqual(['#101115', '#101115']);
     expect(await page.locator('meta[name="theme-color"]').evaluateAll((els) => els.map((e) => e.media || ''))).toEqual(['']);
     expect(manifest.icons.some((i) => i.sizes === '512x512')).toBe(true);
     await page.evaluate(() => navigator.serviceWorker.ready);

@@ -1,4 +1,5 @@
 import Cartel from './cartel.jsx';
+import './lesson-studio.css';
 /* УРОК ВО ВЕСЬ ЭКРАН: шаги, задания всех видов, плашка ответа, итоги (Runner). Вынесен из src/learn.jsx отдельным
    ленивым файлом (docs/mechanics.md, «Приветствие и загрузка»): всё, что нужно только уроку, — учебник с формулами
    (KaTeX), графики, мини-игры, лента «Истории» — грузится, когда урок начинается, а не до появления Пути.
@@ -1405,7 +1406,7 @@ function Runner({ run, learn, update, onClose, onOpenBook, hidden, guest = false
         }
         return (
           <>
-            <div className="ln-body"><div className="ln-inner lesson-surface lesson-enter" data-testid="lesson-card" data-style={kind} key={c.id}>
+            <div className="ln-body"><div className="ln-inner lesson-surface lesson-enter" data-testid="lesson-card" data-style={kind} data-scene={c.id === 'ol-i1' ? 'route' : undefined} key={c.id}>
               <div className="ds-eyebrow" style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
                 <span className="ln-kind" style={{ margin: 0 }}>{eyebrow}</span><span style={{ flex: 1 }} />
                 <ReportFlag context={() => stepContext(c, lesson, eyebrow)} />
@@ -1434,7 +1435,7 @@ function Runner({ run, learn, update, onClose, onOpenBook, hidden, guest = false
               )}
             </div></div>
             <div className="ln-foot"><div className="ln-inner">
-              <Button wide onClick={go}>{last ? (kind === 'summary' ? 'К тесту юнита' : 'Понятно') : 'Дальше'}</Button>
+              <Button wide className="studio-next" onClick={go}>{last ? (kind === 'summary' ? 'К тесту юнита' : 'Понятно') : 'Дальше'}</Button>
             </div></div>
           </>
         );
