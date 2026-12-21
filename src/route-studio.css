@@ -1,0 +1,218 @@
+/* Счётчики и маршрут уроков. */
+  .ln-stats { display: flex; gap: 6px; padding: 2px 0 12px; }
+  .ln-stat { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 5px; padding: 7px 4px; border: 1px solid var(--ds-rule2); border-radius: 3px;
+    background: var(--ds-card); font: 700 15px var(--ds-mono); white-space: nowrap; box-shadow: inset 0 0 0 2px var(--ds-card), inset 0 0 0 3px var(--ds-rule); }
+  .ln-stat small { font: 12px var(--ds-sans); color: var(--ds-ink3); letter-spacing: .04em; }
+  /* уровень знаний: медальон с числом и кольцом прогресса уровня курса, справа — уровень курса и точки уровней */
+  .ln-grade { display: flex; align-items: center; gap: 14px; margin: -4px 0 14px; padding: 12px 16px 12px 12px; border-radius: 22px; border: 1px solid color-mix(in srgb, var(--u) 26%, var(--ds-rule));
+    background: radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--u) 14%, var(--ds-card)), var(--ds-card) 62%); box-shadow: 0 14px 30px -24px color-mix(in srgb, var(--u) 70%, #000), 0 2px 0 color-mix(in srgb, var(--u) 18%, var(--ds-rule)); }
+  .ln-know { position: relative; flex: none; width: 76px; height: 76px; display: grid; place-items: center; }
+  .ln-know svg { position: absolute; inset: 0; }
+  .ln-know-ring { transition: stroke-dasharray .9s cubic-bezier(.2, .9, .3, 1); }
+  .ln-know b { position: relative; font: 800 30px/1 var(--ds-head); font-variant-numeric: tabular-nums; color: var(--u-ink); letter-spacing: -.02em; }
+  .ds-dark .ln-know b { color: color-mix(in srgb, var(--u) 45%, #fff); }
+  .ln-know::before { content: ''; position: absolute; inset: 11px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, var(--ds-card), color-mix(in srgb, var(--u) 10%, var(--ds-card)));
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--u) 20%, transparent); }
+  .ln-know.up { animation: ln-know-hop .7s cubic-bezier(.3, 1.6, .5, 1) .25s backwards; }
+  @keyframes ln-know-hop { 0% { transform: scale(.85) } 60% { transform: scale(1.08) } 100% { transform: none } }
+  .ln-know-plus { position: absolute; right: -6px; top: -4px; font: 800 13px/1 var(--ds-sans); font-style: normal; color: #fff; background: var(--ds-ok, #2E7D32); padding: 4px 7px; border-radius: 999px;
+    box-shadow: 0 4px 10px -4px rgba(0,0,0,.4); animation: ln-know-plus 2.6s ease-out .4s both; }
+  @keyframes ln-know-plus { 0% { opacity: 0; transform: translateY(8px) scale(.6) } 15% { opacity: 1; transform: translateY(0) scale(1.1) } 25% { transform: none } 80% { opacity: 1 } 100% { opacity: 0; transform: translateY(-10px) } }
+  .ln-grade-word { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+  .ln-grade-word b { font: 700 17px/1.2 var(--ds-head); }
+  .ln-grade-word small { font: 13.5px/1.35 var(--ds-sans); color: var(--ds-ink2); }
+  .ln-know-steps { display: flex; gap: 5px; margin-top: 5px; }
+  .ln-know-steps i { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font: 700 12px/1 var(--ds-mono); font-style: normal; color: var(--ds-ink3);
+    background: var(--ds-card2); box-shadow: inset 0 0 0 1px var(--ds-rule2); }
+  .ln-know-steps i.past { color: #fff; background: color-mix(in srgb, var(--u) 70%, var(--ds-card)); box-shadow: none; }
+  .ln-know-steps i.on { color: var(--u-ink); background: color-mix(in srgb, var(--u) 16%, var(--ds-card)); box-shadow: inset 0 0 0 2px var(--u); }
+  .ds-dark .ln-know-steps i.on { color: color-mix(in srgb, var(--u) 45%, #fff); }
+  /* телефон: карточка ниже — карта Пути не уезжает под нижнюю панель */
+  @media (max-width: 560px) {
+    .ln-grade { padding: 10px 12px 10px 10px; gap: 12px; margin-bottom: 12px; }
+    .ln-grade-word b { font-size: 16px; }
+  }
+  @media (prefers-reduced-motion: reduce) { .ln-know.up, .ln-know-plus { animation: none; } .ln-know-plus { display: none; } .ln-know-ring { transition: none; } }
+  .ln-route { position: relative; margin: 0 auto; }
+  /* телефон уже 340 px (320 px — старые и маленькие): дорога чуть мельче, чтобы не вылезать за экран */
+  @media (max-width: 340px) { .ln-route { zoom: .9; } }
+  .ln-route > svg { position: absolute; inset: 0; pointer-events: none; }
+  /* остановка — жетон в точке дороги; подпись — сбоку, на высоте жетона (docs/mechanics.md, «Навигация»):
+     там дорога проходит внутри круга, и подпись её не задевает */
+  .ln-stop { position: absolute; width: 62px; margin-left: -31px; display: flex; flex-direction: column; align-items: center; }
+  .ln-stop.ln-stop-chest { width: 170px; margin-left: -85px; gap: 4px; }
+  /* остановка Пути — объёмная монета: снизу кромка темнее, нажатие опускает её */
+  .ln-token { position: relative; width: 62px; height: 62px; border-radius: 50%; border: 3px solid var(--ds-rule2); background: var(--ds-card); color: var(--ds-ink2); cursor: pointer;
+    display: flex; align-items: center; justify-content: center; box-shadow: 0 5px 0 var(--ds-rule2); margin-bottom: 5px; transition: transform .08s, box-shadow .08s; }
+  /* наведение — подсветка без движения (пункт владельца 24.11, п. 9: «можно наводиться на задание, и анимация будет
+     проигрываться постоянно и неестественно»): покачивание значка запускалось заново при каждом входе курсора, а у края
+     остановки — снова и снова. Теперь значок не двигается, остановка мягко светлеет и получает кольцо */
+  .ln-token:not(.locked) { transition: transform .08s, box-shadow .08s, filter .18s ease, outline-color .18s ease; outline: 3px solid transparent; outline-offset: 3px; }
+  .ln-token:not(.locked):hover { filter: brightness(1.05); outline-color: color-mix(in srgb, var(--u, var(--ds-accent)) 28%, transparent); }
+  .ln-token:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--ds-rule2); }
+  .ln-token.done { background: var(--u); color: #fff; border-color: color-mix(in srgb, var(--u) 82%, #fff); box-shadow: 0 5px 0 color-mix(in srgb, var(--u) 68%, #000); }
+  .ln-token.done:active { box-shadow: 0 1px 0 color-mix(in srgb, var(--u) 68%, #000); }
+  .ln-token.locked { border-style: dashed; color: var(--ds-ink3); box-shadow: none; background: var(--ds-card2); }
+  /* пропущенный «Слушай»: открыт, но не пройден — пунктир цвета юнита */
+  .ln-token.skipped { border-style: dashed; border-color: color-mix(in srgb, var(--u) 60%, var(--ds-rule2)); color: var(--u-ink); }
+  .ln-token.cur { border-color: var(--u); border-width: 3px; color: var(--u-ink); box-shadow: 0 5px 0 color-mix(in srgb, var(--u) 45%, var(--ds-rule2)); }
+  .ln-token.cur::after { content: ''; position: absolute; inset: -9px; border-radius: 50%; border: 3px solid color-mix(in srgb, var(--u) 55%, transparent); animation: ds-ring 1.8s ease-out infinite; pointer-events: none; }
+  /* пройдено — золотая отметка (не красная: красный читается как ошибка) */
+  .ln-seal { position: absolute; right: -5px; bottom: -5px; width: 25px; height: 25px; border-radius: 50%; background: var(--ds-gold-soft); color: #3A2600; display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 0 0 2.5px var(--ds-paper); transform: rotate(-12deg); }
+  /* урок, взятый на алмазном уровне: гранёный камень вместо цвета юнита */
+  .ln-token.diamond { background: linear-gradient(135deg, #FFC2D2 0%, #E5527B 45%, #B3123F 62%, #7A0C2B 100%); border-color: #FFD6E1;
+    box-shadow: 0 5px 0 #7A0C2B, 0 6px 14px rgba(179,18,63,.35); }
+  .ln-seal.diamond { background: #B3123F; color: #fff; }
+  .ln-pin { position: absolute; top: -30px; left: 50%; transform: translateX(-50%); white-space: nowrap; font: 700 12px/1 var(--ds-sans); letter-spacing: .08em; text-transform: uppercase;
+    color: #fff; background: var(--u); padding: 6px 10px 5px; border-radius: 10px; box-shadow: 0 2px 0 color-mix(in srgb, var(--u) 68%, #000); }
+  .ln-pin.rec { background: var(--ds-gold); color: var(--ds-card); animation: ln-bob 2.8s ease-in-out infinite; }
+  @keyframes ln-bob { 0%, 100% { transform: translateX(-50%) translateY(0) } 50% { transform: translateX(-50%) translateY(-3px) } }
+  /* счётчики наверху Пути: изменилось число — оно коротко подпрыгивает */
+  .ln-bump { display: inline-block; animation: ln-bump .45s cubic-bezier(.3,1.6,.5,1); }
+  @keyframes ln-bump { 0% { transform: scale(1) } 35% { transform: scale(1.3); color: var(--u-ink) } 100% { transform: scale(1) } }
+  .ln-stat { transition: border-color .2s, background-color .2s; }
+  .ln-pin.rec::after { border-top-color: var(--ds-gold); }
+  .ln-chest { display: flex; flex-direction: column; align-items: center; gap: 4px; background: none; border: none; color: inherit; cursor: pointer; font: 700 13.5px/1.25 var(--ds-head); }
+  .ln-chest-art { display: inline-flex; filter: drop-shadow(0 2px 2px var(--ds-shade)); transition: transform .15s; }
+  .ln-chest:hover .ln-chest-art { transform: translateY(-2px) rotate(-2deg); }
+  .ln-chest[data-opened="false"] .ln-chest-art { animation: ln-chest-wiggle 2.8s ease-in-out infinite; }
+  @keyframes ln-chest-wiggle { 0%, 82%, 100% { transform: none; } 86% { transform: rotate(-5deg); } 90% { transform: rotate(4deg); } 94% { transform: rotate(-2deg); } }
+  @media (prefers-reduced-motion: reduce) { .ln-chest[data-opened="false"] .ln-chest-art { animation: none; } }
+  .ln-pin::after { content: ''; position: absolute; left: 50%; bottom: -5px; margin-left: -5px; border: 5px solid transparent; border-bottom: 0; border-top-color: var(--u); }
+  .ln-stop-title { position: absolute; top: 31px; transform: translateY(-50%); width: max-content; max-width: var(--tw, 150px); background: none; border: none; padding: 2px 4px;
+    font: 700 13.5px/1.25 var(--ds-head); cursor: pointer; color: var(--ds-ink); }
+  .ln-stop-title.side-l { right: calc(100% + 8px); text-align: right; }
+  .ln-stop-title.side-r { left: calc(100% + 8px); text-align: left; }
+  /* особые уроки дороги: «Персоналии» — портретная рамка цвета чернил, «Чтение» — пергамент, «Работа над
+     ошибками» — красная, с меткой «сначала ошибки»; квадратные со скруглением — видно, что это не урок юнита */
+  .ln-token.ln-extra { border-radius: 22px; --x: #3E6FA8; border-color: color-mix(in srgb, var(--x) 55%, var(--ds-rule2)); color: var(--x);
+    background: color-mix(in srgb, var(--x) 9%, var(--ds-card)); box-shadow: 0 5px 0 color-mix(in srgb, var(--x) 35%, var(--ds-rule2)); }
+  .ln-token.ln-extra.read { --x: #8A5A2B; }
+  .ln-token.ln-extra.graph { --x: #2459A6; }
+  .ln-token.ln-extra.draw { --x: #0E7A72; }
+  .ln-graph-btn { display: inline-flex; align-items: center; gap: 7px; padding: 8px 14px; border-radius: 999px; cursor: pointer;
+    border: 1.5px solid color-mix(in srgb, #2459A6 45%, var(--ds-rule2)); background: color-mix(in srgb, #2459A6 8%, var(--ds-card)); color: var(--ds-ink);
+    font: 700 14px var(--ds-sans); transition: transform .15s, background .2s; }
+  .ln-graph-btn:hover { background: color-mix(in srgb, #2459A6 14%, var(--ds-card)); }
+  .ln-graph-btn svg { color: #2459A6; }
+  .ds-dark .ln-graph-btn svg { color: #8DB6F2; }
+  .ln-token.ln-extra.fix { --x: var(--ds-bad); border-width: 3px; }
+  .ln-token.ln-extra.fix::after { content: ''; position: absolute; inset: -9px; border-radius: 26px; border: 3px solid color-mix(in srgb, var(--ds-bad) 55%, transparent); animation: ds-ring 1.8s ease-out infinite; pointer-events: none; }
+  .ds-dark .ln-token.ln-extra { color: color-mix(in srgb, var(--x) 55%, #fff); }
+  .ln-token.ln-extra.done { background: var(--x); color: #fff; border-color: color-mix(in srgb, var(--x) 80%, #fff); box-shadow: 0 5px 0 color-mix(in srgb, var(--x) 65%, #000); }
+  /* особый урок на алмаз — тот же гранёный камень и обводка, что у урока на алмазном уровне (пункт владельца 09.11) */
+  .ln-token.ln-extra.diamond { background: linear-gradient(135deg, #FFC2D2 0%, #E5527B 45%, #B3123F 62%, #7A0C2B 100%); border-color: #FFD6E1; color: #fff;
+    box-shadow: 0 5px 0 #7A0C2B, 0 6px 14px rgba(179,18,63,.35); }
+  .ln-token.ln-extra.locked { border-style: dashed; color: var(--ds-ink3); background: var(--ds-card2); box-shadow: none; }
+  .ln-token.ln-extra:not(.locked):hover { filter: brightness(1.04); }
+  .ds .nw { white-space: nowrap; }
+  .ln-ticket-meta { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 10px; font-size: 14px; }
+  .ln-ticket-meta > span { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+  .ln-extra-title small { display: block; font: 700 12px var(--ds-sans); letter-spacing: .06em; text-transform: uppercase; color: var(--ds-ink2); margin-bottom: 1px; }
+  .ln-fix-count { position: absolute; top: -8px; right: -8px; min-width: 24px; height: 24px; padding: 0 6px; border-radius: 12px; display: grid; place-items: center;
+    background: var(--ds-bad-btn, var(--ds-bad)); color: #fff; font: 700 13px var(--ds-mono); box-shadow: 0 0 0 3px var(--ds-paper); }
+  .ln-extra-title.fix small, .ln-token.fix + .ln-extra-title small { color: var(--ds-bad-ink, var(--ds-bad)); }
+  @media (prefers-reduced-motion: reduce) { .ln-token.ln-extra.fix::after { animation: none; } }
+  .ln-stop-title.locked { color: var(--ds-ink3); }
+  .ln-skip-tag { font: 700 12px var(--ds-sans); color: var(--ds-ink2); }
+
+/* На широких и узких экранах читаем уроки вдоль одного края.
+   Высота каждой остановки определяется содержимым. Для привязки дороги
+   и центра жетона используется общая точка из Route. */
+.ds[data-ds-theme=ink] .ln-path-main {
+  & .ln-stats {gap:9px;padding-block:4px 16px}
+  & .ln-stat {font:700 16px var(--ds-head);border:none;box-shadow:none;border-radius:20px;min-height:44px}
+  & .ln-stat small {letter-spacing:0;font:600 13px var(--ds-head)}
+  & .ln-streak svg {color:#ffb084}
+  & .ln-stat[data-testid=goal] svg {color:var(--lv)}
+  & .ln-grade {
+    --u:var(--lv);gap:18px;border:0;background:var(--ds-card);box-shadow:none;
+    padding:18px;border-radius:24px;
+  }
+  & .ln-know::before {display:none}
+  & .ln-know b, & .ln-grade .ds-eyebrow {color:var(--lv)}
+  & .ln-know-plus {background:var(--lv);color:#17191e}
+  & .ln-grade-word b {font-weight:750;letter-spacing:-.03em;font-size:19px;margin:2px 0}
+  & .ln-know-steps {gap:5px;margin-top:9px}
+  & .ln-know-steps i {width:auto;flex:1;height:5px;color:transparent;box-shadow:none;border-radius:4px;font-size:0;background:#41434c}
+  & .ln-know-steps .on {background:var(--lv)}
+  & .ln-know-steps .past {background:color-mix(in srgb,var(--lv) 68%,transparent)}
+  & .ln-switch {background:linear-gradient(var(--ds-paper) 80%,transparent);padding-bottom:10px}
+  & .ln-switch-arrow {border-radius:50%;background:var(--ds-card);border:0;color:var(--lv)}
+  & .ln-switch-plate {border-radius:20px}
+  & .ln-level-text {padding:3px 6px 8px;line-height:1.55;font-size:14px}
+  & .ln-route {max-width:620px;zoom:1;counter-reset:stop;margin:8px auto 16px}
+  & .ln-route > svg {overflow:visible}
+  & .ln-route > svg > path {stroke-width:3px;stroke:var(--ds-rule2);stroke-linecap:round;opacity:.7}
+  & .ln-route > svg > path:nth-child(-n+2) {opacity:0}
+  & .ln-route > svg > path:last-child:nth-child(4) {stroke:var(--lv);opacity:1;stroke-dasharray:none}
+  & .ln-stop {
+    width:100%;margin:31px 0 0;transform:translateY(-50%);align-items:flex-start;
+    padding:8px 14px 8px 106px;box-sizing:border-box;min-height:96px;justify-content:center;
+    border-radius:24px;counter-increment:stop;
+  }
+  & .ln-stop:has(.ln-pin) {
+    background:linear-gradient(110deg,color-mix(in srgb,var(--lv-base) 85%,transparent),#1a1b22);
+    box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--lv) 28%,transparent);
+  }
+  & .ln-stop .ln-pin {
+    position:static;transform:none;animation:none;color:var(--lv);background:none;
+    font:800 11px/1.35 var(--ds-head);letter-spacing:.07em;padding:0;box-shadow:none;
+    white-space:normal;pointer-events:none;
+  }
+  & .ln-stop .ln-pin::after {display:none}
+  & .ln-stop .ln-stop-title {
+    position:static;transform:none;text-align:left;width:100%;max-width:none;min-height:44px;
+    font:700 clamp(16px,2vw,20px)/1.28 var(--ds-head);letter-spacing:-.025em;
+    text-wrap:pretty;overflow-wrap:anywhere;padding:4px 0;
+  }
+  & .ln-stop .ln-stop-title::after {content:"";position:absolute;inset:0;border-radius:24px}
+  & .ln-stop:not(:has(.ln-pin)) .ln-stop-title[data-kind-title]::before {
+    content:counter(stop,decimal-leading-zero) '  ·  ' attr(data-kind-title);
+  }
+  & .ln-stop .ln-stop-title[data-kind-title]::before, & .ln-stop .ln-stop-title small {
+    color:var(--ds-ink3);display:block;text-transform:uppercase;
+    font:700 11px/1.35 var(--ds-head);letter-spacing:.06em;margin-bottom:5px;
+  }
+  & .ln-stop .ln-extra-title small::before {content:counter(stop,decimal-leading-zero) '  ·  '}
+  & .ln-stop .ln-stop-title.locked {color:#b8bdcb;font-weight:600}
+  & .ln-stop .ln-token.done + .ln-stop-title {color:#e2e4ec}
+  & .ln-stop .ln-token.done + .ln-stop-title:is(button)::before {color:var(--lv)}
+  & .ln-stop .ln-pin ~ .ln-stop-title {color:#fff;font-size:clamp(17px,2.1vw,22px);min-height:0}
+  & .ln-stop .ln-token {
+    position:absolute;z-index:1;left:var(--stop-x);top:50%;margin:-29px 0 0 -29px;
+    width:58px;height:58px;border-width:1px;
+  }
+  & .ln-stop .ln-token.locked {
+    background:#21232b;color:#b5bac7;box-shadow:0 0 0 5px var(--ds-paper);
+    border:1px solid #ffffff0f;
+  }
+  & .ln-stop .ln-token.locked .ln-seal {background:#393c47;color:#dee1ea;width:21px;height:21px}
+  & .ln-stop .ln-seal {transform:none;right:-2px;bottom:-2px;width:22px;height:22px}
+  & .ln-stop .ln-token.done .ln-seal:not(.diamond) {background:var(--lv);color:var(--ds-paper)}
+  & .ln-stop .ln-token.cur:not(.diamond)::after {border-width:1px;border-radius:inherit}
+  & .ln-stop .ln-token:not(.locked):hover {outline-color:var(--lv)}
+  & .ln-stop .ln-chest {padding:0;font:700 17px var(--ds-head);text-align:left}
+  & .ln-stop .ln-chest-art {position:absolute;left:var(--stop-x);top:50%;margin:-30px 0 0 -30px}
+  & .ln-stop .ln-chest::after {content:"";position:absolute;inset:0}
+  @media(max-width:390px) {
+    & .ln-stop {padding-inline:98px 8px}
+    & .ln-stop .ln-stop-title, & .ln-stop .ln-pin ~ .ln-stop-title {font-size:15px}
+    & .ln-stop .ln-pin {font-size:10px}
+    & .ln-grade {gap:10px;padding:14px 10px}
+    & .ln-grade-word b {font-size:17px}
+  }
+  @media(max-width:332px) {
+    & .ln-route {zoom:.92}
+  }
+  @media(prefers-reduced-motion:no-preference) {
+    & .ln-stop {transition:background-color .2s}
+    & .ln-stop .ln-token {transition:scale .3s cubic-bezier(.16,.85,.25,1.3)}
+    & .ln-stop:active .ln-token {scale:.96}
+    @media(hover:hover) {
+      & .ln-stop:hover {background-color:#ffffff08}
+      & .ln-stop:hover .ln-token:not(.locked) {scale:1.07}
+    }
+  }
+}

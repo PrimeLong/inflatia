@@ -274,7 +274,7 @@ function ShopItem({ o, learn, day, wear, b, onBuy, onToggle, deal = false, goal 
       {/* украшение урока — живое прямо на витрине: его можно потрогать до покупки */}
       {rec ? <RecordDisc o={o} /> : theme ? <button type="button" className="rw-try-pv" style={{ display: 'block', width: '100%', padding: 0, border: 0, background: 'none', cursor: 'pointer', font: 'inherit', color: 'inherit' }} aria-label={`Примерить: ${o.title}`} onClick={() => { Audio.play('click'); setTrying(true); }}><SkinPreview id={o.id} /></button> : desk ? <div className="rw-desk-stage"><DeskDecor id={o.id} height={64} preview label={`${o.title}: потрогайте`} /></div>
         : <Mascot mood="hello" size={o.rare ? 62 : 50} outfit={{ [o.slot]: o.id }} label={`Инфля: ${o.title}`} />}
-      <div style={{ fontWeight: 700, fontSize: 13.5, lineHeight: 1.25 }}>{o.title}</div>
+      <div className="sh-item-name" style={{ fontWeight: 700, fontSize: 13.5, lineHeight: 1.25 }}>{o.title}</div>
       {o.note && <div className="rw-note">{o.note}</div>}
       {theme && <Button small variant="ghost" icon={Eye} data-testid="theme-try" onClick={() => { Audio.play('click'); setTrying(true); }}>Примерить</Button>}
       {owned

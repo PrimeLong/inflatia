@@ -44,3 +44,35 @@ test('системное уменьшение движения и светлый
   await expect(page.locator('[data-ds-theme="paper"] [data-testid="course-hero"]')).toBeVisible();
   await expect(page.getByTestId('course-hero').getByRole('button', { name: 'Остановить анимацию' })).toHaveCount(0);
 });
+
+test('обложки разделов загружаются без горизонтальной прокрутки', async ({ page }) => {
+  test.setTimeout(100_000);
+  await page.addInitScript(() => {
+    const at = Date.now() - 86400000;
+    localStorage.setItem('ems-textbook-v1', JSON.stringify({
+      learn: { units: { oligopoly: { tested: at } }, lessons: { 'sc-i1': { at, best: 100, runs: 1 } } },
+    }));
+  });
+  const { errors } = await openApp(page, '/', '{}', { tab: 'path' });
+  for (const [tab, cover, asset] of [
+    ['book', '.library-art', 'book'],
+    ['shop', '.sh-head', 'coin'],
+    ['league', '.achievement-cover', 'cup'],
+    ['profile', '.achievement-cover', 'star'],
+    ['world', '.world-cover', 'planet'],
+  ]) {
+    await openTab(page, tab);
+    const art = page.locator(cover);
+    await expect(art).toBeVisible();
+    const src = await art.evaluate((el, pseudo) => getComputedStyle(el, pseudo).backgroundImage,
+      tab === 'book' ? null : '::after');
+    expect(src).toContain('ui-' + asset);
+    await art.evaluate(async (_, url) => {
+      const image = new Image();
+      image.src = url.slice(5, -2);
+      await image.decode();
+    }, src);
+    await expectNoSidewaysScroll(page);
+  }
+  expect(errors).toEqual([]);
+});

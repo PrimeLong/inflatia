@@ -6,13 +6,17 @@ import { LATEST_NEWS_HEAD } from '../news-head.js';
 /* Точка «новое» на нижней панели читает только заголовок свежего выпуска (news-head.js): тексты выпусков не едут в
    стартовом файле. Заголовок обязан совпадать с первым выпуском ленты. */
 describe('заголовок свежего выпуска новостей', () => {
+  it('знакомит с маршрутами и разделами', () => {
+    const issue = NEWS.find(n => n.id === '2026-12-20-sections');
+    expect(issue.items.map(item => item.title)).toEqual(['Маршрут', 'Учебник', 'Личные рекорды']);
+  });
   it('объявляет обновление юнита и главы о картелях', () => {
     const issue = NEWS.find((n) => n.id === '2026-12-20-cartel');
     expect(issue.items.map((item) => item.title)).toEqual(['Два перевозчика', 'Поиск в учебнике', 'Подсказка к расчётам', 'Олигополия и картели']);
   });
   it('объявляет уровни и объясняет выбор темы', () => {
     const issue = NEWS.find((n) => n.id === '2026-12-20-motion');
-    expect(NEWS[0].items.map(item => item.title)).toEqual(['Выбор уровня', 'Следующий урок', 'Внутри урока']);
+    expect(NEWS.find(n => n.id === '2026-12-20-levels').items.map(item => item.title)).toEqual(['Выбор уровня', 'Следующий урок', 'Внутри урока']);
     expect(issue.items[1].text).toContain('профиля');
   });
   it('совпадает с первым выпуском ленты', () => {
